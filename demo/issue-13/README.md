@@ -1,0 +1,32 @@
+# Demo Nhóm 5 — Issue #13
+
+Lê Quang Chiến phụ trách dữ liệu và kiểm thử trên điện thoại. Hạn bàn giao tối thiểu là 12h ngày 01/12/2026, báo cáo ngày 02/12/2026.
+
+## Khởi động và nạp dữ liệu
+
+1. Mở Docker Desktop. Chạy `scripts/windows/CHAY-HE-THONG.bat`, chờ kết quả kiểm tra ba dịch vụ, rồi chạy `scripts/windows/CHAY-WEB.bat`.
+2. Mở `http://127.0.0.1:5173/#/app`, bấm **Kết nối server** nếu đang ở chế độ dữ liệu mẫu và đăng nhập bằng tài khoản admin mẫu nhận từ nhóm trưởng.
+3. Vào danh sách môn học, chọn **Nhập CSV** và gửi `mon-hoc.csv`. Chờ tác vụ hoàn tất, kiểm tra lỗi từng dòng rồi mở môn `DEMO13`.
+4. Trong môn, chọn **Nhập CSV vào môn**, kiểm tra mã môn `DEMO13` và gửi `sinh-vien.csv`. Chờ tác vụ hoàn tất. Kiểm tra `D13SV01`, `D13SV02` và `D13SV03` đều có trạng thái `Enrolled`. Nếu dữ liệu đã có từ một lần nhập trước, kiểm tra trạng thái trực tiếp vì server giữ trạng thái ghi danh cũ khi nhập lại.
+5. Trong môi trường demo được nhóm thống nhất, mở từng hồ sơ và chọn **Xem / cập nhật ảnh**. Mỗi bạn đã đồng ý dùng một ảnh JPEG/PNG tối đa 5 MB của chính mình cho mã được phân, rồi bấm **Lưu ảnh lên server**. Giữ ảnh và bảng đối chiếu danh tính ngoài GitHub. Thống nhất thời điểm xóa ảnh sau demo với người quản lý môi trường. Nếu thiếu ảnh, ghi hồ sơ nào chưa có ảnh.
+6. Trong màn email của `DEMO13`, chọn **Nhập CSV** ở vùng **Người nhận**, xem trước rồi nhập `nguoi-nhan.csv`. Xác nhận người nhận mẫu ở trạng thái **Không chọn**. Địa chỉ dùng để trình bày màn hình danh sách.
+
+## Kiểm thử trên điện thoại thật
+
+Mở đường dẫn HTTPS của môi trường demo đến `/#/app` trên cả hai máy. Dùng `scripts/windows/MO-LINK-IPHONE.bat` khi nhóm đã thống nhất dùng đường dẫn kiểm thử đó. Ghi model, phiên bản hệ điều hành, phiên bản trình duyệt và thời gian chạy dưới bảng. Thay **Chưa thử** bằng **Đạt** hoặc **Lỗi** sau khi thực hiện, kèm bước tái hiện và ảnh đã che thông tin cá nhân.
+
+| Luồng | Kết quả mong đợi | Safari iPhone | Chrome Android |
+|---|---|---|---|
+| Kết nối server và đăng nhập | Mở được cổng nghiệp vụ qua HTTPS bằng tài khoản demo | Chưa thử | Chưa thử |
+| Xem môn và danh sách sinh viên | Tìm được `DEMO13` và thấy đủ ba mã đã ghi danh | Chưa thử | Chưa thử |
+| Camera và liveness | Cấp quyền camera, làm theo hướng dẫn và nhận kết quả liveness | Chưa thử | Chưa thử |
+| Điểm danh qua server | Khi #7 sẵn sàng, điểm danh một lượt và đối chiếu đúng sinh viên, môn và buổi | Chưa thử | Chưa thử |
+
+Nếu #7 chưa sẵn sàng, ghi rõ lý do ở dòng điểm danh và bàn giao kết quả các dòng còn lại. Khi báo cáo, mở `DEMO13` trên điện thoại, cho thấy danh sách đã ghi danh và trình bày kết quả thực tế trên từng thiết bị.
+
+## Kiểm tra tự động
+
+- `npm.cmd test`: 83 bài đạt. `npm.cmd run lint` và `npm.cmd run build` đạt.
+- `npm.cmd run test:ui -- tests/ui/server-workflows.spec.js --project=mobile-chrome`: 6 bài đạt trên Chrome máy tính ở viewport 390 × 844 với API giả lập.
+- Server Nhóm 1 chạy cục bộ trong Docker đã nhập `DEMO13` và 3 sinh viên, xác nhận cả 3 có trạng thái `Enrolled` và người nhận mẫu có `is_selected: false`. API qua proxy web, liveness và Face-service đều trả HTTP 200 khi kiểm tra health.
+- Ảnh màn đăng nhập được chụp trên Chrome máy tính ở viewport rộng 390 px và 1440 px. Kết quả iPhone thật ghi ở bảng trên. Hiện nhóm chỉ có iPhone để kiểm thử thực tế.
