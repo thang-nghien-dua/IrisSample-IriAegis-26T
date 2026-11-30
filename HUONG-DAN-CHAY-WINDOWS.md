@@ -39,6 +39,7 @@ Mở thư mục `scripts\windows` trong code vừa tải.
 | --- | --- | --- |
 | 1 | `CHAY-WEB.bat` | Lần đầu cài thư viện (vài phút). Trình duyệt tự mở `http://127.0.0.1:5173/#/camera`. |
 | 2 | Mở **Docker Desktop**, đợi "Engine running", rồi bấm `CHAY-SERVER-NHOM-4.bat` | Lần đầu tải server Nhóm 4 và đóng gói Docker (vài phút). Xong khi thấy `Uvicorn running on http://0.0.0.0:8000`. |
+| 2b (khi làm việc với server thật) | Mở Docker Desktop rồi bấm `CHAY-HE-THONG.bat` | Chạy cả **server Nhóm 1 (cổng 5000) + Face-service Nhóm 3 (8001) + Nhóm 4 (8000)**. Lần đầu 10–15 phút (tải model ~300 MB). Tắt bằng `TAT-HE-THONG.bat`. Thay cho bước 2. |
 | 3 (tùy chọn) | `MO-LINK-IPHONE.bat` | Tạo link HTTPS tạm để mở trên iPhone (xem mục 5). |
 
 - **Giữ các cửa sổ đen mở** trong lúc dùng. Đóng cửa sổ nào thì phần đó tắt.

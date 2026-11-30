@@ -1,0 +1,88 @@
+@echo off
+if not "%~1"=="--giu-cua-so" (cmd /k ""%~f0" --giu-cua-so" & exit /b)
+setlocal
+title He thong HKDN: Nhom 1 + Face-service (Nhom 3) + Nhom 4
+where git >nul 2>&1 || set "PATH=%PATH%;C:\Program Files\Git\cmd"
+where git >nul 2>&1 || (echo Khong tim thay Git. & goto :err)
+where docker >nul 2>&1 || set "PATH=%PATH%;C:\Program Files\Docker\Docker\resources\bin"
+docker info >nul 2>&1 || (echo Docker Desktop chua chay. Mo Docker Desktop, doi Engine running roi chay lai. & goto :err)
+rem Ma nguon cac nhom khac tai ve thu muc .he-thong (da gitignore).
+set "ROOT=%~dp0..\..\.he-thong\"
+if not exist "%ROOT%" mkdir "%ROOT%"
+set "NHOM4_DOCKERFILE=%~dp0..\..\docker\nhom4-liveness\Dockerfile"
+
+rem ---------- Face-service (Nhom 3) - cong 8001 ----------
+echo.
+echo ===== [1/3] Face-service (Nhom 3) - cong 8001 =====
+if not exist "%ROOT%nhom-3" mkdir "%ROOT%nhom-3"
+cd /d "%ROOT%nhom-3"
+if not exist "face-service\.git" (
+  git clone --depth 1 https://github.com/NHuyyi/Face-service.git face-service || goto :err
+) else (
+  git -C face-service pull --ff-only || echo Khong cap nhat duoc, dung ban dang co.
+)
+cd face-service
+if not exist "data" mkdir data
+if not exist "models\w600k_r50.onnx" (
+  echo Tai model nhan dien khuon mat lan dau, khoang 300 MB, vai phut...
+  docker run --rm -v "%CD%:/srv" -w /srv python:3.11-slim python scripts/download_models.py || goto :err
+)
+docker build -t nhom3-face . || goto :err
+docker rm -f nhom3-face >nul 2>&1
+docker run -d --name nhom3-face --restart unless-stopped -p 127.0.0.1:8001:8000 -e DETECTOR_BACKEND=retinaface -e MATCH_THRESHOLD=0.40 -e VECTOR_TTL_SECONDS=300 -e API_KEY=my-secret-key-2026 -v "%CD%\models:/srv/models:ro" -v "%CD%\data:/srv/data" nhom3-face || goto :err
+
+rem ---------- Liveness (Nhom 4) - cong 8000 ----------
+echo.
+echo ===== [2/3] Liveness (Nhom 4) - cong 8000 =====
+if not exist "%ROOT%nhom-4" mkdir "%ROOT%nhom-4"
+cd /d "%ROOT%nhom-4"
+if not exist "server\.git" (
+  git clone --depth 1 -b task1.2_API_Liveness_detection https://github.com/Long965/IrisSample-IriAegis-26T.git server || goto :err
+) else (
+  git -C server pull --ff-only || echo Khong cap nhat duoc, dung ban dang co.
+)
+docker build -t nhom4-liveness -f "%NHOM4_DOCKERFILE%" "server\liveness_backend" || goto :err
+docker rm -f nhom4-liveness >nul 2>&1
+docker run -d --name nhom4-liveness --restart unless-stopped -p 127.0.0.1:8000:8000 nhom4-liveness || goto :err
+
+rem ---------- Server Nhom 1 - cong 5000 ----------
+echo.
+echo ===== [3/3] Server Nhom 1 - cong 5000 =====
+if not exist "%ROOT%nhom-1" mkdir "%ROOT%nhom-1"
+cd /d "%ROOT%nhom-1"
+if not exist "server\.git" (
+  git clone --depth 1 https://github.com/trungkhanh253/Project_HKDN.git server || goto :err
+) else (
+  git -C server pull --ff-only || echo Khong cap nhat duoc, dung ban dang co.
+)
+cd server
+if not exist ".env" copy ".env.example" ".env" >nul
+rem Face-service chay o cong 8001 (cong 8000 danh cho Nhom 4).
+findstr /b /c:"FACE_SERVICE_URL=" ".env" >nul || (echo.& echo FACE_SERVICE_URL=http://host.docker.internal:8001)>> ".env"
+docker compose up --build -d || goto :err
+echo Doi database khoi dong...
+timeout /t 10 >nul
+docker compose exec -T api flask --app "app:create_app()" db upgrade || goto :err
+docker compose exec -T api python seed_admin.py || goto :err
+
+echo.
+echo ===== KIEM TRA =====
+timeout /t 5 >nul
+for %%U in ("http://127.0.0.1:8001/health" "http://127.0.0.1:8000/health" "http://127.0.0.1:5000/api/v1/health") do (
+  curl -s -o nul -w "%%{http_code}  %%~U\n" %%U
+)
+echo (200 la dang chay. Face-service nap model lan dau mat them 20-60 giay.)
+echo.
+echo ===== XONG =====
+echo Cac server chay ngam trong Docker, dong cua so nay cung khong sao.
+echo Chay web: bam dup CHAY-WEB.bat, mo http://127.0.0.1:5173/#/app
+echo Man dang nhap: bam "Ket noi server" neu dang o du lieu mau.
+echo Tai khoan admin mau: xem server\seed_admin.py cua Nhom 1 hoac hoi nhom truong.
+echo Tat het: bam dup TAT-HE-THONG.bat
+exit /b 0
+
+:err
+echo.
+echo ===== CO LOI =====
+echo Chup man hinh cua so nay gui nhom truong.
+exit /b 1
