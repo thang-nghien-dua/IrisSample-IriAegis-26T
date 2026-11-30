@@ -15,3 +15,6 @@ playwright-report/
 
 # Server Nhom 4 tai ve de chay thu bang Docker (scripts/windows/CHAY-SERVER-NHOM-4.bat)
 /.nhom4-server/
+
+# Ma nguon Nhom 1, Face-service (Nhom 3), Nhom 4 tai ve boi scripts/windows/CHAY-HE-THONG.bat
+/.he-thong/
