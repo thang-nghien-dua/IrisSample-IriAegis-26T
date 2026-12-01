@@ -37,6 +37,7 @@ Sau khi người tham gia tự nguyện tải ảnh, mở lại hồ sơ để x
 ## Kiểm tra tự động
 
 - `npm.cmd test`: 83 bài đạt. `npm.cmd run lint` và `npm.cmd run build` đạt.
-- `npm.cmd run test:ui -- tests/ui/server-workflows.spec.js --project=mobile-chrome`: 6 bài đạt trên Chrome máy tính ở viewport 390 × 844 với API giả lập.
+- `npm.cmd run test:ui -- tests/ui/server-workflows.spec.js`: 12 bài đạt trên Chrome Windows ở viewport 390 × 844 và 1440 × 1000 với API giả lập.
 - Server Nhóm 1 chạy cục bộ trong Docker đã nhập `DEMO13` và 3 sinh viên, xác nhận cả 3 có trạng thái `Enrolled` và người nhận mẫu có `is_selected: false`. API qua proxy web, liveness và Face-service đều trả HTTP 200 khi kiểm tra health.
-- Ảnh màn đăng nhập được chụp trên Chrome máy tính ở viewport rộng 390 px và 1440 px. Kết quả iPhone thật ghi ở bảng trên. Hiện nhóm chỉ có iPhone để kiểm thử thực tế.
+- Ảnh danh sách `DEMO13` trên Chrome Windows, lấy từ server Nhóm 1 cục bộ, nằm trong `test-results/issue13-roster-390.png` và `test-results/issue13-roster-1440.png`. Kết quả thiết bị thật ghi ở bảng trên.
+- Nếu `docker port hkdn_api` báo cổng máy chủ `5500` như môi trường đã kiểm tra, đặt `$env:API_PROXY_TARGET = 'http://127.0.0.1:5500'` trong PowerShell trước khi chạy `CHAY-WEB.bat`. Kiểm tra `http://127.0.0.1:5173/api/v1/health` trả HTTP 200.
