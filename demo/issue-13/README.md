@@ -34,6 +34,8 @@ Nếu #7 chưa sẵn sàng, ghi rõ lý do ở dòng điểm danh và bàn giao 
 | `D13SV02` | Chưa xác nhận |
 | `D13SV03` | Chưa xác nhận |
 
+Ngày 01/12/2026, Safari trên iPhone đã mở camera và hiển thị ảnh vừa chụp trong hộp thoại hồ sơ, đồng thời báo lỗi `404` (URL không tồn tại trên server). Chưa xác định lỗi xảy ra ở thao tác tải ảnh hiện tại hay lưu ảnh. Web gọi `/students/{student_id}/photo` cho cả hai thao tác. Đường dẫn có trong `openapi.yml` nhưng chưa thấy route tương ứng trong bản server Nhóm 1 cục bộ. Cần đối chiếu hợp đồng API với Phi (#8) và Nhóm 1, sau đó thử tải lại ảnh để xác nhận từng hồ sơ.
+
 Sau khi người tham gia tự nguyện tải ảnh, mở lại hồ sơ để xác nhận ảnh đã lưu và cập nhật bảng theo mã. Khi mở PR vào `tich-hop-nhom-1`, kèm ảnh màn hình desktop và điện thoại đã che thông tin cá nhân, kết quả theo thiết bị và các luồng đang chờ tích hợp. Trong báo cáo cuối kỳ, Chiến trình bày bộ CSV, cách xác nhận ghi danh sau khi nhập và những luồng đã kiểm tra trên từng máy.
 
 ## Kiểm tra tự động
