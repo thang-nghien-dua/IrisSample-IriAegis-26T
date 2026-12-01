@@ -1,6 +1,6 @@
 # Demo Nhóm 5 — Issue #13
 
-Lê Quang Chiến phụ trách dữ liệu và kiểm thử trên điện thoại. Hạn bàn giao tối thiểu là 12h ngày 01/12/2026, báo cáo ngày 02/12/2026.
+Lê Quang Chiến phụ trách dữ liệu và kiểm thử trên điện thoại. Hạn bàn giao tối thiểu là 12h ngày 01/12/2026, báo cáo ngày 02/12/2026. Bản tối thiểu mở trực tiếp bằng trình duyệt qua HTTPS.
 
 ## Khởi động và nạp dữ liệu
 
@@ -23,6 +23,16 @@ Mở đường dẫn HTTPS của môi trường demo đến `/#/app` trên cả 
 | Điểm danh qua server | Khi #7 sẵn sàng, điểm danh một lượt và đối chiếu đúng sinh viên, môn và buổi | Chưa thử | Chưa thử |
 
 Nếu #7 chưa sẵn sàng, ghi rõ lý do ở dòng điểm danh và bàn giao kết quả các dòng còn lại. Khi báo cáo, mở `DEMO13` trên điện thoại, cho thấy danh sách đã ghi danh và trình bày kết quả thực tế trên từng thiết bị.
+
+## Theo dõi ảnh mẫu và bàn giao
+
+| Mã demo | Ảnh trên server demo |
+|---|---|
+| `D13SV01` | Chưa xác nhận |
+| `D13SV02` | Chưa xác nhận |
+| `D13SV03` | Chưa xác nhận |
+
+Sau khi người tham gia tự nguyện tải ảnh, mở lại hồ sơ để xác nhận ảnh đã lưu và cập nhật bảng theo mã. Khi mở PR vào `tich-hop-nhom-1`, kèm ảnh màn hình desktop và điện thoại đã che thông tin cá nhân, kết quả theo thiết bị và các luồng đang chờ tích hợp. Trong báo cáo cuối kỳ, Chiến trình bày bộ CSV, cách xác nhận ghi danh sau khi nhập và những luồng đã kiểm tra trên từng máy.
 
 ## Kiểm tra tự động
 
