@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
-import { Camera, RefreshCcw } from '../ui/icons'
+import { Camera, Info, RefreshCcw } from '../ui/icons'
 import { detectionRegion } from '../face-detection.js'
 import { getCoverCrop } from '../camera-crop.js'
 import { antiSpoof, normalizeBox } from './client.js'
@@ -341,7 +341,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
           {!photo && <FaceGuide color={flashColor} valid={insideGuide} failed={status.state === 'failed'} />}
           {diagnostics && showDetails && hasCamera && <div className="face-detection-overlay" aria-hidden="true">{faces.map((face, index) => <div className="face-detection-box" key={index} style={{ left: `${face.preview.left}%`, top: `${face.preview.top}%`, width: `${face.preview.width}%`, height: `${face.preview.height}%` }}><span>{index + 1}</span></div>)}</div>}
         </div>
-        <div className="card-bottom"><div className="detect-status" role="status" aria-live="polite"><strong>{message}</strong></div>
+        <div className="card-bottom"><div className="detect-status" role="status" aria-live="polite"><Info size={18} aria-hidden="true" /><strong>{message}</strong></div>
           {!running && !photo && <><p className="liveness-brightness-hint">Tăng độ sáng màn hình trước khi xác thực.</p><label className="full-liveness-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý dùng ánh sáng đỏ/xanh và gửi ảnh để xác thực.</label></>}
           <div className="actions">{running ? <button type="button" className="btn secondary" onClick={() => { releaseResources(); setStatus({ state: 'idle', message: 'Đã hủy xác thực' }); setPhoto(null); setResult(null); setError('') }}>Hủy xác thực</button> : <button type="button" className={'btn ' + (status.state === 'real' && onCapture ? 'secondary' : 'primary')} disabled={!consent} onClick={start}>{status.state === 'idle' ? <Camera size={18}/> : <RefreshCcw size={18}/>} {status.state === 'idle' ? 'Bắt đầu xác thực' : 'Xác thực lại'}</button>}</div>
         </div>

@@ -5,7 +5,6 @@ import { displayDate, today } from './date.js'
 import { useServer } from './Session.jsx'
 import { useResource } from './hooks.js'
 import { queryString } from './client.js'
-import { sortValue } from './contract.js'
 import { Pager, RequestError, ResourceState, ServerConfirm } from './common.jsx'
 import { SubjectPicker } from './SubjectPicker.jsx'
 import { readAllPages } from './pagination.js'
@@ -21,7 +20,7 @@ export function ServerReports({ params }) {
   const { api } = useServer()
   const [course, setCourse] = useState(params.get('course') || ''), [date, setDate] = useState(params.get('date') || today()), [offset, setOffset] = useState(0), [tab, setTab] = useState(params.get('tab') || 'day')
   const [from, setFrom] = useState(params.get('date_from') || ''), [to, setTo] = useState(params.get('date_to') || today())
-  const [student, setStudent] = useState(params.get('student_id') || ''), [studentFilter, setStudentFilter] = useState(params.get('student_id') || ''), [sort, setSort] = useState(params.get('sort') || '-checkin_date'), [removing, setRemoving] = useState(null)
+  const [student, setStudent] = useState(params.get('student_id') || ''), [studentFilter, setStudentFilter] = useState(params.get('student_id') || ''), [sort, setSort] = useState(params.get('sort') || 'checkin_date'), [removing, setRemoving] = useState(null)
   const [stats, setStats] = useState(null), [progress, setProgress] = useState(null)
   const exporting = useTask()
   const invalid = tab !== 'day' && from && to && from > to
@@ -29,7 +28,7 @@ export function ServerReports({ params }) {
   const path = !canLoad ? null : tab === 'day'
     ? '/attendance' + queryString({ subject_id: course, date, limit: 25, offset })
     : tab === 'history'
-      ? '/checkins' + queryString({ subject_id: course, student_id: studentFilter, date_from: from, date_to: to, sort: sortValue(sort), limit: 25, offset })
+      ? '/checkins' + queryString({ subject_id: course, student_id: studentFilter, date_from: from, date_to: to, sort: sort.replace(/^-/, ''), limit: 25, offset })
       : `/subjects/${encodeURIComponent(course)}/attendance-summary` + queryString({ date_from: from, date_to: to })
   const resource = useResource(path), summary = tab === 'summary'
   useEffect(() => { exporting.cancel(); setProgress(null); exporting.setError(''); setStats(null) }, [path])
@@ -69,7 +68,7 @@ export function ServerReports({ params }) {
 
 function StudentReport({ row, course, from, to, onClose }) {
   const [offset, setOffset] = useState(0)
-  const history = useResource('/checkins' + queryString({ subject_id: course, student_id: row.student_id, date_from: from, date_to: to, sort: sortValue('-checkin_date'), limit: 25, offset }))
+  const history = useResource('/checkins' + queryString({ subject_id: course, student_id: row.student_id, date_from: from, date_to: to, sort: 'checkin_date', limit: 25, offset }))
   const summary = useResource(course ? `/subjects/${encodeURIComponent(course)}/attendance-summary` + queryString({ date_from: from, date_to: to }) : null)
   const totals = summary.data?.items?.find(item => item.student_id === row.student_id)
   return <Dialog open title={`Thống kê ${row.full_name || row.student_name || row.student_id}`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Đóng</Button>}>

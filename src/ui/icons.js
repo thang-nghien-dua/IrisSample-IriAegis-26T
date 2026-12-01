@@ -15,6 +15,7 @@ const glyphs = {
   Home: ['M3 7h18v14H3V7Zm4-4v5m10-5v5M3 11h18M7 15h3v3H7v-3Zm8 0h2m-2 3h2'],
   LogOut: ['M10 4H4v16h6m-2-8h13m-4-4 4 4-4 4'],
   Mail: ['M3 5h18v14H3V5Zm0 1 9 7 9-7'],
+  Phone: ['M6 3h4l2 5-2 2a13 13 0 0 0 4 4l2-2 5 2v4c0 1-1 2-2 2C11 20 4 13 4 5c0-1 1-2 2-2Z'],
   Settings2: ['M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-7 0v6'],
   ShieldCheck: ['M3 5h18v15H3V5Zm5 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM5 17c0-2 6-2 6 0m3-7h4m-4 4h4'],
   UserCircle: ['M8 9a4 4 0 1 0 8 0 4 4 0 0 0-8 0ZM4 21v-2c0-5 16-5 16 0v2'],
@@ -52,7 +53,7 @@ function makeIcon(name) {
 }
 export const ArrowRight = makeIcon('ArrowRight'), ArrowLeft = makeIcon('ArrowLeft'), ArrowUpRight = makeIcon('ArrowUpRight'), ChevronRight = makeIcon('ChevronRight')
 export const BookOpen = makeIcon('BookOpen'), CalendarCheck = makeIcon('CalendarCheck'), CalendarDays = makeIcon('CalendarDays'), ClipboardList = makeIcon('ClipboardList')
-export const Database = makeIcon('Database'), Home = makeIcon('Home'), LogOut = makeIcon('LogOut'), Mail = makeIcon('Mail'), Settings2 = makeIcon('Settings2')
+export const Database = makeIcon('Database'), Home = makeIcon('Home'), LogOut = makeIcon('LogOut'), Mail = makeIcon('Mail'), Phone = makeIcon('Phone'), Settings2 = makeIcon('Settings2')
 export const ShieldCheck = makeIcon('ShieldCheck'), UserCircle = makeIcon('UserCircle'), Users = makeIcon('Users'), UserCheck = makeIcon('UserCheck'), MoreHorizontal = makeIcon('MoreHorizontal')
 export const Camera = makeIcon('Camera'), CameraOff = makeIcon('CameraOff'), Check = makeIcon('Check'), RefreshCcw = makeIcon('RefreshCcw'), RotateCcw = makeIcon('RotateCcw'), X = makeIcon('X')
 export const Download = makeIcon('Download'), FileUp = makeIcon('FileUp'), Edit2 = makeIcon('Edit2'), Pencil = Edit2, Plus = makeIcon('Plus'), Search = makeIcon('Search'), Trash2 = makeIcon('Trash2')

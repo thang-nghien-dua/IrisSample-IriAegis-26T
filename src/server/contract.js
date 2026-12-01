@@ -36,6 +36,7 @@ export function entityBody(entity, values, { editing = false, role = 'ADMIN', su
 }
 export function reportBody(from, to) { return Object.fromEntries(Object.entries({ date_from: from, date_to: to }).filter(([, value]) => nonempty(value))) }
 export function attendanceBody(values) { return pick(values, ['student_id', 'subject_id', 'checkin_date', 'checkin_time', 'uuid']) }
+export function attendanceFaceBody(values, image = 'face.jpg') { return { image, ...attendanceBody(values) } }
 export function sortValue(value, profile = API_PROFILE) {
   return profile === 'legacy-source' && value ? `${value.replace(/^-/, '')}:${value.startsWith('-') ? 'desc' : 'asc'}` : value
 }

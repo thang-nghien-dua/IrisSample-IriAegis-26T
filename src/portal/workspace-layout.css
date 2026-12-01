@@ -47,6 +47,7 @@
 .portal-layout .attendance-receipt { display: inline-flex; gap: 5px; align-items: center; color: var(--ui-success); font-size: 11px; line-height: 1.45; white-space: nowrap; }
 .portal-layout .attendance-receipt > span { display: grid; text-align: right; }
 .portal-layout .attendance-receipt time { color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.portal-layout .attendance-action-button:hover:not(:disabled) { background: var(--ui-accent-bg); border-color: var(--ui-accent-bg); color: var(--ui-action); }
 .portal-layout .attendance-count { margin: 12px 0; color: var(--ui-muted); font-size: 12px; }
 @media (min-width: 768px) {
   .portal-layout .ui-page-header h1 { font-size: 28px; }

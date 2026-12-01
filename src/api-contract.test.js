@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { requestErrors, responseErrors } from '../scripts/openapi-contract.mjs'
 import { audit } from '../scripts/audit-api.mjs'
-import { API_PROFILE, attendanceBody, changePasswordBody, entityBody, loginBody, reportBody, resetBody, sortValue } from './server/contract.js'
+import { API_PROFILE, attendanceBody, attendanceFaceBody, changePasswordBody, entityBody, loginBody, reportBody, resetBody, sortValue } from './server/contract.js'
 
 test('mọi operation Web có vị trí triển khai; không có mapping endpoint tự tạo', () => {
   const result = audit(); assert.deepEqual(result.missing, []); assert.deepEqual(result.extra, []); assert.equal(result.excluded.length, 3)
@@ -19,6 +19,7 @@ test('payload theo YAML khi profile openapi được chọn tường minh', () =
     ['/subjects/IT01/send-report', reportBody('', '')],
   ]
   for (const [path, body] of cases) assert.deepEqual(requestErrors('POST', path, { body }), [], path)
+  assert.deepEqual(requestErrors('POST', '/attendance/face', { body: attendanceFaceBody({ student_id: 'SV01', subject_id: 'IT01', checkin_date: '2026-11-15', checkin_time: '07:30:00', uuid: '00000000-0000-4000-8000-000000000001' }), multipart: true }), [], 'multipart attendance face')
   assert.deepEqual(requestErrors('PUT', '/students/SV01', { body: entityBody('students', { student_id: 'SV01', full_name: 'An', checkin_password: 'must-not-send' }, { editing: true }) }), [])
 })
 test('validator bắt endpoint lạ, trường thừa, thiếu required, sai enum/type và response thiếu', () => {
