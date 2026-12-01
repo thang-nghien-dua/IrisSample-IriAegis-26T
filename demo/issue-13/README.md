@@ -22,7 +22,7 @@ Mở đường dẫn HTTPS của môi trường demo đến `/#/app` trên cả 
 | Camera và liveness | Cấp quyền camera, làm theo hướng dẫn và nhận kết quả liveness | Đạt trên màn `/#/camera`. Camera mở và hiện **Đã hoàn tất kiểm tra** | Chưa thử |
 | Điểm danh qua server | Đối chiếu đúng sinh viên, môn và buổi sau khi ghi nhận | `DEMO13` ngày 01/12/2026 hiển thị 3/3 đã ghi nhận. `D13SV01` lúc 19:47:32, `D13SV02` lúc 20:24:23 và `D13SV03` lúc 20:24:57 | Chưa thử |
 
-Chiến kiểm thử ngày 01/12/2026 bằng **Safari trên iPhone 16 Pro Max, iOS 26.5**. Ảnh cho thấy camera đã mở trong luồng điểm danh của `D13SV02` và danh sách sau đó hiển thị sinh viên này đã được ghi nhận. Cần xác nhận lượt ghi nhận được tạo qua quét mặt để chốt kết quả điểm danh khuôn mặt.
+Chiến kiểm thử ngày 01/12/2026 bằng **Safari trên iPhone 16 Pro Max, iOS 26.5**. **Điểm danh bằng khuôn mặt đạt cho `D13SV02`**. Chiến xác nhận web báo thành công sau khi quét và tự ghi nhận. Đối chiếu lịch sử điểm danh thấy đúng mã `D13SV02`, môn `DEMO13` và giờ `20:24:23`.
 
 Nếu #7 chưa sẵn sàng, ghi rõ lý do ở dòng điểm danh và bàn giao kết quả các dòng còn lại. Khi báo cáo, mở `DEMO13` trên điện thoại, cho thấy danh sách đã ghi danh và trình bày kết quả thực tế trên từng thiết bị.
 
