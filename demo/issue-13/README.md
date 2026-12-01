@@ -43,3 +43,9 @@ Sau khi người tham gia tự nguyện tải ảnh, mở lại hồ sơ để x
 - Server Nhóm 1 chạy cục bộ trong Docker đã nhập `DEMO13` và 3 sinh viên, xác nhận cả 3 có trạng thái `Enrolled` và người nhận mẫu có `is_selected: false`. API qua proxy web, liveness và Face-service đều trả HTTP 200 khi kiểm tra health.
 - Ảnh danh sách `DEMO13` trên Chrome Windows, lấy từ server Nhóm 1 cục bộ, nằm trong `test-results/issue13-roster-390.png` và `test-results/issue13-roster-1440.png`. Kết quả thiết bị thật ghi ở bảng trên.
 - Nếu `docker port hkdn_api` báo cổng máy chủ `5500` như môi trường đã kiểm tra, đặt `$env:API_PROXY_TARGET = 'http://127.0.0.1:5500'` trong PowerShell trước khi chạy `CHAY-WEB.bat`. Kiểm tra `http://127.0.0.1:5173/api/v1/health` trả HTTP 200.
+
+## Ảnh minh chứng
+
+- [Chrome Windows — danh sách ba sinh viên đã ghi danh](minh-chung/desktop-demo13.png)
+- [Safari iPhone — DEMO13 đã ghi nhận 3/3 lượt điểm danh](minh-chung/iphone-diem-danh-demo13.png)
+- [Safari iPhone — đã mở màn chụp ảnh hồ sơ](minh-chung/iphone-man-chup-anh.png). Ảnh chụp ở bước trước khi lưu ảnh lên server.
