@@ -22,7 +22,7 @@ Mở đường dẫn HTTPS của môi trường demo đến `/#/app` trên cả 
 | Camera và liveness | Cấp quyền camera, làm theo hướng dẫn và nhận kết quả liveness | Đạt trên màn `/#/camera`. Camera mở và hiện **Đã hoàn tất kiểm tra** | Chưa thử |
 | Điểm danh qua server | Khi #7 sẵn sàng, điểm danh một lượt và đối chiếu đúng sinh viên, môn và buổi | `DEMO13` ngày 01/12/2026 hiển thị 1/3 đã ghi nhận. `D13SV01` lúc 19:47:32. Chưa xác nhận cách ghi nhận | Chưa thử |
 
-Kết quả ghi theo ảnh điện thoại Chiến gửi ngày 01/12/2026. Chưa có model máy, phiên bản hệ điều hành và phiên bản trình duyệt. Cần xác nhận cách ghi nhận trước khi đánh dấu mục điểm danh khuôn mặt đạt.
+Kết quả ghi theo ảnh Chiến gửi ngày 01/12/2026. Thiết bị kiểm thử là **iPhone 16 Pro Max, iOS 26.5**. Chưa xác nhận tên và phiên bản trình duyệt. Cần xác nhận cách ghi nhận trước khi đánh dấu mục điểm danh khuôn mặt đạt.
 
 Nếu #7 chưa sẵn sàng, ghi rõ lý do ở dòng điểm danh và bàn giao kết quả các dòng còn lại. Khi báo cáo, mở `DEMO13` trên điện thoại, cho thấy danh sách đã ghi danh và trình bày kết quả thực tế trên từng thiết bị.
 
