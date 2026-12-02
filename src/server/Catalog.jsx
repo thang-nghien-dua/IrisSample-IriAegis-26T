@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Badge, Button, DataTable, Dialog, EmptyState, Field, Notice, PageHeader, SearchField } from '../ui'
 import { Camera, Edit2, Mail, Phone, Plus, Save, Trash2, X } from '../ui/icons'
 import CameraApp from '../App.jsx'
+import { FaceCamera } from '../camera'
 import { useTask } from './use-task.js'
 import { useServer } from './Session.jsx'
 import { queryString, unwrap } from './client.js'
@@ -30,10 +31,40 @@ function dateApiValue(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   return match ? `${match[3]}/${match[2]}/${match[1]}` : ''
 }
+function readableError(error) {
+  const match = /^Face Service:\s*(\{[\s\S]*\})\s*$/.exec(error?.message || '')
+  if (!match) return error
+  try {
+    const detail = JSON.parse(match[1]).detail
+    if (typeof detail === 'string' && detail.trim()) return new Error(detail)
+  } catch { /* giữ nguyên thông báo gốc */ }
+  return error
+}
+function StudentPhotoField({ file, onChange, onError }) {
+  const [capturing, setCapturing] = useState(false), [preview, setPreview] = useState('')
+  useEffect(() => {
+    if (!file) { setPreview(''); return }
+    const url = URL.createObjectURL(file)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  if (capturing) return <FaceCamera autoStart onCapture={({ blob }) => { onChange(blob); setCapturing(false) }} onCancel={() => setCapturing(false)} />
+  return <div className="portal-form">
+    {preview && <img className="server-photo" src={preview} alt="Ảnh khuôn mặt xem trước" />}
+    <div className="ui-actions"><Button type="button" variant="secondary" onClick={() => setCapturing(true)}>{file ? 'Chụp lại' : 'Chụp ảnh'}</Button>{file && <Button type="button" variant="quiet" onClick={() => onChange(null)}>Bỏ ảnh</Button>}</div>
+    <Field label="Hoặc chọn ảnh JPEG / PNG" type="file" accept="image/jpeg,image/png" onChange={e => {
+      const next = e.target.files?.[0]
+      if (!next) return
+      if (!['image/jpeg', 'image/png'].includes(next.type) || next.size > 5 * 1024 * 1024) { onError('Chọn ảnh JPEG/PNG tối đa 5 MB.'); return }
+      onError('')
+      onChange(next)
+    }} />
+  </div>
+}
 export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   const { api, actor } = useServer(), task = useTask(), config = entities[entity]
   const [values, setValues] = useState(() => ({ ...Object.fromEntries(fields[entity].map(([key]) => [key, key.includes('password') ? '' : row?.[key] || (key === 'subject_status' ? 'ASSIGNED' : '')])), subject_id: subjectId || '', role: 'ADMIN' }))
-  const [repeat, setRepeat] = useState('')
+  const [repeat, setRepeat] = useState(''), [photo, setPhoto] = useState(null)
   const editing = !!row
   async function save(event) {
     event.preventDefault()
@@ -41,7 +72,16 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       if (entity === 'admins' && values.password !== repeat) throw new Error('Hai mật khẩu không khớp.')
       if (entity === 'students' && !editing && actor.role !== 'SUPER_ADMIN' && !subjectId && !values.subject_id) throw new Error('Chọn môn học để ghi danh sinh viên.')
       const body = entityBody(entity, values, { editing, role: actor.role, subjectId, repeat })
-      const result = await api.request(entity === 'admins' ? '/auth/register' : `${config.path}${editing ? `/${encodeURIComponent(row[config.key])}` : ''}`, { method: editing ? 'PUT' : 'POST', body, signal })
+      let payload = body
+      if (entity === 'students' && photo) {
+        payload = new FormData()
+        Object.entries(body).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') payload.set(key, value) })
+        payload.set('photo', photo, photo.type === 'image/png' ? 'face.png' : 'face.jpg')
+      }
+      let result
+      try {
+        result = await api.request(entity === 'admins' ? '/auth/register' : `${config.path}${editing ? `/${encodeURIComponent(row[config.key])}` : ''}`, { method: editing ? 'PUT' : 'POST', body: payload, signal })
+      } catch (error) { throw entity === 'students' ? readableError(error) : error }
       onSaved(result, body)
     })
   }
@@ -52,8 +92,8 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       {fields[entity].filter(([key]) => !(entity === 'courses' && key === 'instructor_id' && actor.role !== 'SUPER_ADMIN') && !(editing && key === 'checkin_password') && !(legacySource && key === 'admin_id')).map(([key, label, type, required], index) => <Field key={key} label={label} type={type} required={required} disabled={editing && key === config.key} autoFocus={index === 0} autoComplete={type === 'password' ? 'new-password' : undefined} minLength={type === 'password' && entity === 'admins' ? 6 : undefined} min={key === 'semester_end_date' ? dateInputValue(values.semester_start_date) : undefined} value={type === 'date' ? dateInputValue(values[key]) : values[key]} onChange={event => setValues({ ...values, [key]: type === 'date' ? dateApiValue(event.target.value) : event.target.value })} hint={key.startsWith('semester_') ? 'DD/MM/YYYY, ví dụ 01/09/2026' : key === 'time_slot' ? 'Ví dụ: Thứ 2 (07:30 - 09:30)' : key === 'admin_id' ? 'Để trống để server tự sinh mã.' : key === 'subject_status' ? 'Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất.' : undefined} />)}
       {entity === 'admins' && !legacySource && <Field label="Vai trò" as="select" value={values.role} onChange={e => setValues({ ...values, role: e.target.value })} options={[{ value: 'ADMIN', label: 'Giảng viên / Admin' }, { value: 'SUPER_ADMIN', label: 'Super Admin' }]} />}
       {entity === 'admins' && <Field label="Nhập lại mật khẩu" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} />}
-      {entity === 'students' && editing && <details className="server-filters"><summary>Ảnh tham chiếu đã có</summary><Field label="Đường dẫn ảnh tham chiếu" value={values.photo_path ?? row.photo_path ?? ''} onChange={e => setValues({ ...values, photo_path: e.target.value })} hint="Chỉ sửa khi đã có đường dẫn ảnh do server quản lý. Để gửi file mới, dùng Xem / cập nhật ảnh ở trang chi tiết." /></details>}
     </form>
+    {entity === 'students' && <StudentPhotoField file={photo} onChange={setPhoto} onError={task.setError} />}
   </Dialog>
 }
 
