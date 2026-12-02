@@ -1,6 +1,6 @@
 # Đối chiếu Web với API nhóm 1
 
-Ngày cập nhật: **17/11/2026**. Nguồn chính: `openapi.yml` trong repository. Phạm vi: chế độ **Server** của Web, không dùng các thao tác mock làm bằng chứng kết nối API.
+Ngày cập nhật: **02/12/2026**. Nguồn chính: `openapi.yml` trong repository; đối chiếu bổ sung với `server/app/routes.py` và `docs/openapi.yml` của repo Nhóm 1. Phạm vi: chế độ **Server** của Web, không dùng các thao tác mock làm bằng chứng kết nối API.
 
 ## 1. Kết quả
 
@@ -9,7 +9,7 @@ Ngày cập nhật: **17/11/2026**. Nguồn chính: `openapi.yml` trong reposito
 - Không phát hiện lời gọi tới endpoint nghiệp vụ do frontend tự đặt trong luồng kiểm tra này.
 - **3 operation `/sync/*`** được tách khỏi phạm vi Web theo phần mô tả API dành cho Android.
 - Đã bổ sung các khả năng thiếu và sửa request bị lẫn trường của backend cũ. Các response có schema được kiểm tra kiểu dữ liệu và trường bắt buộc.
-- **Chưa xác nhận backend thật:** kiểm tra hợp đồng dùng response giả lập theo YAML. Endpoint ghi `planned` vẫn phụ thuộc nhóm 1 triển khai.
+- Bài kiểm tra hợp đồng **38/38 operation dùng fixture**, không phải request tới backend. Smoke test trực tiếp một phần luồng trên API thật ngày 02/12 được ghi trong [báo cáo Issue #9](BAO-CAO-KIEM-THU-ISSUE-9/BAO-CAO.md); chưa kiểm thử live toàn bộ 38 operation. Endpoint ghi `planned` vẫn phụ thuộc nhóm 1 triển khai.
 - Tính theo định nghĩa đầu của mỗi operation Web: **6 implemented, 28 planned, 4 không ghi x-status**. Đây là nhãn trong file, không phải kết quả kiểm tra server đang triển khai thực tế.
 
 **38/38 operation không đồng nghĩa đầy đủ chức năng Android.** Còn thiếu ở chế độ server: đối sánh danh tính/chống trùng mặt, sửa/xóa và ảnh Admin, cập nhật hồ sơ, bootstrap đầu tiên, kiosk mã/mật khẩu và backup tương đương Android. UI không tự tạo các quy tắc cảnh báo vắng hoặc công cụ sinh dữ liệu MockCheckin trên server. Thống kê cá nhân, xuất toàn bộ kết quả phân trang, chọn tất cả và CSV người nhận đã được bổ sung phía FE. Chi tiết bằng chứng và phân loại ở [DOI-CHIEU-ANDROID-WEB.md](DOI-CHIEU-ANDROID-WEB.md).
@@ -21,12 +21,12 @@ Không thể gọi toàn bộ YAML là một hợp đồng đã thống nhất h
 | Trước đợt kiểm tra | Sau khi sửa |
 |---|---|
 | Chỉ có lịch sử theo ngày qua `/attendance` | Thêm tab Lịch sử dùng `/checkins`, lọc môn hoặc tất cả môn được phép, mã sinh viên, từ/đến ngày, sort và phân trang. |
-| Chưa có các bộ lọc REST đầy đủ | Môn có `status`, `instructor_id`, sort; quản trị viên có `role`, sort; sinh viên và danh sách ghi danh có sort. Giữ `q`, limit/offset. |
+| Các query theo YAML không đồng nhất với source Nhóm 1 | Giữ `instructor_id`, sort, `q`, limit/offset cho danh sách môn; bỏ query `status` vì route hiện không đọc. Bỏ sort danh sách ghi danh vì route chỉ đọc `q`, limit/offset. |
 | Form môn chưa có `subject_status` | Có nhập/sửa trạng thái. Dùng chuỗi theo hợp đồng, không tự đặt enum nghiệp vụ mà API chưa quy định. |
-| Form tạo Admin ép vai trò `ADMIN`, bắt mã giảng viên dù YAML không bắt | Mặc định theo YAML: cho Super Admin chọn `ADMIN`/`SUPER_ADMIN`; `admin_id` và `admin_code` tùy chọn. Xác nhận mật khẩu được kiểm tra trên UI, không gửi trường thừa. |
+| Form tạo Admin phải tương thích hai hợp đồng khác nhau | Profile mặc định `legacy-source` theo route Nhóm 1: yêu cầu `admin_code` và `confirm_password`, cố định vai trò `ADMIN`; profile `openapi` mới theo YAML, cho chọn vai trò và không gửi trường xác nhận. |
 | ADMIN bị chặn toàn bộ trang tài khoản | Cho phép xem danh sách/chi tiết tài khoản của chính mình theo quyền API; không có nút tạo/nhập quản trị viên. Backend vẫn phải thực thi RBAC. |
 | Đăng nhập chỉ nhập email | Chấp nhận email hoặc mã tài khoản; gửi `email` hoặc `username` tương ứng. |
-| Reset/đổi mật khẩu gửi cả alias của hai phiên bản | Mặc định chỉ gửi `reset_token` hoặc `current_password` đúng YAML. Tương thích source cũ được bật riêng bằng cấu hình. |
+| Reset/đổi mật khẩu khác tên trường giữa source và YAML | Profile mặc định `legacy-source` gửi `token`/`old_password` cùng `confirm_password` theo route Nhóm 1; profile `openapi` gửi `reset_token`/`current_password` theo YAML. |
 | Form sửa sinh viên gửi khả năng đổi mật khẩu chưa có trong operation PUT | Không gửi `checkin_password` khi sửa. Hỗ trợ `photo_path` trong phần ảnh tham chiếu nâng cao; upload ảnh mới vẫn dùng endpoint ảnh. |
 | CSV chưa có trường form `subject_id` | Cho nhập môn ghi danh khi gửi CSV sinh viên; có thể mở nhập từ chi tiết môn. Mẫu CSV bao gồm các cột tùy chọn mô tả trong API. |
 | Trạng thái ghi danh bị cố định | Có thể gửi `enrollment_status` khi ghi danh, mặc định `Enrolled`. Không giả lập một API cập nhật ghi danh chưa được mô tả. |
@@ -69,12 +69,12 @@ Với path trùng, công cụ giữ cả hai định nghĩa để kiểm tra. C�
 | `POST /students` | Có định nghĩa trùng | `student_id`, `full_name`, `email`, `phone`, `checkin_password`, `subject_id` | Thêm sinh viên, có thể ghi danh ngay — [source](src/server/Catalog.jsx) |
 | `GET /students/{student_id}/photo` | planned | Không có body/query riêng | Tải ảnh qua Bearer token — [source](src/server/Catalog.jsx) |
 | `POST /students/{student_id}/photo` | planned | `file` | Chụp/chọn và upload JPEG/PNG — [source](src/server/Catalog.jsx) |
-| `GET /subjects` | planned | `limit`, `offset`, `q`, `sort`, `status`, `instructor_id` | Tìm, lọc status/instructor_id, sắp xếp, phân trang — [source](src/server/Catalog.jsx) |
+| `GET /subjects` | planned | `limit`, `offset`, `q`, `sort`, `status`, `instructor_id` | Tìm, lọc `instructor_id`, sắp xếp, phân trang; không gửi `status` vì route Nhóm 1 hiện bỏ qua tham số này — [source](src/server/Catalog.jsx) |
 | `POST /subjects` | planned | `subject_id`, `subject_name`, `time_slot`, `instructor_id`, `subject_status`, `semester_start_date`, `semester_end_date` | Tạo môn có trạng thái và thông tin học kỳ — [source](src/server/Catalog.jsx) |
 | `GET /subjects/{subject_id}` | planned | Không có body/query riêng | Chi tiết môn — [source](src/server/Catalog.jsx) |
 | `PUT /subjects/{subject_id}` | planned | `subject_name`, `time_slot`, `instructor_id`, `subject_status`, `semester_start_date`, `semester_end_date` | Sửa môn — [source](src/server/Catalog.jsx) |
 | `DELETE /subjects/{subject_id}` | planned | Không có body/query riêng | Xóa mềm môn — [source](src/server/Catalog.jsx) |
-| `GET /subjects/{subject_id}/students` | planned | `limit`, `offset`, `q`, `sort` | Danh sách ghi danh, q/sort/phân trang — [source](src/server/Catalog.jsx) |
+| `GET /subjects/{subject_id}/students` | planned | `limit`, `offset`, `q`, `sort` | Danh sách ghi danh, tìm kiếm và phân trang; không gửi `sort` vì route Nhóm 1 hiện không xử lý — [source](src/server/Catalog.jsx) |
 | `POST /subjects/{subject_id}/students` | planned | `student_id`, `enrollment_status` | Ghi danh, enrollment_status — [source](src/server/Catalog.jsx) |
 | `DELETE /subjects/{subject_id}/students/{student_id}` | planned | Không có body/query riêng | Bỏ khỏi môn — [source](src/server/Catalog.jsx) |
 | `GET /checkins` | planned | `subject_id`, `student_id`, `date_from`, `date_to`, `limit`, `offset`, `sort` | Lịch sử theo môn/mã SV/khoảng ngày/sort/phân trang — [source](src/server/Reports.jsx) |
@@ -121,17 +121,19 @@ Frontend hiện gửi **phần chung** cho lượt điểm danh: `student_id`, `
 
 Nhóm 1 cần gộp mỗi URL thành một path, mỗi method một operation. Không sửa file gốc chỉ để công cụ im cảnh báo.
 
-### 5.2. YAML và source backend cũ
+### 5.2. YAML và source backend
 
-| Nội dung | Theo source ZIP Nhóm 1 — mặc định Web | Theo YAML của Web |
+| Nội dung | Theo `server/app/routes.py` Nhóm 1 (main, commit `e85ed7a`) | Theo `docs/openapi.yml` Nhóm 1 |
 |---|---|---|
 | Đổi mật khẩu | `old_password`, `new_password`, `confirm_password` | `current_password`, `new_password` |
 | Reset mật khẩu | `email`, `token`, `new_password`, `confirm_password` | `email`, `reset_token`, `new_password` |
-| Tạo tài khoản | Bắt mã/xác nhận; luôn tạo ADMIN | Cho chọn hai role; mã giảng viên tùy chọn |
-| Sort giảm dần | Dạng `full_name:desc` | Dạng `-full_name` theo mô tả Web chung |
-| Các route planned | ZIP có `/checkins` và summary; chưa thấy 7 operation ảnh sinh viên và email | YAML mô tả các operation này nhưng trạng thái là planned |
+| Tạo tài khoản | Bắt `email`, `password`, `confirm_password`, `full_name`, `admin_code`; luôn tạo ADMIN, tự sinh `admin_id` | Bắt `email`, `password`, `full_name`; `admin_code` tùy chọn, nhận role `ADMIN`/`SUPER_ADMIN` |
+| Sort giảm dần | Dạng `field:desc` | Dạng `-field` theo mô tả chung |
+| Lọc danh sách môn | `list_subjects` đọc `q`, `sort`, `instructor_id`; không đọc `status` | `GET /subjects` có query `status` và `instructor_id` |
+| Danh sách ghi danh | `get_subject_students` đọc `limit`, `offset`, `q`; không đọc `sort` | Dùng tham số chung gồm cả `sort` |
+| Response tạo tài khoản | `{message, admin: {...}}` | Mô tả response trực tiếp là `AdminPublic` |
 
-Mặc định Web hiện theo source ZIP Nhóm 1:
+Mặc định Web hiện theo `server/app/routes.py` của Nhóm 1:
 
 ```dotenv
 VITE_API_PROFILE=legacy-source
@@ -143,11 +145,27 @@ Chỉ bật profile YAML khi cần kiểm thử hợp đồng OpenAPI của Web,
 VITE_API_PROFILE=openapi
 ```
 
-Profile source đổi tên trường auth, giới hạn tạo tài khoản ADMIN và chuyển cú pháp sort theo source. **Nó không làm xuất hiện các endpoint ZIP chưa có**, không thay route thiếu bằng dữ liệu giả. Lớp ánh xạ nằm trong `src/server/contract.js`.
+Profile source đổi tên trường auth, giới hạn tạo tài khoản ADMIN và chuyển cú pháp sort theo source. Với query route không hỗ trợ, Web không gửi chúng. **Profile không thể làm xuất hiện endpoint hoặc tính năng lọc mà backend chưa triển khai**, cũng không thay route thiếu bằng dữ liệu giả. Lớp ánh xạ nằm trong `src/server/contract.js`.
 
 ### 5.3. Các phần chưa có API
 
 Đối sánh ảnh điểm danh, mống mắt, backup/restore, cập nhật hồ sơ và sửa/xóa/ảnh Admin vẫn chưa có operation Web trong file. Liveness nhóm 4 đã được nối riêng qua dịch vụ MiniVision và luồng chủ động trên Web; nhóm 1 chưa mô tả cách ràng buộc kết quả đó vào danh tính/lượt điểm danh. Vì vậy không gọi liveness REAL là đã xác thực đúng sinh viên. Xem [LIVENESS.md](LIVENESS.md).
+
+### 5.4. Đối chiếu trực tiếp repo Nhóm 1 ngày 02/12/2026
+
+Đã kiểm tra repo `trungkhanh253/Project_HKDN`, nhánh `main`, commit `e85ed7a7c63c8af71c458362f7786e25edaa7f17`. Đây là snapshot làm căn cứ dưới đây; không sửa source backend Nhóm 1.
+
+| Endpoint / hành vi | `routes.py` | `docs/openapi.yml` | Xử lý ở Web |
+|---|---|---|---|
+| `POST /auth/register` | Bắt `confirm_password` và `admin_code`; luôn tạo `ADMIN`; trả `{message, admin}` | Không khai báo trường xác nhận; `admin_code` tùy chọn; cho phép gửi cả hai role; mô tả response là `AdminPublic` | Mặc định `legacy-source` đã gửi đúng payload route: `confirm_password`, `admin_code`, role `ADMIN`. Web không đổi profile mặc định. |
+| `POST /auth/reset-password` | Bắt `email`, `token`, `new_password`, `confirm_password` | Bắt `email`, `reset_token`, `new_password` | `resetBody` mặc định gửi theo `routes.py`; profile `openapi` vẫn giữ đúng YAML. |
+| `POST /auth/change-password` | Bắt `old_password`, `new_password`, `confirm_password` | Bắt `current_password`, `new_password` | `changePasswordBody` mặc định gửi theo `routes.py`; xác nhận mật khẩu được gửi vì route yêu cầu. |
+| `GET /subjects` | Đọc `limit`, `offset`, `q`, `sort`, `instructor_id`; `sort` dùng `field:desc` | Có thêm query `status`; mô tả sort theo cú pháp `-field` | Bỏ bộ lọc `status` không được source xử lý; giữ sort và lọc giảng viên theo source profile. |
+| `GET /subjects/{subject_id}/students` | Đọc `limit`, `offset`, `q`; không đọc `sort` | Dùng tham số chung có cả `sort` | Bỏ UI sort và query `sort`; giữ tìm kiếm/phân trang. |
+| `POST /subjects/{subject_id}/students` | Đọc `student_id`, tùy chọn `enrollment_status` mặc định `Enrolled` | Schema `EnrollmentCreate` có các trường tương ứng | Web gửi đúng endpoint và payload. |
+| `GET /subjects/{subject_id}` và `GET /admins/{admin_id}` | Handler hiện không gắn `@require_auth` | Khai báo security Bearer | Web tiếp tục yêu cầu phiên đăng nhập; cần Nhóm 1 chốt/sửa phân quyền ở backend. |
+
+Các endpoint đăng nhập, refresh, logout, tạo/sửa/xóa môn và bỏ ghi danh có đường dẫn khớp. Route đăng nhập nhận `email`, `username` hoặc `admin_id`; giá trị `username` cũng được so với `admin_code`. Web gửi `email` cho địa chỉ email, nếu không thì gửi `username`. Logout gửi Access Token qua Bearer và Refresh Token trong JSON; refresh gửi `refresh_token` trong JSON, cả hai đều được source nhận.
 
 ## 6. Bằng chứng kiểm tra
 
@@ -158,9 +176,9 @@ Profile source đổi tên trường auth, giới hạn tạo tài khoản ADMIN
 - Kiểm tra lại ngày 16/11/2026: **54/54 kiểm thử Node**, **16/16 bài `server.spec.js` và `server-contract.spec.js` trên Chrome desktop/mobile** đạt. Bài contract phát sinh đủ 38 operation. Những kết quả WebKit của đợt trước không được tính là lần kiểm tra lại này.
 - Đã xem ảnh form tài khoản và tab lịch sử ở 390 px. WebKit là mô phỏng, không phải xác nhận Safari trên iPhone thật.
 
-Cập nhật ngày 17/11/2026: lint, 65 kiểm thử Node và build đạt; bộ Server gồm `server.spec.js`, `server-contract.spec.js`, `server-workflows.spec.js` đạt **28/28 trên Chrome desktop/mobile** và **14/14 trên WebKit**. Kiểm tra mới bao gồm tải receipt nhiều trang, xuất đủ 128 bản ghi, lỗi/hủy xuất không tạo file, thống kê cá nhân, bộ lọc quay lại, chọn email lỗi một phần và nhập CSV thử lại. Đã xem ảnh ở 390px, kiểm tra bố cục 360/768/1440px. Đây vẫn là kiểm thử FE với fixture, không đổi trạng thái xác nhận backend thật ở trên.
+Smoke test trực tiếp ngày 02/12/2026: health/login, đăng ký Admin, CRUD môn và ghi danh/bỏ ghi danh đã chạy qua Web tới API Docker ở `127.0.0.1:5000`. Đây là tập luồng chọn lọc, không thay thế regression 38 operation; tài khoản test được giữ lại theo xác nhận, môn và sinh viên test đã xóa mềm. Chi tiết và ảnh trong [báo cáo Issue #9](BAO-CAO-KIEM-THU-ISSUE-9/BAO-CAO.md).
 
-Các kiểm tra trên xác nhận cấu trúc và luồng phía frontend theo phần đặc tả được chọn; chưa kiểm tra HTTP/DB/Redis/email thật của nhóm 1 trong đợt này. Phân quyền thực tế vẫn do backend thực thi, không chỉ dựa vào việc ẩn nút trên UI.
+Kiểm thử 38/38 xác nhận cấu trúc và luồng frontend theo fixture; live smoke chỉ xác nhận các thao tác được liệt kê trong báo cáo, chưa kiểm tra Redis, email, toàn bộ DB behavior hoặc tất cả operation. Phân quyền thực tế vẫn do backend thực thi, không chỉ dựa vào việc ẩn nút trên UI.
 
 ## 7. Chạy lại khi API thay đổi
 
