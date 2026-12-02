@@ -26,7 +26,7 @@ test('Issue #9 - phát hiện lệch OpenAPI Web và payload tạo tài khoản 
   })
   await page.getByRole('button', { name: 'Thêm quản trị viên', exact: true }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Họ tên', { exact: false }).fill('Giảng viên Issue 9')
+  await dialog.getByLabel('Họ tên', { exact: false }).fill('Giảng viên Kiểm Thử')
   await dialog.getByLabel('Email', { exact: false }).fill('issue9.teacher@test.local')
   await dialog.getByLabel('Mã giảng viên', { exact: false }).fill('GV_ISSUE9')
   await dialog.getByLabel('Mật khẩu ban đầu', { exact: false }).fill('Issue9123!')
@@ -39,7 +39,7 @@ test('Issue #9 - phát hiện lệch OpenAPI Web và payload tạo tài khoản 
     email: 'issue9.teacher@test.local',
     password: 'Issue9123!',
     confirm_password: 'Issue9123!',
-    full_name: 'Giảng viên Issue 9',
+    full_name: 'Giảng viên Kiểm Thử',
     admin_code: 'GV_ISSUE9',
     role: 'ADMIN',
   })
