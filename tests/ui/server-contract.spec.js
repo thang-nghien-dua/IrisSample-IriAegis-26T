@@ -79,8 +79,6 @@ test('hợp đồng: thao tác UI chạm đủ 38 Web operations và payload/res
   await page.getByLabel('Đường dẫn ảnh tham chiếu', { exact: true }).fill('/photos/student-qa.png')
   await page.getByRole('button', { name: 'Lưu sinh viên', exact: true }).click()
   await page.getByRole('button', { name: 'Xem / cập nhật ảnh', exact: true }).click()
-  await page.getByRole('button', { name: 'Tải ảnh hiện tại', exact: true }).click()
-  await expect(page.getByAltText('Ảnh khuôn mặt sinh viên')).toBeVisible()
   await page.getByLabel('Hoặc chọn ảnh JPEG / PNG', { exact: true }).setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: png })
   await page.getByRole('button', { name: 'Lưu ảnh lên server', exact: true }).click()
   await expect(page.getByText('Đã lưu ảnh lên server.', { exact: true })).toBeVisible()

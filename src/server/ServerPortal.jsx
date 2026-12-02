@@ -17,6 +17,7 @@ function Content({ path }) {
   let id = ''
   try { id = decodeURIComponent(rawId || '') } catch { /* Invalid route is handled as missing record. */ }
   useEffect(() => { main.current?.querySelector('h1')?.focus({ preventScroll: true }); window.scrollTo(0, 0) }, [path, actor])
+  useEffect(() => { setLeaving(false) }, [actor?.admin_id])
   if (restoring) return <div className="aegis-ui"><LoadingState label="Đang khôi phục phiên đăng nhập…" /></div>
   if (!actor) return <ServerAuth key={page} page={page} />
   const nav = [['home', 'Môn phụ trách', Home], ['courses', 'Môn học', BookOpen], ['students', 'Sinh viên', Users], ['attendance', 'Điểm danh', CalendarCheck], ['reports', 'Lịch sử & báo cáo', ClipboardList], ['email', 'Email báo cáo', Mail], ['admins', actor.role === 'SUPER_ADMIN' ? 'Quản trị viên' : 'Tài khoản quản trị', ShieldCheck], ['profile', 'Hồ sơ của tôi', UserCircle], ['settings', 'Kết nối', Settings2]]
