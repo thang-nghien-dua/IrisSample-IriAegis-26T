@@ -74,6 +74,10 @@ export async function fixture(page) {
       if (method === 'PUT') { Object.assign(row, body); return reply({ student: row }) }
       if (method === 'DELETE') { state.students = state.students.filter(row => row.student_id !== id); return reply({ status: 'deleted' }) }
     }
+    if (path === '/attendance/face' && method === 'POST') {
+      const row = { student_id: body.student_id, subject_id: body.subject_id, checkin_date: body.checkin_date, checkin_time: body.checkin_time, uuid: body.uuid, checkin_id: state.checkins.length + 10 }
+      state.checkins.push(row); return reply({ checkin: row, created: true }, 201)
+    }
     if (path === '/attendance' && method === 'POST') {
       if (state.failAttendance) { state.failAttendance = false; return reply({ error: { message: 'Server đang bận. Vui lòng thử lại.', code: 'TEMPORARY' } }, 503) }
       const row = { ...body, checkin_id: state.checkins.length + 10 }; state.checkins.push(row); return reply(row, 201)

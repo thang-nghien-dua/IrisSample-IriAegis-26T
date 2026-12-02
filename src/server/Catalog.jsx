@@ -11,6 +11,7 @@ import { Pager, RequestError, ResourceState, ServerConfirm, Unavailable } from '
 import { ImportJob } from './Jobs.jsx'
 import { entityBody, legacySource, sortValue } from './contract.js'
 import { SubjectPicker } from './SubjectPicker.jsx'
+import { phoneValue, validateEntity } from './validation.js'
 
 export const entities = {
   courses: { path: '/subjects', key: 'subject_id', name: 'subject_name', label: 'Môn học', single: 'môn học', detail: 'subject' },
@@ -64,14 +65,21 @@ function StudentPhotoField({ file, onChange, onError }) {
 export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   const { api, actor } = useServer(), task = useTask(), config = entities[entity]
   const [values, setValues] = useState(() => ({ ...Object.fromEntries(fields[entity].map(([key]) => [key, key.includes('password') ? '' : row?.[key] || (key === 'subject_status' ? 'ASSIGNED' : '')])), subject_id: subjectId || '', role: 'ADMIN' }))
-  const [repeat, setRepeat] = useState(''), [photo, setPhoto] = useState(null)
+  const [repeat, setRepeat] = useState(''), [photo, setPhoto] = useState(null), [invalid, setInvalid] = useState({})
   const editing = !!row
   async function save(event) {
     event.preventDefault()
+    const errors = validateEntity(entity, values)
+    setInvalid(errors)
+    if (Object.keys(errors).length) {
+      task.setError('Kiểm tra lại các ô được đánh dấu.')
+      requestAnimationFrame(() => event.target.querySelector('[aria-invalid="true"]')?.focus())
+      return
+    }
     task.run(async signal => {
       if (entity === 'admins' && values.password !== repeat) throw new Error('Hai mật khẩu không khớp.')
       if (entity === 'students' && !editing && actor.role !== 'SUPER_ADMIN' && !subjectId && !values.subject_id) throw new Error('Chọn môn học để ghi danh sinh viên.')
-      const body = entityBody(entity, values, { editing, role: actor.role, subjectId, repeat })
+      const body = entityBody(entity, { ...values, ...(values.phone ? { phone: phoneValue(values.phone) } : {}) }, { editing, role: actor.role, subjectId, repeat })
       let payload = body
       if (entity === 'students' && photo) {
         payload = new FormData()
@@ -89,7 +97,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
     {entity === 'students' && !editing && !subjectId && <SubjectPicker label="Môn ghi danh" required={actor.role !== 'SUPER_ADMIN'} value={values.subject_id} onChange={subject_id => setValues({ ...values, subject_id })} />}
     <form id="server-entity" className="portal-form" onSubmit={save}>
       <RequestError error={task.error} />
-      {fields[entity].filter(([key]) => !(entity === 'courses' && key === 'instructor_id' && actor.role !== 'SUPER_ADMIN') && !(editing && key === 'checkin_password') && !(legacySource && key === 'admin_id')).map(([key, label, type, required], index) => <Field key={key} label={label} type={type} required={required} disabled={editing && key === config.key} autoFocus={index === 0} autoComplete={type === 'password' ? 'new-password' : undefined} minLength={type === 'password' && entity === 'admins' ? 6 : undefined} min={key === 'semester_end_date' ? dateInputValue(values.semester_start_date) : undefined} value={type === 'date' ? dateInputValue(values[key]) : values[key]} onChange={event => setValues({ ...values, [key]: type === 'date' ? dateApiValue(event.target.value) : event.target.value })} hint={key.startsWith('semester_') ? 'DD/MM/YYYY, ví dụ 01/09/2026' : key === 'time_slot' ? 'Ví dụ: Thứ 2 (07:30 - 09:30)' : key === 'admin_id' ? 'Để trống để server tự sinh mã.' : key === 'subject_status' ? 'Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất.' : undefined} />)}
+      {fields[entity].filter(([key]) => !(entity === 'courses' && key === 'instructor_id' && actor.role !== 'SUPER_ADMIN') && !(editing && key === 'checkin_password') && !(legacySource && key === 'admin_id')).map(([key, label, type, required], index) => <Field key={key} label={label} type={type} required={required} disabled={editing && key === config.key} autoFocus={index === 0} autoComplete={type === 'password' ? 'new-password' : undefined} minLength={type === 'password' && entity === 'admins' ? 6 : undefined} min={key === 'semester_end_date' ? dateInputValue(values.semester_start_date) : undefined} value={type === 'date' ? dateInputValue(values[key]) : values[key]} onChange={event => { setValues({ ...values, [key]: type === 'date' ? dateApiValue(event.target.value) : event.target.value }); if (invalid[key]) setInvalid({ ...invalid, [key]: '' }) }} error={invalid[key] || undefined} hint={key.startsWith('semester_') ? 'DD/MM/YYYY, ví dụ 01/09/2026' : key === 'time_slot' ? 'Ví dụ: Thứ 2 (07:30 - 09:30)' : key === 'admin_id' ? 'Để trống để server tự sinh mã.' : key === 'subject_status' ? 'Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất.' : undefined} />)}
       {entity === 'admins' && !legacySource && <Field label="Vai trò" as="select" value={values.role} onChange={e => setValues({ ...values, role: e.target.value })} options={[{ value: 'ADMIN', label: 'Giảng viên / Admin' }, { value: 'SUPER_ADMIN', label: 'Super Admin' }]} />}
       {entity === 'admins' && <Field label="Nhập lại mật khẩu" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} />}
     </form>

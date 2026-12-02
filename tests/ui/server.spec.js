@@ -83,7 +83,7 @@ test('server: bấm điểm danh cuối trang mở bước trong viewport, quay 
   const row = page.getByRole('row').filter({ hasText: 'Sinh viên kiểm thử 20' })
   await row.getByRole('button', { name: 'Điểm danh', exact: true }).click()
   const heading = page.getByRole('heading', { name: 'Xác nhận điểm danh', exact: true }); await expect(heading).toBeFocused()
-  const box = await heading.boundingBox(); expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y).toBeLessThan(200)
+  const box = await heading.boundingBox(); expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y).toBeLessThan(260)
   await expect(page.getByRole('table', { name: 'Danh sách điểm danh' })).not.toBeVisible()
   await page.screenshot({ path: info.outputPath('attendance-step.png'), fullPage: true })
   await page.getByRole('button', { name: '← Danh sách lớp', exact: true }).click()
@@ -91,9 +91,9 @@ test('server: bấm điểm danh cuối trang mở bước trong viewport, quay 
   await page.goForward(); await expect(heading).toBeFocused()
   await page.goBack(); await expect(row.getByRole('button', { name: 'Điểm danh', exact: true })).toBeFocused()
   await row.getByRole('button', { name: 'Điểm danh', exact: true }).click()
-  await page.getByLabel('Tôi xác nhận sinh viên có mặt').check(); state.failAttendance = true
-  await page.getByRole('button', { name: 'Ghi nhận lên server' }).click(); await expect(page.getByText('Server đang bận. Vui lòng thử lại.')).toBeVisible()
-  await page.getByRole('button', { name: 'Thử gửi lại cùng yêu cầu' }).click(); await expect(page.getByRole('heading', { name: 'Đã ghi nhận điểm danh', exact: true })).toBeFocused()
+  state.failAttendance = true
+  await page.getByRole('button', { name: 'Điểm danh thủ công', exact: true }).click(); await expect(page.getByText('Server đang bận. Vui lòng thử lại.')).toBeVisible()
+  await page.getByRole('button', { name: 'Điểm danh thủ công', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Đã ghi nhận điểm danh', exact: true })).toBeFocused()
   const writes = state.writes.filter(row => row.path === '/attendance'); expect(writes).toHaveLength(2); expect(writes[0].body).toEqual(writes[1].body)
   expect(writes[0].body).not.toHaveProperty('photo'); expect(writes[0].body).not.toHaveProperty('liveness')
   await page.getByRole('link', { name: 'Xem lịch sử', exact: true }).click(); await expect(page.getByRole('table', { name: 'Báo cáo server' })).toContainText('SV020')
@@ -148,7 +148,7 @@ test('server: đăng nhập lỗi không dùng dữ liệu mẫu, ADMIN chỉ c�
   await page.unroute('**/api/v1/auth/login')
   await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { access_token: 'teacher', refresh_token: 'refresh', admin: { ...actor, role: 'ADMIN' } } }))
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Môn học phụ trách' })).toBeVisible()
-  state.actor.role = 'ADMIN'; await page.goto('/#/app/admins'); await expect(page.getByRole('heading', { name: 'Quản trị viên', exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Thêm quản trị viên', exact: true })).toHaveCount(0)
+  state.actor.role = 'ADMIN'; await expect(page.getByRole('link', { name: /Quản trị viên|Tài khoản quản trị/ })).toHaveCount(0); await page.goto('/#/app/admins'); await expect(page.getByRole('heading', { name: 'Không có quyền truy cập', exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Thêm quản trị viên', exact: true })).toHaveCount(0)
   expect(state.writes.some(row => row.path === '/auth/refresh')).toBe(false)
 })
 

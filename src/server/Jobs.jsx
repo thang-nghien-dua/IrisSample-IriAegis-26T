@@ -3,6 +3,7 @@ import { Button, DataTable, Dialog, Field, Notice } from '../ui'
 import { useServer } from './Session.jsx'
 import { useTask } from './use-task.js'
 import { RequestError } from './common.jsx'
+import { validateImportRows } from './validation.js'
 import { csvText, download, parseCSV } from '../portal/csv.js'
 
 const terminal = ['finished', 'failed', 'stopped', 'canceled']
@@ -42,6 +43,8 @@ export function ImportJob({ type, initialSubjectId = '', onClose }) {
       if (!rows.length) throw new Error('File chưa có dòng dữ liệu.')
       const required = type === 'students' ? ['student_id', 'full_name'] : type === 'subjects' ? ['subject_id', 'subject_name'] : ['email', 'full_name']
       if (required.some(key => !Object.hasOwn(rows[0], key))) throw new Error(`Thiếu cột bắt buộc: ${required.join(', ')}.`)
+      const problems = validateImportRows(type, rows)
+      if (problems.length) throw new Error(`File có ${problems.length} lỗi, sửa rồi chọn lại: ${problems.slice(0, 5).join('; ')}${problems.length > 5 ? '; …' : '.'}`)
       setFile(next); setPreview(rows.slice(0, 5).map((row, id) => ({ ...row, id })))
     } catch (error) { task.setError(error.message) }
   }

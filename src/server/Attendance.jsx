@@ -377,7 +377,7 @@ function AttendanceStep({ student, course, date, onBack }) {
         checkin.student_id !== student.student_id ||
         checkin.subject_id !== course
       )
-        throw new Error("Server chÆ°a tráº£ báº£n ghi Ä‘iá»ƒm danh.");
+        throw new Error("Server chưa trả bản ghi điểm danh.");
       setResult({ checkin, created: response?.created !== false });
       setStep("done");
     });

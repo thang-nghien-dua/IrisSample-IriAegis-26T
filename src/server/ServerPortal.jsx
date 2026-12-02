@@ -20,9 +20,10 @@ function Content({ path }) {
   useEffect(() => { setLeaving(false) }, [actor?.admin_id])
   if (restoring) return <div className="aegis-ui"><LoadingState label="Đang khôi phục phiên đăng nhập…" /></div>
   if (!actor) return <ServerAuth key={page} page={page} />
-  const nav = [['home', 'Môn phụ trách', Home], ['courses', 'Môn học', BookOpen], ['students', 'Sinh viên', Users], ['attendance', 'Điểm danh', CalendarCheck], ['reports', 'Lịch sử & báo cáo', ClipboardList], ['email', 'Email báo cáo', Mail], ['admins', actor.role === 'SUPER_ADMIN' ? 'Quản trị viên' : 'Tài khoản quản trị', ShieldCheck], ['profile', 'Hồ sơ của tôi', UserCircle], ['settings', 'Kết nối', Settings2]]
+  const nav = [['home', 'Môn phụ trách', Home], ['courses', 'Môn học', BookOpen], ['students', 'Sinh viên', Users], ['attendance', 'Điểm danh', CalendarCheck], ['reports', 'Lịch sử & báo cáo', ClipboardList], ['email', 'Email báo cáo', Mail], ...(actor.role === 'SUPER_ADMIN' ? [['admins', 'Quản trị viên', ShieldCheck]] : []), ['profile', 'Hồ sơ của tôi', UserCircle], ['settings', 'Kết nối', Settings2]]
   let content
   if (actor.is_first_login === 1) content = <ServerProfile required />
+  else if (page === 'admins' && actor.role !== 'SUPER_ADMIN') content = <><PageHeader title="Không có quyền truy cập" /><Unavailable title="Chỉ Super Admin quản lý tài khoản quản trị">Xem và sửa thông tin của bạn tại <a href="#/app/profile">Hồ sơ của tôi</a>.</Unavailable></>
   else if (['courses', 'students', 'admins'].includes(page)) content = id ? <ServerDetail key={`${page}-${id}`} entity={page} id={id} params={params} /> : <ServerCatalog key={page} entity={page} params={params} />
   else if (page === 'attendance') content = <ServerAttendance key={params.get('course') || ''} params={params} />
   else if (page === 'reports') content = <ServerReports key={query} params={params} />
@@ -33,7 +34,7 @@ function Content({ path }) {
   else content = <><PageHeader title="Chức năng chưa khả dụng" /><Unavailable title="Chưa có API tương ứng">Sao lưu/khôi phục, mống mắt và một số thao tác quản trị chưa có hợp đồng Web REST. Các thao tác này sẽ được bổ sung khi có hợp đồng API phù hợp.</Unavailable></>
   return <PortalShell mode="server" items={nav.map(([id, label, icon]) => ({ id, label, icon, href: `#/app/${id}` }))} activeId={page} actor={{ ...actor, name: actor.full_name }} onLogout={() => { task.setError(''); setLeaving(true) }}>
     <div ref={main} key={page}>{content}</div>
-    {leaving && <Dialog open title="Đăng xuất?" onClose={() => { if (!task.busy) setLeaving(false) }} footer={<><Button variant="secondary" disabled={task.busy} onClick={() => setLeaving(false)}>Hủy</Button><Button busy={task.busy} onClick={() => task.run(logout)}>Đăng xuất</Button></>}><RequestError error={task.error} />{task.error && <><p>Chưa xác nhận thu hồi token trên server. Bạn vẫn có thể xóa phiên khỏi trình duyệt này.</p><Button variant="secondary" onClick={clearSession}>Chỉ xóa phiên trên thiết bị</Button></>}</Dialog>}
+    {leaving && <Dialog open title="Đăng xuất?" onClose={() => { if (!task.busy) setLeaving(false) }} footer={<><Button variant="secondary" disabled={task.busy} onClick={() => setLeaving(false)}>Hủy</Button><Button busy={task.busy} onClick={() => task.run(logout)}>Đăng xuất</Button></>}>{!task.error && <p>Bạn sẽ thoát khỏi phiên làm việc trên trình duyệt này và cần đăng nhập lại để tiếp tục.</p>}<RequestError error={task.error} />{task.error && <><p>Chưa xác nhận thu hồi token trên server. Bạn vẫn có thể xóa phiên khỏi trình duyệt này.</p><Button variant="secondary" onClick={clearSession}>Chỉ xóa phiên trên thiết bị</Button></>}</Dialog>}
   </PortalShell>
 }
 export default function ServerPortal({ path }) { return <ServerProvider><Content path={path} /></ServerProvider> }
