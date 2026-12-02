@@ -17,7 +17,7 @@ test('full: camera permission denied cannot call API or pass', async ({ page }) 
   await page.goto('/#/camera'); await startFull(page)
   await expect(page.getByRole('alert')).toContainText('Quyền camera đã bị từ chối'); expect(requests).toBe(0)
 })
-test('full: blink, turns, measured flash, group4 multipart, use image; no automatic checkin', async ({ page }, info) => {
+test('full: blink, turns, measured flash, group4 multipart, use image; server face verification records once', async ({ page }, info) => {
   await fullCameraFixture(page); const requests = []
   await page.route('**/liveness-api/api/v1/ai/anti-spoof', async route => { requests.push({ headers: route.request().headers(), body: route.request().postDataBuffer()?.toString('latin1') }); await route.fulfill({ json: real }) })
   const state = await attendance(page); await startFull(page); await completeActive(page, expect)
@@ -29,8 +29,9 @@ test('full: blink, turns, measured flash, group4 multipart, use image; no automa
   expect(await page.evaluate(() => window.constraintWrites.some(row => row.advanced[0].exposureMode === 'continuous'))).toBe(true)
   await page.screenshot({ path: info.outputPath('full-liveness-completed.png'), fullPage: false })
   await page.getByRole('button', { name: 'Sử dụng ảnh này', exact: true }).click()
-  await expect(page.getByText('Ảnh đã qua kiểm tra người thật.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Ghi nhận lên server', exact: true })).toBeDisabled()
+  await expect(page.getByRole('heading', { name: 'Đã ghi nhận điểm danh', exact: true })).toBeVisible()
+  const face = state.writes.filter(row => row.path === '/attendance/face'); expect(face).toHaveLength(1)
+  expect(face[0].fields).toMatchObject({ subject_id: 'WEB301' }); expect(face[0].body).toContain('name="image"; filename="face.jpg"')
   expect(state.writes.filter(row => row.path === '/attendance')).toHaveLength(0)
 })
 test('full: no measured reflection fails before API despite potential REAL', async ({ page }, info) => {

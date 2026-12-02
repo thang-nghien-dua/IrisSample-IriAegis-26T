@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Badge, Button, DataTable, Dialog, EmptyState, Field, PageHeader, SearchField } from '../ui'
-import { Edit2, Plus, Trash2 } from '../ui/icons'
+import { Badge, Button, DataTable, Dialog, EmptyState, Field, Notice, PageHeader, SearchField } from '../ui'
+import { Camera, Edit2, Mail, Phone, Plus, Save, Trash2, X } from '../ui/icons'
 import CameraApp from '../App.jsx'
+import { FaceCamera } from '../camera'
 import { useTask } from './use-task.js'
 import { useServer } from './Session.jsx'
 import { queryString, unwrap } from './client.js'
@@ -9,6 +10,8 @@ import { useResource } from './hooks.js'
 import { Pager, RequestError, ResourceState, ServerConfirm, Unavailable } from './common.jsx'
 import { ImportJob } from './Jobs.jsx'
 import { entityBody, legacySource, sortValue } from './contract.js'
+import { SubjectPicker } from './SubjectPicker.jsx'
+import { phoneValue, validateEntity } from './validation.js'
 
 export const entities = {
   courses: { path: '/subjects', key: 'subject_id', name: 'subject_name', label: 'Môn học', single: 'môn học', detail: 'subject' },
@@ -17,31 +20,88 @@ export const entities = {
 }
 const fields = {
   students: [['student_id', 'Mã sinh viên', 'text', true], ['full_name', 'Họ tên', 'text', true], ['email', 'Email', 'email'], ['phone', 'Số điện thoại', 'tel'], ['checkin_password', 'Mật khẩu điểm danh mới', 'password']],
-  courses: [['subject_id', 'Mã môn học', 'text', true], ['subject_name', 'Tên môn học', 'text', true], ['time_slot', 'Lịch học', 'text'], ['instructor_id', 'Mã giảng viên phụ trách', 'text'], ['subject_status', 'Trạng thái môn', 'text'], ['semester_start_date', 'Bắt đầu học kỳ', 'text'], ['semester_end_date', 'Kết thúc học kỳ', 'text']],
+  courses: [['subject_id', 'Mã môn học', 'text', true], ['subject_name', 'Tên môn học', 'text', true], ['time_slot', 'Lịch học', 'text'], ['instructor_id', 'Mã giảng viên phụ trách', 'text'], ['subject_status', 'Trạng thái môn', 'text'], ['semester_start_date', 'Bắt đầu học kỳ', 'date'], ['semester_end_date', 'Kết thúc học kỳ', 'date']],
   admins: [['full_name', 'Họ tên', 'text', true], ['email', 'Email', 'email', true], ['admin_id', 'Mã tài khoản (tùy chọn)', 'text'], ['admin_code', 'Mã giảng viên', 'text', legacySource], ['phone', 'Số điện thoại', 'tel'], ['password', 'Mật khẩu ban đầu', 'password', true]],
+}
+function dateInputValue(value) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value)
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : ''
+}
+function dateApiValue(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : ''
+}
+function readableError(error) {
+  const match = /^Face Service:\s*(\{[\s\S]*\})\s*$/.exec(error?.message || '')
+  if (!match) return error
+  try {
+    const detail = JSON.parse(match[1]).detail
+    if (typeof detail === 'string' && detail.trim()) return new Error(detail)
+  } catch { /* giữ nguyên thông báo gốc */ }
+  return error
+}
+function StudentPhotoField({ file, onChange, onError }) {
+  const [capturing, setCapturing] = useState(false), [preview, setPreview] = useState('')
+  useEffect(() => {
+    if (!file) { setPreview(''); return }
+    const url = URL.createObjectURL(file)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  if (capturing) return <FaceCamera autoStart onCapture={({ blob }) => { onChange(blob); setCapturing(false) }} onCancel={() => setCapturing(false)} />
+  return <div className="portal-form">
+    {preview && <img className="server-photo" src={preview} alt="Ảnh khuôn mặt xem trước" />}
+    <div className="ui-actions"><Button type="button" variant="secondary" onClick={() => setCapturing(true)}>{file ? 'Chụp lại' : 'Chụp ảnh'}</Button>{file && <Button type="button" variant="quiet" onClick={() => onChange(null)}>Bỏ ảnh</Button>}</div>
+    <Field label="Hoặc chọn ảnh JPEG / PNG" type="file" accept="image/jpeg,image/png" onChange={e => {
+      const next = e.target.files?.[0]
+      if (!next) return
+      if (!['image/jpeg', 'image/png'].includes(next.type) || next.size > 5 * 1024 * 1024) { onError('Chọn ảnh JPEG/PNG tối đa 5 MB.'); return }
+      onError('')
+      onChange(next)
+    }} />
+  </div>
 }
 export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   const { api, actor } = useServer(), task = useTask(), config = entities[entity]
-  const [values, setValues] = useState(() => ({ ...Object.fromEntries(fields[entity].map(([key]) => [key, key.includes('password') ? '' : row?.[key] || (key === 'subject_status' ? 'ASSIGNED' : '')])), role: 'ADMIN' }))
-  const [repeat, setRepeat] = useState('')
+  const [values, setValues] = useState(() => ({ ...Object.fromEntries(fields[entity].map(([key]) => [key, key.includes('password') ? '' : row?.[key] || (key === 'subject_status' ? 'ASSIGNED' : '')])), subject_id: subjectId || '', role: 'ADMIN' }))
+  const [repeat, setRepeat] = useState(''), [photo, setPhoto] = useState(null), [invalid, setInvalid] = useState({})
   const editing = !!row
   async function save(event) {
     event.preventDefault()
+    const errors = validateEntity(entity, values)
+    setInvalid(errors)
+    if (Object.keys(errors).length) {
+      task.setError('Kiểm tra lại các ô được đánh dấu.')
+      requestAnimationFrame(() => event.target.querySelector('[aria-invalid="true"]')?.focus())
+      return
+    }
     task.run(async signal => {
       if (entity === 'admins' && values.password !== repeat) throw new Error('Hai mật khẩu không khớp.')
-      const body = entityBody(entity, values, { editing, role: actor.role, subjectId, repeat })
-      const result = await api.request(entity === 'admins' ? '/auth/register' : `${config.path}${editing ? `/${encodeURIComponent(row[config.key])}` : ''}`, { method: editing ? 'PUT' : 'POST', body, signal })
-      onSaved(result)
+      if (entity === 'students' && !editing && actor.role !== 'SUPER_ADMIN' && !subjectId && !values.subject_id) throw new Error('Chọn môn học để ghi danh sinh viên.')
+      const body = entityBody(entity, { ...values, ...(values.phone ? { phone: phoneValue(values.phone) } : {}) }, { editing, role: actor.role, subjectId, repeat })
+      let payload = body
+      if (entity === 'students' && photo) {
+        payload = new FormData()
+        Object.entries(body).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') payload.set(key, value) })
+        payload.set('photo', photo, photo.type === 'image/png' ? 'face.png' : 'face.jpg')
+      }
+      let result
+      try {
+        result = await api.request(entity === 'admins' ? '/auth/register' : `${config.path}${editing ? `/${encodeURIComponent(row[config.key])}` : ''}`, { method: editing ? 'PUT' : 'POST', body: payload, signal })
+      } catch (error) { throw entity === 'students' ? readableError(error) : error }
+      onSaved(result, body)
     })
   }
   return <Dialog open title={`${editing ? 'Sửa' : 'Thêm'} ${config.single}`} onClose={() => { if (!task.busy) onClose() }} footer={<><Button variant="secondary" disabled={task.busy} onClick={onClose}>Hủy</Button><Button type="submit" form="server-entity" busy={task.busy}>Lưu {config.single}</Button></>}>
+    {entity === 'students' && !editing && !subjectId && <SubjectPicker label="Môn ghi danh" required={actor.role !== 'SUPER_ADMIN'} value={values.subject_id} onChange={subject_id => setValues({ ...values, subject_id })} />}
     <form id="server-entity" className="portal-form" onSubmit={save}>
       <RequestError error={task.error} />
-      {fields[entity].filter(([key]) => !(entity === 'courses' && key === 'instructor_id' && actor.role !== 'SUPER_ADMIN') && !(editing && key === 'checkin_password') && !(legacySource && key === 'admin_id')).map(([key, label, type, required], index) => <Field key={key} label={label} type={type} required={required} disabled={editing && key === config.key} autoFocus={index === 0} autoComplete={type === 'password' ? 'new-password' : undefined} minLength={type === 'password' && entity === 'admins' ? 6 : undefined} value={values[key]} onChange={event => setValues({ ...values, [key]: event.target.value })} hint={key.startsWith('semester_') ? 'DD/MM/YYYY, ví dụ 01/09/2026' : key === 'time_slot' ? 'Ví dụ: Thứ 2 (07:30 - 09:30)' : key === 'admin_id' ? 'Để trống để server tự sinh mã.' : key === 'subject_status' ? 'Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất.' : undefined} />)}
+      {fields[entity].filter(([key]) => !(entity === 'courses' && key === 'instructor_id' && actor.role !== 'SUPER_ADMIN') && !(editing && key === 'checkin_password') && !(legacySource && key === 'admin_id')).map(([key, label, type, required], index) => <Field key={key} label={label} type={type} required={required} disabled={editing && key === config.key} autoFocus={index === 0} autoComplete={type === 'password' ? 'new-password' : undefined} minLength={type === 'password' && entity === 'admins' ? 6 : undefined} min={key === 'semester_end_date' ? dateInputValue(values.semester_start_date) : undefined} value={type === 'date' ? dateInputValue(values[key]) : values[key]} onChange={event => { setValues({ ...values, [key]: type === 'date' ? dateApiValue(event.target.value) : event.target.value }); if (invalid[key]) setInvalid({ ...invalid, [key]: '' }) }} error={invalid[key] || undefined} hint={key.startsWith('semester_') ? 'DD/MM/YYYY, ví dụ 01/09/2026' : key === 'time_slot' ? 'Ví dụ: Thứ 2 (07:30 - 09:30)' : key === 'admin_id' ? 'Để trống để server tự sinh mã.' : key === 'subject_status' ? 'Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất.' : undefined} />)}
       {entity === 'admins' && !legacySource && <Field label="Vai trò" as="select" value={values.role} onChange={e => setValues({ ...values, role: e.target.value })} options={[{ value: 'ADMIN', label: 'Giảng viên / Admin' }, { value: 'SUPER_ADMIN', label: 'Super Admin' }]} />}
       {entity === 'admins' && <Field label="Nhập lại mật khẩu" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} />}
-      {entity === 'students' && editing && <details className="server-filters"><summary>Ảnh tham chiếu đã có</summary><Field label="Đường dẫn ảnh tham chiếu" value={values.photo_path ?? row.photo_path ?? ''} onChange={e => setValues({ ...values, photo_path: e.target.value })} hint="Chỉ sửa khi đã có đường dẫn ảnh do server quản lý. Để gửi file mới, dùng Xem / cập nhật ảnh ở trang chi tiết." /></details>}
     </form>
+    {entity === 'students' && <StudentPhotoField file={photo} onChange={setPhoto} onError={task.setError} />}
   </Dialog>
 }
 
@@ -62,10 +122,10 @@ export function ServerCatalog({ entity, params }) {
     <details className="server-filters"><summary>Lọc và sắp xếp</summary><div className="portal-form"><Field label="Sắp xếp" as="select" value={sort} onChange={e => { setSort(e.target.value); setOffset(0) }} options={[{ value: '', label: 'Mặc định của server' }, ...sortKeys.flatMap(([value, label]) => [{ value, label: `${label} tăng dần` }, { value: `-${value}`, label: `${label} giảm dần` }])]} />{entity === 'courses' && <><Field label="Trạng thái môn" value={status} onChange={e => { setStatus(e.target.value); setOffset(0) }} /><Field label="Mã giảng viên phụ trách" value={instructor} onChange={e => { setInstructor(e.target.value); setOffset(0) }} /></>}{entity === 'admins' && actor.role === 'SUPER_ADMIN' && <Field label="Lọc vai trò" as="select" value={role} onChange={e => { setRole(e.target.value); setOffset(0) }} options={[{ value: '', label: 'Tất cả vai trò' }, { value: 'ADMIN', label: 'Giảng viên / Admin' }, { value: 'SUPER_ADMIN', label: 'Super Admin' }]} />}</div></details>
     <ResourceState resource={resource}>{data => <><DataTable variant="server-directory" caption={config.label} rowKey={config.key} rows={data.items || []} columns={[
       { key: config.name, label: entity === 'courses' ? 'Môn học' : 'Họ tên', render: row => <span><a href={`#/app/${entity}/${encodeURIComponent(row[config.key])}?return=${encodeURIComponent(returnPath)}`}>{row[config.name] || row[config.key]}</a><small className="portal-block-muted">{row[config.key]}</small></span> },
-      { key: entity === 'courses' ? 'time_slot' : 'email', label: entity === 'courses' ? 'Lịch học' : 'Email' },
+      { key: entity === 'courses' ? 'time_slot' : 'email', label: entity === 'courses' ? 'Lịch học' : 'Email', render: row => entity === 'courses' ? <span>{row.time_slot || 'Chưa cập nhật'}<small className="portal-block-muted">{row.semester_start_date || row.semester_end_date ? `${row.semester_start_date || '—'} — ${row.semester_end_date || '—'}` : 'Chưa có thời gian học kỳ'}</small></span> : row.email },
       ...(entity === 'admins' ? [{ key: 'role', label: 'Vai trò', render: row => <Badge>{row.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Giảng viên'}</Badge> }] : [{ key: 'actions', label: 'Thao tác', render: row => <div className="ui-actions"><Button variant="quiet" icon={Edit2} aria-label={`Sửa ${row[config.key]}`} onClick={() => setForm(row)}>Sửa</Button><Button variant="quiet" icon={Trash2} aria-label={`Xóa ${row[config.key]}`} onClick={() => setRemoving(row)}>Xóa</Button></div> }]),
     ]} empty={<EmptyState title={search ? 'Không tìm thấy kết quả' : `Chưa có ${config.single}`} action={(mayCreate || search) && <Button variant="secondary" onClick={() => search ? (setQuery(''), remember('', 0)) : setForm({})}>{search ? 'Xóa tìm kiếm' : `Thêm ${config.single}`}</Button>} />} /><Pager total={data.total} offset={offset} onChange={value => remember(search, value)} /></>}</ResourceState>
-    {form && <ServerEntityForm entity={entity} row={form[config.key] ? form : null} onClose={() => setForm(null)} onSaved={() => { const createdStudent = entity === 'students' && !form[config.key]; setForm(null); setMessage(createdStudent ? 'Đã tạo hồ sơ sinh viên. Vui lòng ghi danh vào môn học để sinh viên hiển thị trong danh sách giảng viên.' : 'Đã lưu lên server.'); resource.reload() }} />}
+    {form && <ServerEntityForm entity={entity} row={form[config.key] ? form : null} onClose={() => setForm(null)} onSaved={(_, submitted) => { const createdStudent = entity === 'students' && !form[config.key]; setForm(null); setMessage(createdStudent ? submitted.subject_id ? 'Đã tạo sinh viên và ghi danh vào môn.' : 'Đã tạo hồ sơ sinh viên. Vui lòng ghi danh vào môn học để sinh viên hiển thị trong danh sách giảng viên.' : 'Đã lưu lên server.'); resource.reload() }} />}
     {removing && <ServerConfirm title={`Xóa ${removing[config.name]}?`} description="Bản ghi sẽ được xóa mềm trên server. Thao tác này khác với bỏ sinh viên khỏi một môn học." onClose={() => setRemoving(null)} onConfirm={async signal => { await api.request(`${config.path}/${encodeURIComponent(removing[config.key])}`, { method: 'DELETE', signal }); setMessage('Đã xóa bản ghi.'); resource.reload() }} />}
     {importing && <ImportJob type={entity === 'courses' ? 'subjects' : entity === 'admins' ? 'admin' : 'students'} onClose={() => { setImporting(false); resource.reload() }} />}
   </>
@@ -78,17 +138,17 @@ export function ServerDetail({ entity, id, params }) {
   const [editing, setEditing] = useState(false), [photo, setPhoto] = useState(false)
   const back = params.get('return')?.startsWith(`#/app/${entity}`) ? params.get('return') : `#/app/${entity}`
   if (forbidden) return <Unavailable title="Không có quyền">Bạn không có quyền xem hồ sơ quản trị viên này.</Unavailable>
-  return <><a className="server-back" href={back}>← {config.label}</a><ResourceState resource={resource}>{data => {
+  return <div className="server-detail-page"><a className="server-back" href={back}>← {config.label}</a><ResourceState resource={resource}>{data => {
     const row = unwrap(data, config.detail)
-    return <><PageHeader title={row[config.name] || id} description={id} actions={entity !== 'admins' && <Button variant="secondary" onClick={() => setEditing(true)}>Sửa thông tin</Button>} />
-      <dl className="server-details">{(entity === 'courses' ? [['time_slot', 'Lịch học'], ['subject_status', 'Trạng thái'], ['instructor_id', 'Giảng viên'], ['semester_start_date', 'Bắt đầu học kỳ'], ['semester_end_date', 'Kết thúc học kỳ']] : [['email', 'Email'], ['phone', 'Điện thoại'], ...(entity === 'admins' ? [['admin_code', 'Mã giảng viên'], ['role', 'Vai trò'], ['date_of_birth', 'Ngày sinh'], ['gender', 'Giới tính'], ['description', 'Mô tả']] : [])]).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{row[key] || 'Chưa cập nhật'}</dd></div>)}</dl>
+    return <div className="server-detail-card"><PageHeader title={row[config.name] || id} description={id} actions={entity !== 'admins' && <Button icon={Edit2} variant="secondary" onClick={() => setEditing(true)}>Sửa thông tin</Button>} />
+      <dl className="server-details">{(entity === 'courses' ? [['time_slot', 'Lịch học'], ['subject_status', 'Trạng thái'], ['instructor_id', 'Giảng viên'], ['semester_start_date', 'Bắt đầu học kỳ'], ['semester_end_date', 'Kết thúc học kỳ']] : [['email', 'Email'], ['phone', 'Điện thoại'], ...(entity === 'admins' ? [['admin_code', 'Mã giảng viên'], ['role', 'Vai trò'], ['date_of_birth', 'Ngày sinh'], ['gender', 'Giới tính'], ['description', 'Mô tả']] : [])]).map(([key, label]) => <div key={key}><dt>{key === 'email' ? <Mail size={20} /> : key === 'phone' ? <Phone size={20} /> : null}{label}</dt><dd>{row[key] || 'Chưa cập nhật'}</dd></div>)}</dl>
       {entity === 'courses' && <SubjectStudents id={id} />}
-      {entity === 'students' && <section className="server-section"><h2>Ảnh khuôn mặt</h2><Button variant="secondary" onClick={() => setPhoto(true)}>Xem / cập nhật ảnh</Button></section>}
+      {entity === 'students' && <section className="server-section"><h2>Ảnh khuôn mặt</h2><Button icon={Camera} variant="secondary" onClick={() => setPhoto(true)}>Xem / cập nhật ảnh</Button></section>}
       {entity === 'admins' && <Unavailable title="Cập nhật hồ sơ">Đặc tả hiện chưa có API sửa/xóa quản trị viên hoặc ảnh quản trị viên.{actor.admin_id === id ? ' Bạn có thể đổi mật khẩu trong Hồ sơ của tôi.' : ''}</Unavailable>}
       {editing && <ServerEntityForm entity={entity} row={row} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); resource.reload() }} />}
       {photo && <StudentPhoto id={id} onClose={() => setPhoto(false)} />}
-    </>
-  }}</ResourceState></>
+    </div>
+  }}</ResourceState></div>
 }
 
 function SubjectStudents({ id }) {
@@ -111,9 +171,9 @@ function StudentPhoto({ id, onClose }) {
   const { api } = useServer(), task = useTask()
   const [source, setSource] = useState(''), [capturing, setCapturing] = useState(false), [file, setFile] = useState(null), [saved, setSaved] = useState(false)
   useEffect(() => { if (source.startsWith('blob:')) return () => URL.revokeObjectURL(source) }, [source])
-  const path = `/students/${encodeURIComponent(id)}/photo`
-  return <Dialog open title="Ảnh khuôn mặt sinh viên" onClose={() => { if (!task.busy) onClose() }} footer={<><Button variant="secondary" onClick={onClose} disabled={task.busy}>Đóng</Button><Button disabled={!file || capturing} busy={task.busy} onClick={() => task.run(async signal => { const body = new FormData(); body.set('file', file, file.type === 'image/png' ? 'face.png' : 'face.jpg'); await api.request(path, { method: 'POST', body, signal }); setSaved(true); setFile(null) })}>Lưu ảnh lên server</Button></>}>
-    <RequestError error={task.error} />{saved && <p role="status">Đã lưu ảnh lên server.</p>}
-    {capturing ? <><CameraApp embedded livenessRequired onCapture={async image => { const blob = await (await fetch(image)).blob(); setFile(blob); setSource(image); setCapturing(false); setSaved(false) }} /><Button variant="quiet" onClick={() => setCapturing(false)}>Hủy chụp</Button></> : <div className="portal-form">{source && <img className="server-photo" src={source} alt="Ảnh khuôn mặt sinh viên" />}<div className="ui-actions"><Button variant="secondary" busy={task.busy} onClick={() => task.run(async signal => { const blob = await api.request(path, { blob: true, signal }); setSource(URL.createObjectURL(blob)); setFile(null) })}>Tải ảnh hiện tại</Button><Button onClick={() => setCapturing(true)}>Chụp ảnh mới</Button></div><Field label="Hoặc chọn ảnh JPEG / PNG" type="file" accept="image/jpeg,image/png" onChange={e => { const next = e.target.files?.[0]; if (!next) return; if (!['image/jpeg', 'image/png'].includes(next.type) || next.size > 5 * 1024 * 1024) { task.setError('Chọn ảnh JPEG/PNG tối đa 5 MB.'); return }; task.setError(''); setFile(next); setSource(URL.createObjectURL(next)); setSaved(false) }} /><p className="ui-hint">Camera kiểm tra liveness qua dịch vụ liveness; ảnh chọn từ máy chỉ cập nhật hồ sơ, chưa có bằng chứng liveness hoặc xác minh danh tính.</p></div>}
+  const path = `/students/${encodeURIComponent(id)}`
+  return <Dialog open title="Ảnh khuôn mặt sinh viên" onClose={() => { if (!task.busy) onClose() }} footer={<><Button variant="secondary" onClick={onClose} disabled={task.busy}>Đóng</Button><Button icon={Save} disabled={!file || capturing} busy={task.busy} onClick={() => task.run(async signal => { const body = new FormData(); body.set('photo', file, file.type === 'image/png' ? 'face.png' : 'face.jpg'); await api.request(path, { method: 'PUT', body, signal }); setSaved(true); setFile(null) })}>Lưu ảnh lên server</Button></>}>
+    <RequestError error={task.error} />{saved && <Notice tone="success">Đã lưu ảnh lên server thành công!</Notice>}
+    {capturing ? <><CameraApp embedded livenessRequired onCapture={async image => { const blob = await (await fetch(image)).blob(); setFile(blob); setSource(image); setCapturing(false); setSaved(false) }} /><Button variant="quiet" icon={X} onClick={() => setCapturing(false)}>Hủy chụp</Button></> : <div className="portal-form">{source && <img className="server-photo" src={source} alt="Ảnh khuôn mặt sinh viên" />}<div className="ui-actions"><Button icon={Camera} onClick={() => setCapturing(true)}>Chụp ảnh mới</Button></div><Field label="Hoặc chọn ảnh JPEG / PNG" type="file" accept="image/jpeg,image/png" onChange={e => { const next = e.target.files?.[0]; if (!next) return; if (!['image/jpeg', 'image/png'].includes(next.type) || next.size > 5 * 1024 * 1024) { task.setError('Chọn ảnh JPEG/PNG tối đa 5 MB.'); return }; task.setError(''); setFile(next); setSource(URL.createObjectURL(next)); setSaved(false) }} /><p className="ui-hint">Camera kiểm tra liveness qua dịch vụ liveness; ảnh chọn từ máy chỉ cập nhật hồ sơ, chưa có bằng chứng liveness hoặc xác minh danh tính.</p></div>}
   </Dialog>
 }

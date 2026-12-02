@@ -1666,6 +1666,50 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /attendance/face:
+    post:
+      tags: [Attendance]
+      summary: Điểm danh bằng ảnh khuôn mặt
+      description: Nhận ảnh JPEG/PNG sau khi liveness đạt; server Nhóm 1 gọi Face-service để xác minh danh tính và chống tạo bản ghi trùng theo uuid.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, student_id, subject_id, checkin_date, checkin_time, uuid]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                student_id:
+                  type: string
+                subject_id:
+                  type: string
+                checkin_date:
+                  type: string
+                  example: "2026-11-30"
+                checkin_time:
+                  type: string
+                  example: "15:30:00"
+                uuid:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Đã xác minh và ghi nhận điểm danh
+        '200':
+          description: UUID đã tồn tại, trả lại bản ghi cũ
+        '403':
+          description: Giảng viên không phụ trách môn học
+        '404':
+          description: Không tìm thấy sinh viên hoặc môn học
+        '422':
+          description: Ảnh không khớp, thiếu ảnh, không phát hiện khuôn mặt hoặc sinh viên chưa ghi danh
+        '503':
+          description: Face-service không sẵn sàng
   /attendance:
     post:
       tags:
@@ -2236,6 +2280,14 @@ paths:
                   type: string
                 photo_path:
                   type: string
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
       responses:
         '200':
           description: Cập nhật thành công

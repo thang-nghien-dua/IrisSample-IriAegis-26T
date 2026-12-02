@@ -14,6 +14,9 @@
 .liveness-contour.detected .liveness-contour-border { stroke: #8ce2c8; }
 .liveness-contour.failed .liveness-contour-border { stroke: #e65050; }
 .liveness-brightness-hint { margin: 0; font-size: 13px; color: var(--ui-muted, #607d8b); }
+.full-liveness .detect-status { justify-content: center; width: fit-content; margin-inline: auto; padding: 9px 18px; border-radius: 24px; background: var(--ui-accent-bg, #e5f3f0); color: var(--ui-action, #236e69); }
+.full-liveness .detect-status svg { flex: none; }
+.full-liveness .liveness-brightness-hint { text-align: center; }
 .liveness-flash-stop { position: fixed; z-index: 10001; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 44px; padding: 10px 16px; background: var(--android-colorSurface); color: var(--android-colorTextPrimary); border: 0; border-radius: 8px; font: inherit; font-size: 14px; white-space: nowrap; }
 .passive-test-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; margin-top: 12px; }
 .full-liveness video { pointer-events: none; }

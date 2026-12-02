@@ -60,6 +60,15 @@ test('API: đổi môn/ngày trong sheet vẫn tải đúng danh sách', async (
   expect(state.violations).toEqual([])
 })
 
+test('server attendance offers face verification and one-tap manual fallback', async ({ page }) => {
+  const state = await fixture(page); await serverLogin(page); await page.goto('/#/app/attendance?course=WEB301')
+  await page.getByRole('table', { name: 'Danh sách điểm danh' }).getByRole('button', { name: 'Điểm danh', exact: true }).first().click()
+  await expect(page.getByRole('heading', { name: 'Xác nhận điểm danh', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chụp ảnh và kiểm tra liveness', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Điểm danh thủ công', exact: true })).toBeVisible()
+  expect(state.writes.filter(row => row.path.startsWith('/attendance'))).toHaveLength(0)
+})
+
 test('Server: roster waits for confirmation while choosing the subject and date', async ({ page }, info) => {
   const state = await fixture(page); await serverLogin(page)
   const roster = page.getByRole('table', { name: 'Danh sách điểm danh' })
