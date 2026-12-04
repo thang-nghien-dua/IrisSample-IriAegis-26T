@@ -16,8 +16,8 @@ echo [2/3] Cai thu vien (lan dau mat vai phut)...
 if not exist "node_modules\.package-lock.json" (call npm.cmd ci || goto :err) else (call npm.cmd install --no-audit --no-fund || goto :err)
 
 echo [3/3] Chay web. Trinh duyet se tu mo. Dong cua so nay hoac bam Ctrl+C de tat.
-echo Kiem tra REAL/FAKE can server Nhom 4 dang chay (scripts\windows\CHAY-SERVER-NHOM-4.bat).
-start "" cmd /c "timeout /t 8 >nul & start http://127.0.0.1:5173/#/camera"
+echo Server that: chay scripts\windows\CHAY-HE-THONG.bat truoc. Camera: http://127.0.0.1:5173/#/camera
+start "" cmd /c "timeout /t 8 >nul & start http://127.0.0.1:5173/#/app"
 call npm.cmd run dev
 exit /b 0
 
