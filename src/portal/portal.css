@@ -89,7 +89,29 @@
 .aegis-ui .portal-demo-accounts h3 { font-size: 13px; }
 .aegis-ui .portal-demo-accounts p { margin: 8px 0 16px; font-size: 12px; color: var(--ui-muted); }
 .aegis-ui .portal-demo-accounts small { display: block; font-size: 11px; color: var(--ui-muted); margin-top: 14px; }
-.aegis-ui .portal-auth-links { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 32px; font-size: 12px; color: var(--ui-action); }
+.aegis-ui .portal-auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ui-space-4);
+  margin-top: var(--ui-space-4);
+  font-size: 13px;
+  color: var(--ui-action);
+}
+.aegis-ui .portal-auth-links > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ui-control-height);
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.aegis-ui .portal-auth-links > button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
 @media (max-width: 1100px) {
   .aegis-ui.portal-shell .ui-toolbar { flex-wrap: wrap; }
   .aegis-ui .portal-filter-grid { grid-template-columns: 1fr 1fr; }

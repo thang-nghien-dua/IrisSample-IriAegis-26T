@@ -48,7 +48,6 @@
 .portal-layout .server-job h3 { font-size: 16px; }
 .portal-layout .server-job-error { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; font-size: 12px; }
 .aegis-ui .server-auth-links { display: flex; gap: 16px; margin: 20px 0; font-size: 14px; }
-.aegis-ui.portal-auth .portal-auth-links button { border: 0; padding: 0; min-height: 44px; background: transparent; color: var(--ui-action); font: inherit; font-size: 13px; cursor: pointer; }
 .aegis-ui.portal-auth .portal-help { margin-top: 24px; font-size: 13px; }
 .aegis-ui.portal-auth .portal-help summary { cursor: pointer; padding: 12px 0; }
 .aegis-ui.portal-auth h1 { font-size: 28px; margin-bottom: 24px; }
