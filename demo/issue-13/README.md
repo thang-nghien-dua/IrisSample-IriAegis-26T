@@ -25,12 +25,14 @@ Trên Safari iPhone, mở menu **Chia sẻ → Thêm vào Màn hình chính**. T
 
 | Luồng | Kết quả cần thấy | Safari iPhone thật | Chrome Android thật |
 |---|---|---|---|
-| Cài và mở từ biểu tượng | Biểu tượng IriAegis mở cổng nghiệp vụ ở chế độ standalone | Chưa thử bản này | Chưa thử bản này |
-| Đăng nhập | Hai liên kết cuối trang thẳng hàng, tài khoản demo vào được chế độ Server | Chưa thử bản này | Chưa thử bản này |
-| Môn học và sinh viên | Môn DEMO13 có đủ ba mã sinh viên ghi danh | Chưa thử bản này | Chưa thử bản này |
+| Cài và mở từ biểu tượng | Biểu tượng IriAegis mở cổng nghiệp vụ ở chế độ standalone | Đạt trên iPhone thật qua HTTPS. Đã thấy biểu tượng trên màn hình chính và [màn đăng nhập mở ở chế độ standalone](minh-chung/iphone-pwa-login.png) | Chưa thử bản này |
+| Đăng nhập | Hai liên kết cuối trang thẳng hàng, tài khoản demo vào được chế độ Server | Đã xác nhận hai liên kết cùng hàng. Chưa xác nhận đăng nhập vào server | Chưa thử bản này |
+| Môn học và sinh viên | Môn DEMO13 có đủ ba mã sinh viên ghi danh | Đã mở [danh sách môn ở chế độ Demo](minh-chung/iphone-demo-courses.png). Chưa kiểm tra DEMO13 trên server | Chưa thử bản này |
 | Camera và liveness | Mở được camera từ app đã cài, cấp quyền và hoàn tất kiểm tra | Chưa thử bản này | Chưa thử bản này |
-| Điểm danh | Đúng sinh viên, môn và buổi khi luồng [#7](https://github.com/thang-nghien-dua/IrisSample-IriAegis-26T/issues/7) có trên bản tích hợp | Chưa thử bản này | Chưa thử bản này |
-| Báo cáo | Hiện lượt điểm danh đúng với buổi vừa thử | Chưa thử bản này | Chưa thử bản này |
+| Điểm danh | Đúng sinh viên, môn và buổi khi luồng [#7](https://github.com/thang-nghien-dua/IrisSample-IriAegis-26T/issues/7) có trên bản tích hợp | Đã mở [danh sách điểm danh](minh-chung/iphone-demo-attendance.png), [danh sách có lượt ghi nhận mẫu](minh-chung/iphone-demo-attendance-status.png) và [biểu mẫu trước bước camera](minh-chung/iphone-demo-check-in-form.png). Chưa xác nhận lượt ghi nhận mới trên server | Chưa thử bản này |
+| Báo cáo | Hiện lượt điểm danh đúng với buổi vừa thử | [Báo cáo theo buổi](minh-chung/iphone-demo-reports.png) hiển thị 2 đúng giờ, 1 muộn, 5 vắng từ dữ liệu mẫu. Chưa đối chiếu với server | Chưa thử bản này |
+
+Ảnh chụp ngày 07/12/2026 trên iPhone thật, mở từ biểu tượng IriAegis đã thêm qua Safari. Chưa ghi model máy hoặc phiên bản iOS. Có thêm ảnh [Hôm nay](minh-chung/iphone-demo-today.png) và [menu điều hướng](minh-chung/iphone-demo-menu.png). Tên và mã sinh viên trong ảnh là dữ liệu mẫu tích hợp trong ứng dụng.
 
 Ghi model máy, phiên bản hệ điều hành/trình duyệt và ngày chạy. Đặt ảnh biểu tượng và ảnh đăng nhập, môn học, điểm danh, báo cáo đã che thông tin cá nhân trong `minh-chung/`, rồi đính kèm bảng và ảnh vào PR.
 
