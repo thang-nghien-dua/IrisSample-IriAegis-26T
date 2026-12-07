@@ -1341,9 +1341,8 @@ paths:
       tags:
       - Students
       summary: Xem ảnh sinh viên
-      description: Tùy chọn (ưu tiên thấp). `photo_path` trong dữ liệu là đường dẫn trên điện thoại nên
-        web cần endpoint này để hiển thị ảnh.
-      x-status: planned
+      description: Trả về ảnh JPEG hoặc PNG. Yêu cầu xác thực và quyền truy cập sinh viên; phản hồi không được lưu cache.
+      x-status: implemented
       security: *id012
       responses:
         '200':
@@ -1361,6 +1360,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       tags:
       - Students
@@ -2278,8 +2279,6 @@ paths:
                   type: string
                 phone:
                   type: string
-                photo_path:
-                  type: string
           multipart/form-data:
             schema:
               type: object
@@ -2288,6 +2287,12 @@ paths:
                 photo:
                   type: string
                   format: binary
+                full_name:
+                  type: string
+                email:
+                  type: string
+                phone:
+                  type: string
       responses:
         '200':
           description: Cập nhật thành công
@@ -2295,6 +2300,7 @@ paths:
           description: Giảng viên không phụ trách sinh viên này
         '404':
           description: Không tìm thấy sinh viên
+      x-status: implemented
 
     delete:
       tags: [Students]

@@ -5,7 +5,7 @@ import { expect } from '@playwright/test'
 import { matchOperation, requestErrors, responseErrors } from '../../scripts/openapi-contract.mjs'
 
 export const actor = { admin_id: 'ADM1', full_name: 'Lê Huy Hoàng', email: 'hoang@test.local', role: 'SUPER_ADMIN', is_first_login: 0 }
-export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4m0AAAAASUVORK5CYII=', 'base64')
+export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgaPj/HwAEggJ/59habAAAAABJRU5ErkJggg==', 'base64')
 export async function fixture(page) {
   await page.addInitScript(() => { localStorage.setItem('aegis.data-mode', 'server'); localStorage.setItem('aegis.api-base', window.location.origin + '/api/v1') })
   const state = { actor: { ...actor }, writes: [], seen: new Set(), violations: [], checkins: [], failAttendance: false, finishJobs: true, expireNext: false,
