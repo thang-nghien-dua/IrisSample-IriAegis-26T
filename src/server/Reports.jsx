@@ -20,7 +20,7 @@ export function ServerReports({ params }) {
   const { api } = useServer()
   const [course, setCourse] = useState(params.get('course') || ''), [date, setDate] = useState(params.get('date') || today()), [offset, setOffset] = useState(0), [tab, setTab] = useState(params.get('tab') || 'day')
   const [from, setFrom] = useState(params.get('date_from') || ''), [to, setTo] = useState(params.get('date_to') || today())
-  const [student, setStudent] = useState(params.get('student_id') || ''), [studentFilter, setStudentFilter] = useState(params.get('student_id') || ''), [sort, setSort] = useState(params.get('sort') || 'checkin_date'), [removing, setRemoving] = useState(null)
+  const [student, setStudent] = useState(params.get('student_id') || ''), [studentFilter, setStudentFilter] = useState(params.get('student_id') || ''), [sort, setSort] = useState(params.get('sort') || '-checkin_date'), [removing, setRemoving] = useState(null)
   const [stats, setStats] = useState(null), [progress, setProgress] = useState(null)
   const exporting = useTask()
   const invalid = tab !== 'day' && from && to && from > to

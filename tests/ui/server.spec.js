@@ -111,6 +111,23 @@ test('server: CSV multipart, 202 vẫn chờ job, xem kết quả thật từ ph
   expect(state.writes.find(row => row.path === '/import/csv').body).toContain('name="type"')
 })
 
+test('server: lịch sử mặc định mới nhất trước và vẫn cho đổi thứ tự', async ({ page }) => {
+  await fixture(page)
+  await page.addInitScript(() => sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'access-test', refresh_token: 'refresh-test' })))
+  const requests = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/checkins')) requests.push(url.searchParams.get('sort'))
+  })
+  await page.goto('/#/app/reports?course=WEB301&tab=history')
+  await expect(page.getByRole('heading', { name: 'Lịch sử & báo cáo', exact: true })).toBeVisible({ timeout: 20000 })
+  await page.getByText('Lọc sinh viên và sắp xếp', { exact: true }).click()
+  const sort = page.getByLabel('Sắp xếp lịch sử', { exact: true })
+  await expect(sort).toHaveValue('-checkin_date')
+  await expect.poll(() => requests).toContain('-checkin_date')
+  await sort.selectOption('checkin_time')
+  await expect.poll(() => requests.at(-1)).toBe('checkin_time')
+})
 test('server: báo cáo giữ khoảng ngày sang email, planned endpoint báo đúng lỗi', async ({ page }) => {
   const state = await fixture(page); state.checkins.push({ checkin_id: 1, student_id: 'SV001', subject_id: 'WEB301', checkin_date: '2026-11-14', checkin_time: '07:30:00' })
   await login(page); await page.goto('/#/app/reports?course=WEB301&date=2026-11-14')
