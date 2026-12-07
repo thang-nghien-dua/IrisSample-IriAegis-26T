@@ -65,7 +65,7 @@ Trên Safari iPhone, mở menu **Chia sẻ → Thêm vào Màn hình chính**. T
 | Cài và mở từ biểu tượng | Biểu tượng IriAegis mở cổng nghiệp vụ ở chế độ standalone | Đạt trên iPhone thật qua HTTPS. Đã thấy biểu tượng trên màn hình chính và [màn đăng nhập mở ở chế độ standalone](minh-chung/iphone-pwa-login.png) | Ngoài phạm vi đợt này |
 | Đăng nhập | Hai liên kết cuối trang thẳng hàng, tài khoản demo vào được chế độ Server | Đã xác nhận hai liên kết cùng hàng. Chưa xác nhận đăng nhập vào server | Ngoài phạm vi đợt này |
 | Môn học và sinh viên | Môn DEMO13 có đủ ba mã sinh viên ghi danh | Đã mở [danh sách môn ở chế độ Demo](minh-chung/iphone-demo-courses.png). Chưa kiểm tra DEMO13 trên server | Ngoài phạm vi đợt này |
-| Camera và liveness | Mở được camera từ app đã cài, cấp quyền và hoàn tất kiểm tra | Ngoài phạm vi đợt này | Chưa thử bản này |
+| Camera và liveness | Mở được camera từ app đã cài, cấp quyền và hoàn tất kiểm tra | Chưa thử bản này | Ngoài phạm vi đợt này |
 | Điểm danh | Đúng sinh viên, môn và buổi khi luồng [#7](https://github.com/thang-nghien-dua/IrisSample-IriAegis-26T/issues/7) có trên bản tích hợp | Đã mở [danh sách điểm danh](minh-chung/iphone-demo-attendance.png), [danh sách có lượt ghi nhận mẫu](minh-chung/iphone-demo-attendance-status.png) và [biểu mẫu trước bước camera](minh-chung/iphone-demo-check-in-form.png). Chưa xác nhận lượt ghi nhận mới trên server | Ngoài phạm vi đợt này |
 | Báo cáo | Hiện lượt điểm danh đúng với buổi vừa thử | [Báo cáo theo buổi](minh-chung/iphone-demo-reports.png) hiển thị 2 đúng giờ, 1 muộn, 5 vắng từ dữ liệu mẫu. Chưa đối chiếu với server | Ngoài phạm vi đợt này |
 
