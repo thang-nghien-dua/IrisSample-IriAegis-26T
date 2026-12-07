@@ -1,10 +1,44 @@
-/* global navigator, DOMException, document */
+/* global navigator, DOMException, document, setInterval */
 import { test, expect } from '@playwright/test'
 
-// Chrome cấp camera giả (khung hình test) để chạy không cần webcam thật.
-test.use({ permissions: ['camera'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } })
+function installFakeCamera(page) {
+  return page.addInitScript(() => {
+    const devices = navigator.mediaDevices
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: new Proxy(devices, {
+        get(target, property) {
+          if (property === 'getUserMedia') {
+            return async () => {
+              const canvas = document.createElement('canvas')
+              canvas.width = 640
+              canvas.height = 480
+              const context = canvas.getContext('2d')
+              const draw = () => {
+                context.fillStyle = '#d7e8e5'
+                context.fillRect(0, 0, canvas.width, canvas.height)
+                context.fillStyle = '#284f4a'
+                context.beginPath()
+                context.ellipse(320, 240, 110, 150, 0, 0, Math.PI * 2)
+                context.fill()
+              }
+              draw()
+              setInterval(draw, 50)
+              return canvas.captureStream(20)
+            }
+          }
+          return Reflect.get(target, property, target)
+        },
+      }),
+    })
+  })
+}
 
-const page$ = async page => { await page.goto('/#/ui-kit/camera'); return page.getByRole('region', { name: 'Chụp ảnh khuôn mặt' }) }
+const page$ = async (page, { fakeCamera = true } = {}) => {
+  if (fakeCamera) await installFakeCamera(page)
+  await page.goto('/#/ui-kit/camera')
+  return page.getByRole('region', { name: 'Chụp ảnh khuôn mặt' })
+}
 const scenario = (page, label) => page.getByLabel('Kịch bản liveness').selectOption({ label })
 
 test('giả lập đạt: bật, chụp, nhãn giả lập, xác nhận gọi onCapture', async ({ page }, info) => {
@@ -69,7 +103,7 @@ test('không liveness: chụp xong dùng được ngay, không có nhãn giả l
 
 test('từ chối quyền camera hiện lỗi và nút thử lại', async ({ page }, info) => {
   await page.addInitScript(() => { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { throw new DOMException('Denied', 'NotAllowedError') } } }) })
-  const camera = await page$(page)
+  const camera = await page$(page, { fakeCamera: false })
   await camera.getByRole('button', { name: 'Bật camera' }).click()
   await expect(camera.getByRole('alert')).toContainText('Quyền camera đã bị từ chối')
   await expect(camera.getByRole('button', { name: 'Thử mở lại' })).toBeVisible()
