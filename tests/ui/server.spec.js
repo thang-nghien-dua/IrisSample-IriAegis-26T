@@ -1,6 +1,7 @@
-/* global localStorage, window, document */
+/* global localStorage, window, document, sessionStorage */
 import { test, expect } from '@playwright/test'
 import { Buffer } from 'node:buffer'
+import { URL } from 'node:url'
 
 import { actor, fixture, login } from './server-fixture.js'
 
@@ -130,15 +131,31 @@ test('server: lịch sử mặc định mới nhất trước và vẫn cho đ�
 })
 test('server: báo cáo giữ khoảng ngày sang email, planned endpoint báo đúng lỗi', async ({ page }) => {
   const state = await fixture(page); state.checkins.push({ checkin_id: 1, student_id: 'SV001', subject_id: 'WEB301', checkin_date: '2026-11-14', checkin_time: '07:30:00' })
-  await login(page); await page.goto('/#/app/reports?course=WEB301&date=2026-11-14')
+  await page.addInitScript(() => sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'access-test', refresh_token: 'refresh-test' })))
+  await page.goto('/#/app/reports?course=WEB301&date=2026-11-14')
   await page.getByRole('link', { name: 'Chuẩn bị email →' }).click()
   await expect(page.getByLabel('Từ ngày', { exact: true })).toHaveValue('2026-11-14'); await expect(page.getByLabel('Đến ngày', { exact: true })).toHaveValue('2026-11-14')
+  state.jobResult = { smtp_status: 'simulated_no_smtp_config' }
   await page.getByRole('button', { name: 'Kiểm tra và gửi báo cáo' }).click(); await page.getByRole('button', { name: 'Gửi cho 1 người nhận' }).click()
-  await expect(page.getByRole('heading', { name: 'Đã xử lý', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tác vụ email đã xử lý', exact: true })).toBeVisible()
+  await expect(page.getByText('Chưa gửi được email', { exact: true })).toBeVisible()
+  await expect(page.getByText('Máy chủ chưa cấu hình SMTP.', { exact: true })).toBeVisible()
   expect(state.writes.find(row => row.path.endsWith('/send-report')).body).toEqual({ date_from: '2026-11-14', date_to: '2026-11-14' })
   await page.route('**/api/v1/subjects/WEB301/attendance-summary*', route => route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Chức năng chưa triển khai trên server.' } } })); await page.goto('/#/app/reports?course=WEB301'); await page.getByRole('tab', { name: 'Tổng hợp học kỳ' }).click()
   await expect(page.getByText('Chức năng chưa triển khai trên server.', { exact: true })).toBeVisible()
   await expect(page.getByRole('table', { name: 'Báo cáo server' })).toHaveCount(0)
+})
+
+test('server: job email chỉ báo gửi thành công khi SMTP xác nhận', async ({ page }) => {
+  const state = await fixture(page); state.jobResult = { smtp_status: 'sent' }
+  await page.addInitScript(() => sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'access-test', refresh_token: 'refresh-test' })))
+  await page.goto('/#/app/reports?course=WEB301&date=2026-11-14')
+  await page.getByRole('link', { name: 'Chuẩn bị email →' }).click()
+  await page.getByRole('button', { name: 'Kiểm tra và gửi báo cáo' }).click()
+  await page.getByRole('button', { name: 'Gửi cho 1 người nhận' }).click()
+  await expect(page.getByRole('heading', { name: 'Email đã gửi', exact: true })).toBeVisible()
+  await expect(page.getByText('Email đã được gửi', { exact: true })).toBeVisible()
+  expect(state.writes.find(row => row.path.endsWith('/send-report'))).toBeTruthy()
 })
 
 test('server: màn hình mobile/desktop không tràn, không lỗi runtime và ảnh kiểm tra UX', async ({ page }, info) => {
