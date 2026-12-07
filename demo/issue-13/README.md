@@ -72,3 +72,5 @@ Trên Safari iPhone, mở menu **Chia sẻ → Thêm vào Màn hình chính**. T
 Ghi model máy, phiên bản hệ điều hành/trình duyệt và ngày chạy. Đặt ảnh biểu tượng và ảnh đăng nhập, môn học, điểm danh, báo cáo đã che thông tin cá nhân trong `minh-chung/`, rồi đính kèm bảng và ảnh vào PR.
 
 Trên nhánh Issue #25 dựa trên HuyHoang, lint và build đạt, 89 unit test và 24 ca Playwright đạt trên Chrome Windows. Ảnh đăng nhập ở [390 px](minh-chung/chrome-emulation-login-390.png) và [1440 px](minh-chung/chrome-windows-login-1440.png).
+
+Ngày 07/12/2026, thử nhánh Issue #25 với ba dịch vụ Docker có sẵn. Vite dev dùng API_PROXY_TARGET trỏ tới cổng máy chủ 5500. API Nhóm 1 và liveness Nhóm 4 trả HTTP 200 qua proxy; Face-service Nhóm 3 trả HTTP 200 ở cổng 8001. Chrome mở được màn đăng nhập ở chế độ Server. Chưa đăng nhập bằng tài khoản test.
