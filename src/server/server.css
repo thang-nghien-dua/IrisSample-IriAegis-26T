@@ -43,6 +43,30 @@
 .portal-layout .server-section h2 { font-size: 18px; margin-bottom: 16px; }
 .portal-layout .server-detail-page { min-height: calc(100vh - 72px); margin: -16px -24px -32px; padding: 18px 24px 48px; background: var(--ui-canvas); }
 .portal-layout .server-detail-card { max-width: 1060px; margin: 8px auto 24px; padding: 32px 40px 48px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); background: var(--ui-surface); box-shadow: 0 14px 36px rgb(33 76 69 / 12%); }
+.portal-layout .server-student-detail-card { max-width: 1440px; padding: 40px 56px 48px; }
+.portal-layout .server-student-detail-card .ui-page-header { margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px solid var(--ui-border); }
+.portal-layout .server-student-detail-card .ui-page-header h1 { color: var(--ui-action); font-size: clamp(28px, 3vw, 40px); letter-spacing: -.5px; }
+.portal-layout .server-student-profile { display: grid; grid-template-columns: minmax(160px, .45fr) minmax(0, 1fr); align-items: start; gap: clamp(24px, 4vw, 48px); }
+.portal-layout .server-student-profile-photo { display: grid; place-content: center; justify-items: center; gap: 16px; width: min(100%, 224px); aspect-ratio: 3 / 4; padding: 20px; border: 1px solid var(--ui-action); border-radius: 16px; background: var(--ui-accent-bg); color: var(--ui-muted); text-align: center; }
+.portal-layout .server-student-profile-photo svg { color: var(--ui-action); }
+.portal-layout .server-student-profile-photo.has-photo { display: block; padding: 0; overflow: hidden; }
+.portal-layout .server-student-profile-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.portal-layout .server-student-profile-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 28px 40px; margin: 8px 0 0; }
+.portal-layout .server-student-profile-details > div { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; font-size: clamp(16px, 1.8vw, 22px); }
+.portal-layout .server-student-profile-details dt { color: var(--ui-text); font-weight: 700; }
+.portal-layout .server-student-profile-details dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.portal-layout .ui-dialog.server-student-edit-dialog { display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); overflow: hidden; }
+.portal-layout .server-student-edit-dialog .ui-dialog-heading,
+.portal-layout .server-student-edit-dialog .ui-dialog-footer { flex: none; }
+.portal-layout .server-student-edit-dialog .ui-dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.portal-layout .server-student-photo-field { gap: 16px; }
+.portal-layout .server-student-photo-field h3 { margin: 8px 0 0; font-size: 15px; font-weight: 600; }
+.portal-layout .server-student-photo-current { display: flex; align-items: center; gap: 20px; color: var(--ui-muted); }
+.portal-layout .server-student-photo-field .server-student-photo-placeholder { display: grid; place-items: center; width: 118px; height: 142px; flex: none; border: 1px solid var(--ui-action); border-radius: 12px; background: var(--ui-accent-bg); color: var(--ui-action); }
+.portal-layout .server-student-photo-image { display: block; width: 118px; height: 142px; flex: none; border: 1px solid var(--ui-action); border-radius: 12px; object-fit: cover; }
+.portal-layout .server-photo-load-error { display: grid; justify-items: center; gap: 8px; max-width: 100%; color: var(--ui-danger); font-size: 13px; overflow-wrap: anywhere; }
+.portal-layout .server-photo-loading { color: var(--ui-muted); font-size: 13px; }
+.portal-layout .server-student-photo-controls { padding-top: 16px; border-top: 1px dashed var(--ui-border); }
 .portal-layout .server-detail-card .server-details { margin-top: 0; }
 .portal-layout .server-detail-card .server-details dt { display: flex; align-items: center; gap: 10px; }
 .portal-layout .server-detail-card .server-details dt svg { color: var(--ui-action); flex: none; }
@@ -54,6 +78,17 @@
 @media (max-width: 639px) {
   .portal-layout .server-detail-page { margin-inline: -16px; padding-inline: 16px; }
   .portal-layout .server-detail-card { margin-inline: -8px; padding: 24px 20px 32px; border-radius: var(--ui-radius-md); }
+  .portal-layout .server-student-detail-card { padding: 24px 20px 32px; }
+  .portal-layout .server-student-detail-card .ui-page-header { margin-bottom: 24px; padding-bottom: 18px; }
+  .portal-layout .server-student-profile { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .portal-layout .server-student-profile-photo { width: min(100%, 224px); }
+  .portal-layout .server-student-profile-details { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .portal-layout .server-student-profile-details > div { font-size: 17px; }
+}
+@media (min-width: 640px) and (max-width: 900px) {
+  .portal-layout .server-student-detail-card { padding-inline: 32px; }
+  .portal-layout .server-student-profile { grid-template-columns: minmax(0, 1fr); }
+  .portal-layout .server-student-profile-photo { width: min(100%, 224px); }
 }
 .portal-layout .server-date-range > :first-child { grid-column: auto; }
 .portal-layout .server-date-range { grid-template-columns: repeat(2, minmax(0, 1fr)); }

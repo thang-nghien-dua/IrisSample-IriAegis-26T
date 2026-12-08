@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { URL } from 'node:url'
 
-import { actor, fixture, login } from './server-fixture.js'
+import { actor, fixture, login, png } from './server-fixture.js'
 
 test('server: login/restore, CRUD đúng payload, 204, giữ tìm kiếm khi quay lại', async ({ page }, info) => {
   const state = await fixture(page); await login(page)
@@ -16,11 +16,75 @@ test('server: login/restore, CRUD đúng payload, 204, giữ tìm kiếm khi qua
   const create = state.writes.find(row => row.path === '/students'); expect(create.body.student_id).toBe('SV999'); expect(create.body).not.toHaveProperty('id'); expect(create.body).not.toHaveProperty('photo')
   await page.getByRole('searchbox').fill('Minh Anh'); await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Nguyễn Minh Anh', exact: true })).toHaveAttribute('href', /return=.*q%3DMinh/);
-  await page.getByRole('link', { name: 'Nguyễn Minh Anh', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Nguyễn Minh Anh', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Nguyễn Minh Anh', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Thông tin sinh viên', exact: true })).toBeVisible()
+  await expect(page.locator('.server-student-profile')).toContainText('SV999')
+  await expect(page.locator('.server-student-profile')).toContainText('Nguyễn Minh Anh')
+  await expect(page.getByRole('button', { name: 'Sửa thông tin', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Xem / cập nhật ảnh', exact: true })).toHaveCount(0)
+  for (const width of [390, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+    if ([390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`student-detail-${width}.png`), animations: 'disabled' })
+  }
   await page.getByRole('link', { name: '← Sinh viên' }).click(); await expect(page.getByRole('searchbox')).toHaveValue('Minh Anh')
+  await expect(page.getByRole('button', { name: 'Sửa SV999', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Sửa SV999', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Cập nhật thông tin' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Lưu thay đổi', exact: true })).toBeVisible()
+  await expect(page.getByText('Chưa có ảnh', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const photoFileField = page.getByLabel('Hoặc chọn ảnh JPEG / PNG', { exact: true })
+  await photoFileField.scrollIntoViewIfNeeded()
+  await expect(photoFileField).toBeInViewport({ ratio: 0.5 })
+  await page.screenshot({ path: info.outputPath('student-edit-390.png'), animations: 'disabled' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.screenshot({ path: info.outputPath('student-edit-1440.png'), animations: 'disabled' })
+  await page.getByRole('button', { name: 'Hủy', exact: true }).click()
   await page.reload(); await expect(page.getByRole('searchbox')).toHaveValue('Minh Anh')
   await page.getByRole('button', { name: 'Xóa SV999', exact: true }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Xóa', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Không tìm thấy kết quả' })).toBeVisible()
+})
+
+test('server: tải ảnh hồ sơ bằng API và gửi ảnh mới cùng thông tin sinh viên', async ({ page }, info) => {
+  const state = await fixture(page); await login(page)
+  state.students[0].photo_path = 'stored.png'
+  await page.goto('/#/app/students/SV001')
+  const photo = page.getByRole('img', { name: 'Ảnh khuôn mặt của Sinh viên kiểm thử 01' })
+  await expect(photo).toBeVisible()
+  await expect.poll(() => photo.evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
+  const initialViewport = page.viewportSize()
+  for (const width of [390, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
+    await expect.poll(() => photo.evaluate(image => image.clientWidth)).toBeGreaterThan(200)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+    if ([390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`student-photo-detail-${width}.png`), animations: 'disabled' })
+  }
+  await page.setViewportSize(initialViewport)
+
+  await page.getByRole('link', { name: '← Sinh viên' }).click()
+  await page.getByRole('button', { name: 'Sửa SV001', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Cập nhật thông tin' })
+  await expect(dialog.getByRole('img', { name: 'Ảnh khuôn mặt của SV001' })).toBeVisible()
+  await dialog.getByLabel('Họ tên', { exact: false }).fill('Minh Anh')
+  await page.getByLabel('Hoặc chọn ảnh JPEG / PNG', { exact: true }).setInputFiles({
+    name: 'face.png', mimeType: 'image/png', buffer: png,
+  })
+  const preview = dialog.getByRole('img', { name: 'Ảnh khuôn mặt xem trước' })
+  await expect(preview).toBeVisible()
+  for (const width of [390, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
+    await expect.poll(() => preview.evaluate(image => image.getBoundingClientRect().right <= window.innerWidth + 1)).toBe(true)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+    if ([390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`student-photo-edit-${width}.png`), animations: 'disabled' })
+  }
+  await page.setViewportSize(initialViewport)
+  await dialog.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  const update = state.writes.find(write => write.path === '/students/SV001' && write.method === 'PUT')
+  expect(update.body).toContain('name="photo"')
+  expect(update.body).toContain('name="full_name"')
+  expect(update.body).not.toContain('name="photo_path"')
+  expect(state.violations).toEqual([])
 })
 
 test('server: giảng viên phải chọn môn khi tạo sinh viên từ danh sách chung', async ({ page }, info) => {
