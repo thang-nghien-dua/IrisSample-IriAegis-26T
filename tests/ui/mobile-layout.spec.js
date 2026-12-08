@@ -2,6 +2,26 @@
 import { test, expect } from '@playwright/test'
 import { fixture, login as serverLogin } from './server-fixture.js'
 
+test('trang đăng nhập server canh hai liên kết trên cùng hàng', async ({ page }, info) => {
+  await fixture(page)
+  for (const width of [390, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
+    await page.goto('/#/app/login')
+    const demo = page.getByRole('button', { name: 'Mở dữ liệu mẫu', exact: true })
+    const camera = page.getByRole('link', { name: 'Camera độc lập', exact: true })
+    await expect(demo).toBeVisible()
+    await expect(camera).toBeVisible()
+    const demoBox = await demo.boundingBox()
+    const cameraBox = await camera.boundingBox()
+    expect(demoBox.height).toBeGreaterThanOrEqual(44)
+    expect(cameraBox.height).toBe(demoBox.height)
+    expect(cameraBox.y).toBeCloseTo(demoBox.y, 0)
+    expect(cameraBox.x).toBeGreaterThanOrEqual(demoBox.x + demoBox.width)
+    expect(cameraBox.x + cameraBox.width).toBeLessThanOrEqual(width)
+    await page.screenshot({ path: info.outputPath(`login-server-${width}.png`), fullPage: true })
+  }
+})
+
 async function preview(page) {
   await page.addInitScript(() => localStorage.setItem('aegis.data-mode', 'demo'))
   await page.goto('/#/app/login')
