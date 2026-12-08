@@ -139,7 +139,7 @@ test('server: màn hình mobile/desktop không tràn, không lỗi runtime và �
   expect(errors).toEqual([])
 })
 
-test('server: đăng nhập lỗi không dùng dữ liệu mẫu, ADMIN chỉ có thao tác đọc tài khoản', async ({ page }) => {
+test('server: đăng nhập lỗi không dùng dữ liệu mẫu, ADMIN chỉ có thao tác đọc tài khoản', async ({ page }, info) => {
   const state = await fixture(page)
   await page.route('**/api/v1/auth/login', route => route.fulfill({ status: 401, json: { error: { code: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không chính xác.' } } }))
   await page.goto('/#/app/login'); await page.getByLabel('Email', { exact: false }).fill('sai@test.local'); await page.getByLabel('Mật khẩu', { exact: false }).fill('wrong')
@@ -148,7 +148,15 @@ test('server: đăng nhập lỗi không dùng dữ liệu mẫu, ADMIN chỉ c�
   await page.unroute('**/api/v1/auth/login')
   await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { access_token: 'teacher', refresh_token: 'refresh', admin: { ...actor, role: 'ADMIN' } } }))
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Môn học phụ trách' })).toBeVisible()
-  state.actor.role = 'ADMIN'; await expect(page.getByRole('link', { name: /Quản trị viên|Tài khoản quản trị/ })).toHaveCount(0); await page.goto('/#/app/admins'); await expect(page.getByRole('heading', { name: 'Không có quyền truy cập', exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Thêm quản trị viên', exact: true })).toHaveCount(0)
+  state.actor.role = 'ADMIN'
+  await expect(page.getByRole('link', { name: /Quản trị viên|Tài khoản quản trị/ })).toHaveCount(0)
+  await page.goto('/#/app/admins')
+  await expect(page.getByRole('heading', { name: 'Không có quyền truy cập', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Thêm quản trị viên', exact: true })).toHaveCount(0)
+  const menuButton = page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
+  if (await menuButton.isVisible()) await menuButton.click()
+  await expect(page.getByRole('link', { name: 'Tài khoản quản trị', exact: true })).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('admin-menu-role.png'), fullPage: true })
   expect(state.writes.some(row => row.path === '/auth/refresh')).toBe(false)
 })
 
