@@ -8,7 +8,7 @@ export const actor = { admin_id: 'ADM1', full_name: 'Lê Huy Hoàng', email: 'ho
 export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4m0AAAAASUVORK5CYII=', 'base64')
 export async function fixture(page) {
   await page.addInitScript(() => { localStorage.setItem('aegis.data-mode', 'server'); localStorage.setItem('aegis.api-base', window.location.origin + '/api/v1') })
-  const state = { actor: { ...actor }, writes: [], seen: new Set(), violations: [], checkins: [], failAttendance: false, finishJobs: true, expireNext: false,
+  const state = { actor: { ...actor }, writes: [], seen: new Set(), violations: [], checkins: [], failAttendance: false, finishJobs: true, jobResult: null, expireNext: false,
     students: Array.from({ length: 30 }, (_, index) => ({ student_id: `SV${String(index + 1).padStart(3, '0')}`, full_name: `Sinh viên kiểm thử ${String(index + 1).padStart(2, '0')}`, email: `sv${index + 1}@test.local`, phone: '0901234567' })),
     subjects: [{ subject_id: 'WEB301', subject_name: 'Phát triển ứng dụng Web', time_slot: 'Thứ 2 (07:30 - 09:30)', instructor_id: 'ADM1', subject_status: 'ASSIGNED' }],
     admins: [{ ...actor }], recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
@@ -107,7 +107,7 @@ export async function fixture(page) {
     }
     if (path.endsWith('/send-report')) return reply({ job_id: 'EMAIL1' }, 202)
     if (path === '/import/csv') return reply({ job_id: 'CSV1', status: 'queued' }, 202)
-    if (path.startsWith('/jobs/')) return reply({ job_id: path.split('/').at(-1), status: state.finishJobs ? 'finished' : 'queued', result: state.finishJobs ? { imported: 2, updated: 0, skipped: 0 } : null })
+    if (path.startsWith('/jobs/')) return reply({ job_id: path.split('/').at(-1), status: state.finishJobs ? 'finished' : 'queued', result: state.finishJobs ? (state.jobResult ?? { imported: 2, updated: 0, skipped: 0 }) : null })
     return reply({ error: { code: 'NOT_FOUND', message: 'Chức năng chưa triển khai trên server.' } }, 404)
   })
   return state
