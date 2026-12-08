@@ -6,7 +6,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   timeout: 30000,
-  use: { baseURL: 'http://127.0.0.1:5187', trace: 'retain-on-failure' },
+  use: { timezoneId: 'Asia/Ho_Chi_Minh', baseURL: 'http://127.0.0.1:5187', trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop-chrome', use: { channel: 'chrome', viewport: { width: 1440, height: 1000 } } },
     { name: 'mobile-chrome', use: { channel: 'chrome', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
