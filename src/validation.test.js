@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseSemesterDate, validateEntity, validateImportRows } from './server/validation.js'
+import { parseSemesterDate, photoErrorMessage, validateEntity, validateImportRows } from './server/validation.js'
 
 test('họ tên chỉ nhận chữ cái (BUG-SRV-003)', () => {
   assert.deepEqual(validateEntity('students', { full_name: 'Nguyễn Văn An' }), {})
@@ -44,4 +44,18 @@ test('CSV báo đúng số dòng có lỗi', () => {
   ])
   assert.equal(problems.length, 3)
   assert.ok(problems.every(line => line.startsWith('Dòng 3 – ')))
+})
+
+test('CSV sinh viên: báo thiếu mã, thiếu tên, trùng mã trong file và tên có dấu chấm', () => {
+  const problems = validateImportRows('students', [{ student_id: 'A1', full_name: 'Nguyễn An' }, { student_id: 'A1', full_name: '' }, { student_id: '', full_name: 'Trần B.' }])
+  assert.equal(problems.length, 4)
+  assert.match(problems[0], /Dòng 3 .* A1 trùng với dòng 2/)
+  assert.match(problems.at(-1), /dấu chấm/)
+})
+
+test('thông báo lỗi ảnh từ server Nhóm 1', () => {
+  assert.match(photoErrorMessage({ code: 'FACE_ALREADY_REGISTERED', details: { student_id: 'SV001' } }), /sinh viên SV001/)
+  assert.match(photoErrorMessage({ code: 'FACE_ALREADY_REGISTERED', details: { student_id: null } }), /sinh viên khác/)
+  assert.equal(photoErrorMessage({ code: 'INVALID_FACE_IMAGE', message: 'Face Service: Không phát hiện được khuôn mặt' }), 'Không phát hiện được khuôn mặt')
+  assert.equal(photoErrorMessage({ code: 'STUDENT_CONFLICT', message: 'Đã tồn tại' }), '')
 })
