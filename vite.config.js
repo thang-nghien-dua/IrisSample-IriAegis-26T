@@ -22,6 +22,9 @@ export default defineConfig(({ mode }) => {
     },
   }
   return {
+    // Android 9 emulator ships Chrome 69, which cannot parse optional chaining.
+    define: { globalThis: 'self' },
+    build: { target: ['chrome69', 'edge79', 'firefox78', 'safari14'] },
     plugins: [
       react(),
       tailwindcss(),

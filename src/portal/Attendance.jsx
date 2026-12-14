@@ -94,7 +94,7 @@ export function Attendance({ initialCourse, params }) {
 export function Reports({ initialCourse, params }) {
   const { db } = usePortal(), filter = useCourseFilter(initialCourse, params)
   const [tab, setTab] = useState(['session', 'history', 'semester'].includes(params?.get('mode')) ? params.get('mode') : 'session')
-  const [query, setQuery] = useState(params?.get('q') || ''), [status, setStatus] = useState(Object.hasOwn(statusLabel, params?.get('status')) ? params.get('status') : 'all')
+  const [query, setQuery] = useState(params?.get('q') || ''), [status, setStatus] = useState(Object.keys(statusLabel).includes(params?.get('status')) ? params.get('status') : 'all')
   const [from, setFrom] = useState(params?.get('from') ?? `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`), [to, setTo] = useState(params?.get('to') ?? today())
   const [stats, setStats] = useState(null)
   const daily = roster(db, filter.course, filter.date, filter.selected?.id)

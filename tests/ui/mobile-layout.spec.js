@@ -29,6 +29,24 @@ async function preview(page) {
   await expect(page.getByRole('heading', { name: 'Hôm nay', exact: true })).toBeVisible()
 }
 
+test('MB-01 hiển thị đủ gợi ý tìm sinh viên cạnh bộ lọc', async ({ page }, info) => {
+  await preview(page)
+  await page.goto('/#/app/students')
+  const search = page.getByPlaceholder('Tìm theo tên hoặc mã…')
+  for (const width of [390, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(search).toBeVisible()
+    await expect.poll(() => search.evaluate(input => {
+      const style = getComputedStyle(input)
+      const canvas = input.ownerDocument.createElement('canvas').getContext('2d')
+      canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily
+      return canvas.measureText(input.placeholder).width <=
+        input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    }), `Gợi ý tìm kiếm bị cắt ở ${width}px`).toBe(true)
+    await page.screenshot({ path: info.outputPath(`students-${width}.png`) })
+  }
+})
+
 test('menu phân nhóm giữ đủ đường dẫn và trả focus khi đóng', async ({ page }, info) => {
   await preview(page)
   await page.setViewportSize({ width: 390, height: 844 })
