@@ -307,3 +307,29 @@ test('server: CSV toàn dòng sai hiện từng lỗi và không báo như thàn
   await expect(page.getByRole('listitem').filter({ hasText: 'Dòng 3: Lỗi B.' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('csv-all-bad.png'), animations: 'disabled' })
 })
+
+test('server: thêm mới bị trùng khuôn mặt thì giữ form, đổi ảnh rồi lưu lại được', async ({ page }) => {
+  await fixture(page); await login(page)
+  let duplicate = true
+  await page.route('**/students', route => {
+    if (route.request().method() !== 'POST' || !duplicate) return route.fallback()
+    duplicate = false
+    return route.fulfill({ status: 409, json: { error: { code: 'FACE_ALREADY_REGISTERED', message: 'Khuôn mặt đã đăng ký.', details: { student_id: 'SV001' } } } })
+  })
+  await page.goto('/#/app/students')
+  await page.getByRole('button', { name: 'Thêm sinh viên', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Mã sinh viên').fill('SV997')
+  await dialog.getByLabel('Họ tên').fill('Nguyễn Văn Thử')
+  const file = dialog.getByLabel('Hoặc chọn ảnh JPEG / PNG', { exact: true })
+  await file.setInputFiles({ name: 'face.png', mimeType: 'image/png', buffer: png })
+  await dialog.getByRole('button', { name: 'Lưu sinh viên' }).click()
+  const message = dialog.locator('.server-student-photo-field').getByText('Khuôn mặt này đã đăng ký cho sinh viên SV001', { exact: false })
+  await expect(message).toBeVisible()
+  await expect(dialog.getByLabel('Mã sinh viên')).toHaveValue('SV997')
+  await expect(dialog.getByLabel('Họ tên')).toHaveValue('Nguyễn Văn Thử')
+  await file.setInputFiles({ name: 'other.png', mimeType: 'image/png', buffer: png })
+  await expect(message).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Lưu sinh viên' }).click()
+  await expect(dialog).toHaveCount(0)
+})
