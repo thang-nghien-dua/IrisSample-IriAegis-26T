@@ -25,6 +25,30 @@ function semesterError(value) {
   return ''
 }
 
+// Lịch học (time_slot): server Nhóm 1 (attendance-summary) chỉ đọc được dạng "Thứ 2 - 07:30 đến 09:30" (BUG-N5-006).
+// Web nhận thêm dạng cũ trong OpenAPI "Thứ 2 (07:30 - 09:30)" rồi đổi về dạng server đọc được.
+const SLOT_DAY = '(Thứ\\s*[2-7]|Chủ\\s*nhật|CN)', SLOT_TIME = '(\\d{1,2}):(\\d{2})'
+const SLOT_FORMATS = [
+  new RegExp(`^${SLOT_DAY}\\s*-\\s*${SLOT_TIME}\\s*(?:đến|-|–)\\s*${SLOT_TIME}$`, 'iu'),
+  new RegExp(`^${SLOT_DAY}\\s*\\(\\s*${SLOT_TIME}\\s*(?:đến|-|–)\\s*${SLOT_TIME}\\s*\\)$`, 'iu'),
+]
+export const TIME_SLOT_EXAMPLE = 'Thứ 2 - 07:30 đến 09:30'
+const pad = value => String(value).padStart(2, '0')
+// Trả { value: dạng chuẩn } hoặc { error }. Chuỗi rỗng là hợp lệ (lịch học không bắt buộc).
+export function normalizeTimeSlot(raw) {
+  const text = String(raw ?? '').normalize('NFC').trim().replace(/\s+/g, ' ')
+  if (!text) return { value: '' }
+  const match = SLOT_FORMATS.map(format => format.exec(text)).find(Boolean)
+  if (!match) return { error: `Lịch học phải có dạng "${TIME_SLOT_EXAMPLE}".` }
+  const [, dayText, h1, m1, h2, m2] = match
+  const day = dayText.replace(/\s+/g, '').toLowerCase()
+  const dayLabel = day === 'cn' || day === 'chủnhật' ? 'Chủ nhật' : `Thứ ${day.slice(-1)}`
+  const minutes = [[h1, m1], [h2, m2]].map(([h, m]) => Number(h) * 60 + Number(m))
+  if ([h1, h2].some(h => Number(h) > 23) || [m1, m2].some(m => Number(m) > 59)) return { error: 'Giờ học không hợp lệ (giờ 0–23, phút 0–59).' }
+  if (minutes[1] <= minutes[0]) return { error: 'Giờ kết thúc phải sau giờ bắt đầu.' }
+  return { value: `${dayLabel} - ${pad(h1)}:${m1} đến ${pad(h2)}:${m2}` }
+}
+
 export function phoneValue(value) { return String(value || '').replace(/[\s.-]/g, '') }
 
 // Trả về { tên_trường: 'thông báo' }; rỗng nghĩa là hợp lệ. Chỉ kiểm tra trường có giá trị.
@@ -37,13 +61,14 @@ export function validateEntity(entity, values) {
   if (entity === 'courses' || entity === 'subjects') {
     for (const key of ['semester_start_date', 'semester_end_date']) if (filled(values[key])) { const error = semesterError(text(key)); if (error) errors[key] = error }
     const start = parseSemesterDate(values.semester_start_date), end = parseSemesterDate(values.semester_end_date)
+    if (filled(values.time_slot)) { const slot = normalizeTimeSlot(values.time_slot); if (slot.error) errors.time_slot = slot.error }
     if (start && end && !errors.semester_start_date && !errors.semester_end_date && end <= start) errors.semester_end_date = 'Ngày kết thúc phải sau ngày bắt đầu học kỳ.'
   }
   return errors
 }
 
 // Kiểm tra mọi dòng CSV trước khi gửi; trả danh sách lỗi dạng "Dòng 3 – Email: ...".
-const LABELS = { full_name: 'Họ tên', email: 'Email', phone: 'Số điện thoại', semester_start_date: 'Bắt đầu học kỳ', semester_end_date: 'Kết thúc học kỳ' }
+const LABELS = { full_name: 'Họ tên', email: 'Email', phone: 'Số điện thoại', semester_start_date: 'Bắt đầu học kỳ', semester_end_date: 'Kết thúc học kỳ', time_slot: 'Lịch học' }
 export function validateImportRows(type, rows) {
   return rows.flatMap((row, index) => Object.entries(validateEntity(type, row)).map(([key, message]) => `Dòng ${index + 2} – ${LABELS[key] || key}: ${message}`))
 }
