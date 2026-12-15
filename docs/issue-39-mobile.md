@@ -8,7 +8,7 @@ Dùng bản build Vite trên localhost qua adb reverse. Sáu màn Demo gồm đ�
 | Pixel 7, Android 14, Chrome 113 | BUG-N5-003. Kiểm tra lại ở 360 px sau khi cho ô tìm kiếm xuống dòng riêng. Menu, sáu màn, xoay ngang và mở Demo từ biểu tượng màn hình chính hoạt động. |
 | Pixel Tablet, Android 13, Chrome 109 | Sáu màn ở 1280 × 648, điều hướng cố định, Báo cáo dọc và ngang, đăng nhập Demo từ biểu tượng màn hình chính. |
 | BrowserStack Safari | iPhone 13 iOS 15 tới đăng nhập, iPhone 14 iOS 16 tới Chia sẻ, iPhone 15 Pro iOS 17 tới hộp thêm ứng dụng. Hết phiên trước khi hoàn thành MB-01 và MB-02. |
-| iPhone 16 Pro Max | Chưa có kết quả trên máy thật. |
+| iPhone 16 Pro Max | Đã kiểm tra ngày 15/12, xem kết quả bên dưới. |
 
 MB-04 cần xác thực trong ứng dụng đã cài với webcam và dịch vụ liveness. Phiên Demo tĩnh và camera độc lập trên laptop chưa xác nhận được bước này.
 
@@ -23,4 +23,5 @@ MB-04 cần xác thực trong ứng dụng đã cài với webcam và dịch v�
 
 - BUG-N5-004. Pixel 2 Android 9, Chrome 69, bản production với GPU host. Sáu màn và menu hiển thị dọc ở 412 px, không còn mảng đen. Đã tách nhãn ở Báo cáo cho Chrome cũ. Khi xoay ngang, Chrome dừng trong RenderThread. Chưa xác định nguyên nhân thuộc ứng dụng hay trình giả lập. MB-05 còn lỗi trên cấu hình này.
 - iPhone 16 Pro Max, iOS 27.2.1 theo người thử. MB-01, MB-02 và MB-05 đạt theo ảnh và xác nhận mở từ biểu tượng, đăng nhập, thao tác menu và xem báo cáo.
-- MB-04 chưa xác nhận trong PWA. Camera trong Messenger chạy tới bước 3/3 rồi báo không gửi được ảnh. Bản Demo tĩnh trả HTTP 403 khi POST tới đường dẫn kiểm tra liveness. Cần thử lại từ biểu tượng với dịch vụ liveness đang chạy.
+- MB-04 đạt trên iPhone lúc 07:43 ngày 15/12. PWA xin quyền camera, hiển thị hình trực tiếp, báo “Đã hoàn tất kiểm tra” và chuyển tới màn xem lại sau khi chọn “Sử dụng ảnh này”. Đối sánh danh tính vẫn ở chế độ Demo. Chưa xác nhận ghi điểm danh trên máy chủ.
+- Lượt trước trong Messenger dừng sau bước 3/3. Bản Demo tĩnh trả HTTP 403 với yêu cầu liveness. Lượt kiểm tra lại dùng PWA kết nối dịch vụ liveness qua HTTPS.
