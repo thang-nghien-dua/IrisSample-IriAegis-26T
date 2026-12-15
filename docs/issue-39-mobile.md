@@ -30,3 +30,26 @@ MB-04 cần xác thực trong ứng dụng đã cài với webcam và dịch v�
 
 - MB-05 đạt trên AVD MB39_pixel_2_API28 với GPU host và SkiaGL. Nhật ký trước đó có lỗi OpenGL 0x506 trong cả Android Settings và System UI. Đặt tạm `adb shell setprop debug.hwui.renderer skiagl`, khởi động lại Chrome 69 và đóng các hộp thoại Chrome. Xoay ngang → dọc → ngang ở Báo cáo. Khung nhìn 684 × 332 và 412 × 604 px, độ rộng tài liệu lần lượt 684 và 412 px. Kiểm tra ảnh hai chiều không thấy tràn hay mảng đen ở lượt cuối. Cấu hình mặc định vẫn có rủi ro lỗi dựng hình.
 - MB-03 đạt theo đường Thêm vào màn hình chính. Đăng nhập Demo thành công. Mở lại biểu tượng IriAegis vào trang Hôm nay trong tab Chrome, không ở chế độ standalone. Lượt này chưa xác nhận MB-04.
+
+
+## Đối chiếu BUG-N5-003 và BUG-N5-004
+
+[PR #41](https://github.com/thang-nghien-dua/IrisSample-IriAegis-26T/pull/41) tách riêng hai bản sửa từ #30 trên nền HuyHoang. Build và 6/6 ca Playwright Chrome đạt. Ở 360 px, gợi ý tìm kiếm hiển thị đủ trên một hàng, bộ lọc ở hàng sau.
+
+Pixel 2 Android 9, Chrome 69, MB-01 và MB-05. Chạy chế độ phần mềm bằng `-gpu swangle`, trình giả lập báo Google SwiftShader. Vẫn thấy mảng đen khi xoay ở màn đăng nhập. Bản dùng GPU host cũng gặp lỗi dựng hình Android. Với SkiaGL, lần thử cuối của Báo cáo hiển thị đúng cả hai chiều. Chưa đủ bằng chứng để quy toàn bộ lỗi cho GPU. Phân biệt lỗi trang trắng do JavaScript đã sửa với hiện tượng mảng đen khi dựng hình.
+
+## BrowserStack Live · lý do bị chặn ngày 14/12
+
+Cả ba máy đều mở được liên kết HTTPS. Phiên dùng thử hết thời gian trước khi hoàn thành MB-01 và MB-02.
+
+| Máy | Thao tác cuối cùng đã kiểm tra |
+| --- | --- |
+| iPhone 13 · iOS 15 | Hiện trang đăng nhập, chưa xác nhận đăng nhập hoặc cài đặt. |
+| iPhone 14 · iOS 16 | Vào trang chủ Demo và mở Chia sẻ trong Safari, chưa xác nhận thêm và mở lại. |
+| iPhone 15 Pro · iOS 17 | Đăng nhập Demo, bấm Add, chưa xác nhận mở từ biểu tượng. |
+
+## MB-04 · kiểm tra camera ngày 15/12
+
+- Pixel 2 Android 9 Chrome 69. PWA mở ở chế độ standalone. Khung ban đầu phụ thuộc aspect-ratio, co lại khi mất phần giữ chỗ. Đã bổ sung kích thước dự phòng và đặt vòng hướng dẫn tại gốc khung. Lượt thử khung 206 × 330 px vẫn lỗi ModuleFactory not set. Thử riêng bộ nạp chuyển đổi cú pháp gặp memory access out of bounds. Không đưa bộ nạp thử nghiệm vào bản phát hành.
+- Pixel 7 Android 14. PWA standalone mở webcam 720 × 1280. Video và vòng hướng dẫn có cùng vị trí và kích thước 275 × 439 px. Mặt bị cắt ở mép trái, lượt xác thực hết thời gian. Chưa xác nhận giải pháp cho khung hình webcam.
+- Pixel Tablet chưa xác nhận MB-04. 10/10 ca Playwright kiểm tra giao diện camera đạt, không thay thế thử nghiệm webcam.
