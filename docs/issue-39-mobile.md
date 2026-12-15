@@ -18,3 +18,9 @@ MB-04 cần xác thực trong ứng dụng đã cài với webcam và dịch v�
 - Chạy Playwright với bộ lọc MB-01 trong tests/ui/mobile-layout.spec.js để kiểm tra độ rộng gợi ý sau khi trừ padding. Kiểm tra gợi ý và chế độ giảm chuyển động qua Chromium, Firefox, WebKit đạt 6/6. WebKit tự động không xác nhận Safari trên iPhone thật.
 - Chrome toàn bộ đạt 176/184 ở lượt đầu. Sáu trong tám ca đạt khi chạy lại. BUG-N5-005 lặp lại ở cả desktop và mobile trong tests/ui/server-contract.spec.js. Fixture yêu cầu reset_token nhưng nhận token và confirm_password. Cần nhóm đăng nhập đối chiếu OpenAPI với API thật.
 - Build, lint các tệp sửa và 89 unit test đạt. Dùng bản production khi thử Chrome 69 vì bộ nạp phát triển Vite dùng cú pháp mới.
+
+## Kiểm tra lại ngày 15/12/2026
+
+- BUG-N5-004. Pixel 2 Android 9, Chrome 69, bản production với GPU host. Sáu màn và menu hiển thị dọc ở 412 px, không còn mảng đen. Đã tách nhãn ở Báo cáo cho Chrome cũ. Khi xoay ngang, Chrome dừng trong RenderThread. Chưa xác định nguyên nhân thuộc ứng dụng hay trình giả lập. MB-05 còn lỗi trên cấu hình này.
+- iPhone 16 Pro Max, iOS 27.2.1 theo người thử. MB-01, MB-02 và MB-05 đạt theo ảnh và xác nhận mở từ biểu tượng, đăng nhập, thao tác menu và xem báo cáo.
+- MB-04 chưa xác nhận trong PWA. Camera trong Messenger chạy tới bước 3/3 rồi báo không gửi được ảnh. Bản Demo tĩnh trả HTTP 403 khi POST tới đường dẫn kiểm tra liveness. Cần thử lại từ biểu tượng với dịch vụ liveness đang chạy.

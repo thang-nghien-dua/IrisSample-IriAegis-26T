@@ -111,3 +111,10 @@
   .portal-layout .portal-rail nav a[aria-current=page] { background: var(--android-colorPrimaryLight); color: var(--ui-text); box-shadow: inset 3px 0 var(--android-colorPrimaryDark); }
   .portal-layout .portal-menu-button { display: none; }
 }
+
+/* Chrome 69 on Android 9 ignores flex gaps and does not support inset. */
+@supports not (inset: 0) {
+  .portal-layout .portal-tabs button + button { margin-left: 18px; }
+  .portal-layout .portal-report-summary > div { margin: 0 16px 8px 0; }
+  .portal-layout .portal-report-summary dd { margin-left: 8px; }
+}
