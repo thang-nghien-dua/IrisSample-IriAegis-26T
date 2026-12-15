@@ -53,3 +53,13 @@ Cả ba máy đều mở được liên kết HTTPS. Phiên dùng thử hết th
 - Pixel 2 Android 9 Chrome 69. PWA mở ở chế độ standalone. Khung ban đầu phụ thuộc aspect-ratio, co lại khi mất phần giữ chỗ. Đã bổ sung kích thước dự phòng và đặt vòng hướng dẫn tại gốc khung. Lượt thử khung 206 × 330 px vẫn lỗi ModuleFactory not set. Thử riêng bộ nạp chuyển đổi cú pháp gặp memory access out of bounds. Không đưa bộ nạp thử nghiệm vào bản phát hành.
 - Pixel 7 Android 14. PWA standalone mở webcam 720 × 1280. Video và vòng hướng dẫn có cùng vị trí và kích thước 275 × 439 px. Mặt bị cắt ở mép trái, lượt xác thực hết thời gian. Chưa xác nhận giải pháp cho khung hình webcam.
 - Pixel Tablet chưa xác nhận MB-04. 10/10 ca Playwright kiểm tra giao diện camera đạt, không thay thế thử nghiệm webcam.
+
+## Đối chiếu với bảng nhóm 5 ngày 15/12/2026
+
+Kiểm thử lại bản dựng b4a2ab3 của [PR #41](https://github.com/thang-nghien-dua/IrisSample-IriAegis-26T/pull/41) trên Pixel 2 Android 9, Chrome 69, GPU host và SkiaGL.
+
+- MB-01 đạt sau khi thử lại. Đăng nhập Demo, mở và đóng menu, chuyển giữa Hôm nay, Môn học, Sinh viên, Điểm danh và Báo cáo. Ảnh đầu của Sinh viên còn trắng. Mở lại và chờ tải xong thì danh sách hiện đủ.
+- MB-05 đạt với cấu hình trên. Xoay ngang ở Báo cáo rồi về dọc. Không thấy mảng đen trong ảnh Báo cáo ngang. Kết quả này không xác nhận SwiftShader đã hết lỗi.
+- BUG-N5-003 và BUG-N5-004 đã đóng. BUG-N5-007 theo dõi riêng lỗi khởi tạo liveness trên Chrome 69.
+
+Trên iPhone 16 Pro Max, người kiểm thử xác nhận MB-01, MB-02, MB-04 và MB-05 đạt trong phạm vi Demo. Lượt PWA lúc 07:43 hoàn tất kiểm tra camera và chuyển đến bước xem ảnh. Đối sánh danh tính vẫn là mô phỏng. Lượt trước trong Messenger không dùng để kết luận về PWA.
