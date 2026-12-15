@@ -26,6 +26,11 @@
 .aegis-ui .portal-photo-field { border-top: 1px solid var(--ui-border); padding-top: var(--ui-space-5); }
 .aegis-ui .portal-photo-field .portal-section-heading img { width: 64px; height: 80px; object-fit: cover; border-radius: var(--ui-radius-md); }
 .aegis-ui .portal-file { display: inline-flex; flex-direction: column; font-size: var(--ui-text-xs); gap: var(--ui-space-1); min-width: 0; max-width: 100%; }
+.aegis-ui .portal-csv-picker { display: flex; align-items: center; gap: var(--ui-space-3); min-width: 0; padding: 4px; background: var(--ui-surface); border: 1px solid var(--ui-control-border); border-radius: var(--ui-radius-md); }
+.aegis-ui .portal-csv-picker:focus-within { outline: 2px solid var(--ui-action); outline-offset: 1px; box-shadow: var(--ui-focus); }
+.aegis-ui .portal-csv-picker label.ui-button { font-size: 14px; cursor: pointer; }
+.aegis-ui .portal-csv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.aegis-ui .portal-csv-name[data-empty] { color: var(--ui-muted); }
 .aegis-ui input[type=file] { max-width: 100%; font-size: var(--ui-text-xs); }
 .aegis-ui .portal-tabs { display: flex; gap: var(--ui-space-6); border-bottom: 1px solid var(--ui-border); margin-bottom: var(--ui-space-6); overflow-x: auto; }
 .aegis-ui .portal-tabs button { appearance: none; padding: 12px 0; border: none; border-bottom: 2px solid transparent; background: transparent; white-space: nowrap; color: var(--ui-muted); cursor: pointer; font-size: var(--ui-text-sm); min-height: 44px; }
