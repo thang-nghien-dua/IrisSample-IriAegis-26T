@@ -5,6 +5,14 @@ import { fixture, login } from './server-fixture.js'
 import { fullCameraFixture, startFull, completeActive } from './liveness-fixture.js'
 const real = { success: true, result: { is_real: true, real_score: .83, spoof_score: .12 } }
 const fake = { success: true, result: { is_real: false, real_score: .01, spoof_score: .98 } }
+
+test.beforeEach(({ browserName }, testInfo) => {
+  test.skip(
+    browserName === 'webkit' && testInfo.title.startsWith('full:'),
+    'These liveness tests rely on Chrome fake-camera support, which WebKit does not provide.',
+  )
+})
+
 async function attendance(page) {
   const state = await fixture(page); await login(page); await page.goto('/#/app/attendance?course=WEB301')
   await page.getByRole('button', { name: 'Điểm danh', exact: true }).first().click()
