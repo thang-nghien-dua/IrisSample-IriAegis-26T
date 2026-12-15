@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   DataTable,
+  Dialog,
   EmptyState,
   Field,
   PageHeader,
@@ -262,6 +263,7 @@ function AttendanceStep({ student, course, date, onBack }) {
   const [step, setStep] = useState("review"),
     [result, setResult] = useState(null),
     [photo, setPhoto] = useState(null);
+  const [manualConfirmOpen, setManualConfirmOpen] = useState(false);
   const [livenessEvidence, setLivenessEvidence] = useState(null);
   const focus = useStepFocus(step),
     attempt = useRef(null);
@@ -379,6 +381,7 @@ function AttendanceStep({ student, course, date, onBack }) {
       )
         throw new Error("Server chưa trả bản ghi điểm danh.");
       setResult({ checkin, created: response?.created !== false });
+      setManualConfirmOpen(false);
       setStep("done");
     });
   }
@@ -386,128 +389,190 @@ function AttendanceStep({ student, course, date, onBack }) {
     <section
       className={"server-workflow" + (step === "camera" ? " camera-step" : "")}
     >
-      <Button className="server-attendance-back" variant="quiet" disabled={task.busy} onClick={onBack}>
+      <Button
+        className="server-attendance-back"
+        variant="quiet"
+        disabled={task.busy}
+        onClick={onBack}
+      >
         ← Danh sách lớp
       </Button>
       <div className="server-attendance-card">
-      <h1 ref={focus} tabIndex={-1}>
-        {step === "done"
-          ? "Đã ghi nhận điểm danh"
-          : step === "camera"
-            ? "Chụp ảnh khuôn mặt"
-            : "Xác nhận điểm danh"}
-      </h1>
-      <div className="server-person-context">
-        <span className="server-person-avatar" aria-hidden="true">
-          {(student.full_name || student.student_id).trim().charAt(0).toUpperCase()}
-        </span>
-        <div className="server-person-copy">
-        <strong>{student.full_name || student.student_id}</strong>
-        <span>
-          {student.student_id} · {course} ·{" "}
-          {date.split("-").reverse().join("/")}
-        </span>
+        <h1 ref={focus} tabIndex={-1}>
+          {step === "done"
+            ? "Đã ghi nhận điểm danh"
+            : step === "camera"
+              ? "Chụp ảnh khuôn mặt"
+              : "Xác nhận điểm danh"}
+        </h1>
+        <div className="server-person-context">
+          <span className="server-person-avatar" aria-hidden="true">
+            {(student.full_name || student.student_id)
+              .trim()
+              .charAt(0)
+              .toUpperCase()}
+          </span>
+          <div className="server-person-copy">
+            <strong>{student.full_name || student.student_id}</strong>
+            <span>
+              {student.student_id} · {course} ·{" "}
+              {date.split("-").reverse().join("/")}
+            </span>
+          </div>
         </div>
+        {step === "camera" ? (
+          <>
+            <CameraApp
+              embedded
+              livenessRequired
+              onCapture={(image, evidence) => {
+                setPhoto(image);
+                setLivenessEvidence(evidence);
+                setStep("review");
+                if (evidence?.is_real) record(image);
+              }}
+            />
+            <Button variant="quiet" onClick={() => setStep("review")}>
+              Hủy chụp
+            </Button>
+          </>
+        ) : step === "done" ? (
+          <>
+            <Badge tone="success">
+              {result.created ? " Đã xác nhận" : " Đã xác nhận trước đó"}
+            </Badge>
+            <dl className="server-details">
+              <div>
+                <dt>Ngày</dt>
+                <dd>{result.checkin.checkin_date || date}</dd>
+              </div>
+              <div>
+                <dt>Giờ ghi nhận</dt>
+                <dd>{result.checkin.checkin_time || "—"}</dd>
+              </div>
+            </dl>
+            <div className="ui-actions">
+              <Button onClick={onBack}>Điểm danh sinh viên khác</Button>
+              <a
+                href={`#/app/reports?course=${encodeURIComponent(course)}&date=${date}`}
+              >
+                Xem lịch sử
+              </a>
+            </div>
+          </>
+        ) : (
+          <>
+            {!manualConfirmOpen && <RequestError error={task.error} />}
+            <Button
+              className="attendance-action-button"
+              variant="secondary"
+              icon={Pencil}
+              disabled={task.busy}
+              onClick={() => {
+                task.setError("");
+                setManualConfirmOpen(true);
+              }}
+            >
+              Điểm danh thủ công
+            </Button>
+
+            {photo && (
+              <img
+                className="server-photo"
+                src={photo}
+                alt="Ảnh vừa chụp, đang giữ trên thiết bị"
+              />
+            )}
+            <Button
+              className="attendance-action-button"
+              variant="secondary"
+              icon={Camera}
+              disabled={task.busy}
+              onClick={() => setStep("camera")}
+            >
+              {photo
+                ? "Chụp lại và kiểm tra liveness"
+                : "Chụp ảnh và kiểm tra liveness"}
+            </Button>
+
+            {livenessEvidence?.is_real && (
+              <p className="ui-hint server-liveness-hint">
+                <Info size={18} aria-hidden="true" />
+                Ảnh đã qua kiểm tra người thật.
+              </p>
+            )}
+            {diagnostics && livenessEvidence && (
+              <details className="portal-camera-tools">
+                <summary>Thông tin tích hợp</summary>
+                <p>
+                  Liveness: {livenessEvidence.result} · Điểm{" "}
+                  {livenessEvidence.real_score}. Ảnh đã được gửi tới API đối
+                  sánh của Nhóm 1.
+                </p>
+                <p>
+                  API điểm danh quyết định kết quả nhận diện; trình duyệt không
+                  tự kết luận đúng hoặc sai.
+                </p>
+              </details>
+            )}
+            {task.error && photo && (
+              <Button
+                className="server-retry-button"
+                busy={task.busy}
+                onClick={() => record()}
+              >
+                Thử gửi lại cùng ảnh
+              </Button>
+            )}
+            {diagnostics && attempt.current && (
+              <p className="ui-hint">Mã yêu cầu: {attempt.current.uuid}</p>
+            )}
+          </>
+        )}
       </div>
-      {step === "camera" ? (
-        <>
-          <CameraApp
-            embedded
-            livenessRequired
-            onCapture={(image, evidence) => {
-              setPhoto(image);
-              setLivenessEvidence(evidence);
-              setStep("review");
-              if (evidence?.is_real) record(image);
-            }}
-          />
-          <Button variant="quiet" onClick={() => setStep("review")}>
-            Hủy chụp
-          </Button>
-        </>
-      ) : step === "done" ? (
-        <>
-          <Badge tone="success">
-            {result.created
-              ? "Server đã xác nhận"
-              : "Server đã xác nhận trước đó"}
-          </Badge>
+      {manualConfirmOpen && (
+        <Dialog
+          open
+          title="Xác nhận điểm danh thủ công"
+          description="Bạn sắp ghi nhận điểm danh cho:"
+          onClose={() => {
+            if (!task.busy) setManualConfirmOpen(false);
+          }}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                disabled={task.busy}
+                onClick={() => setManualConfirmOpen(false)}
+              >
+                Hủy
+              </Button>
+              <Button
+                busy={task.busy}
+                data-ui-autofocus
+                onClick={recordManual}
+              >
+                Xác nhận điểm danh
+              </Button>
+            </>
+          }
+        >
           <dl className="server-details">
             <div>
-              <dt>Ngày</dt>
-              <dd>{result.checkin.checkin_date || date}</dd>
+              <dt>Họ và tên</dt>
+              <dd>{student.full_name || student.student_id}</dd>
             </div>
             <div>
-              <dt>Giờ ghi nhận</dt>
-              <dd>{result.checkin.checkin_time || "—"}</dd>
+              <dt>Mã sinh viên</dt>
+              <dd>{student.student_id}</dd>
             </div>
           </dl>
-          <div className="ui-actions">
-            <Button onClick={onBack}>Điểm danh sinh viên khác</Button>
-            <a
-              href={`#/app/reports?course=${encodeURIComponent(course)}&date=${date}`}
-            >
-              Xem lịch sử
-            </a>
-          </div>
-        </>
-      ) : (
-        <>
+          <p className="ui-hint">
+            Điểm danh sẽ được ghi nhận ngay sau khi xác nhận.
+          </p>
           <RequestError error={task.error} />
-          <Button className="attendance-action-button" variant="secondary" icon={Pencil} disabled={task.busy} onClick={recordManual}>
-            Điểm danh thủ công
-          </Button>
-
-          {photo && (
-            <img
-              className="server-photo"
-              src={photo}
-              alt="Ảnh vừa chụp, đang giữ trên thiết bị"
-            />
-          )}
-          <Button
-            className="attendance-action-button"
-            variant="secondary"
-            icon={Camera}
-            disabled={task.busy}
-            onClick={() => setStep("camera")}
-          >
-            {photo
-              ? "Chụp lại và kiểm tra liveness"
-              : "Chụp ảnh và kiểm tra liveness"}
-          </Button>
-
-          {livenessEvidence?.is_real && (
-            <p className="ui-hint server-liveness-hint">
-              <Info size={18} aria-hidden="true" />
-              Ảnh đã qua kiểm tra người thật.
-            </p>
-          )}
-          {diagnostics && livenessEvidence && (
-            <details className="portal-camera-tools">
-              <summary>Thông tin tích hợp</summary>
-              <p>
-                Liveness: {livenessEvidence.result} · Điểm{" "}
-                {livenessEvidence.real_score}. Ảnh đã được gửi tới API đối sánh
-                của Nhóm 1.
-              </p>
-              <p>
-                API điểm danh quyết định kết quả nhận diện; trình duyệt không tự
-                kết luận đúng hoặc sai.
-              </p>
-            </details>
-          )}
-          {task.error && photo && (
-            <Button className="server-retry-button" busy={task.busy} onClick={() => record()}>
-              Thử gửi lại cùng ảnh
-            </Button>
-          )}
-          {diagnostics && attempt.current && (
-            <p className="ui-hint">Mã yêu cầu: {attempt.current.uuid}</p>
-          )}
-        </>
+        </Dialog>
       )}
-      </div>
     </section>
   );
 }

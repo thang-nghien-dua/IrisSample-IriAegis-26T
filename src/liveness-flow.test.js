@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { LivenessStateMachine, angleDistance } from './liveness/liveness-state-machine.js'
 import { FLASH_LIMITS, FLASH_PROFILE, checkFlashMetrics, evaluateFlash, FlashSampler, lockCamera } from './liveness/flash-challenge.js'
 import { EyeCalibration, eyeAspectRatio } from './liveness/landmark-input.js'
+import { analyzeFramePixels, FRAME_QUALITY_LIMITS } from './liveness/frame-quality.js'
 
 function frames() {
   const logic = new LivenessStateMachine(0); let now = 0, index = 0
@@ -145,6 +146,43 @@ test('tracking: stable low frame rate is not treated as a fresh interruption at 
     assert.notEqual(state.recalibrate, true)
   }
   assert.equal(logic.state, 'blink')
+})
+
+test('tracking guidance distinguishes supported face conditions and preserves the cause at timeout', () => {
+  const cases = [
+    [{ count: 0, faceIssue: 'noFace' }, 'Chưa phát hiện khuôn mặt.'],
+    [{ count: 0, faceIssue: 'lowLight' }, 'Khuôn mặt chưa đủ sáng.'],
+    [{ count: 1, inFrame: false, faceIssue: 'position' }, 'Hãy đến gần camera hơn'],
+    [{ count: 2, inFrame: false, faceIssue: 'multiple' }, 'Chỉ để một người trong khung hình.'],
+  ]
+  for (const [sample, message] of cases) {
+    const d = frames()
+    assert.match(d.frame(sample).message, new RegExp(message))
+  }
+  const noFace = frames()
+  noFace.frame({ count: 0, faceIssue: 'noFace' })
+  assert.equal(noFace.logic.tick(25001).message, 'Chưa phát hiện khuôn mặt. Hãy nhìn về camera và đưa khuôn mặt vào giữa khung hình.')
+})
+
+test('frame quality measurements identify low light and soft focus without classifying a clear pattern', () => {
+  const makePixels = (value, checker = false) => {
+    const size = FRAME_QUALITY_LIMITS.sampleSize
+    const data = new Uint8ClampedArray(size * size * 4)
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const offset = (y * size + x) * 4
+        const pixel = checker && (Math.floor(x / 4) + Math.floor(y / 4)) % 2 ? value - 18 : value
+        data[offset] = pixel; data[offset + 1] = pixel; data[offset + 2] = pixel; data[offset + 3] = 255
+      }
+    }
+    return data
+  }
+  const dark = analyzeFramePixels(makePixels(20), 32, 32)
+  const blurry = analyzeFramePixels(makePixels(100), 32, 32)
+  const clear = analyzeFramePixels(makePixels(100, true), 32, 32)
+  assert.ok(dark.luminance < FRAME_QUALITY_LIMITS.lowLightLuminance)
+  assert.ok(blurry.sharpness < FRAME_QUALITY_LIMITS.lowSharpnessVariance)
+  assert.ok(clear.sharpness > FRAME_QUALITY_LIMITS.lowSharpnessVariance)
 })
 
 test('flash: missing presentation or fresh frames times out and reports counts, never a pass', () => {

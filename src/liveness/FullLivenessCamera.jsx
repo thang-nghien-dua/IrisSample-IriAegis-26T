@@ -5,6 +5,7 @@ import { detectionRegion } from '../face-detection.js'
 import { getCoverCrop } from '../camera-crop.js'
 import { antiSpoof, normalizeBox } from './client.js'
 import { LivenessStateMachine } from './liveness-state-machine.js'
+import { FRAME_QUALITY_LIMITS, sampleFrameQuality } from './frame-quality.js'
 import { EyeCalibration, LANDMARK_MODEL, readLandmarks } from './landmark-input.js'
 import { FLASH_LIMITS, FlashSampler, lockCamera, sampleFaceCore } from './flash-challenge.js'
 import FaceGuide from './FaceGuide.jsx'
@@ -153,7 +154,8 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
     rt.finishing = false; rt.lastMediaTime = -1; rt.lastInference = -Infinity; rt.lastUI = -Infinity
     rt.frameSource = videoRef.current?.requestVideoFrameCallback ? 'video-callback' : 'timer'
     rt.challengeId = 0; rt.processingMs = 0; rt.lastObservedTime = -1
-    rt.recoveryReadyAt = Infinity
+    rt.recoveryReadyAt = Infinity; rt.lastQualityAt = -Infinity; rt.lowLightSamples = 0
+    rt.lowLight = false; rt.qualityCanvas = document.createElement('canvas')
     setPhoto(null); setResult(null); setError(''); setMetrics(null); setCameraLock(null); setFlashReport(null)
     setStatus({ state: 'opening', message: 'Đang mở camera và tải mô hình liveness…' })
     try {
@@ -240,7 +242,19 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
             const landmarks = rt.model.detectForVideo(canvas, performance.now())
             sample = { ...readLandmarks(landmarks, video, canvas), timestamp: mediaTime }
             sample.inGuide = sample.count === 1 && isFaceInsideGuide(sample.faces[0]?.boundingBox, video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, rt.logic.state !== 'waiting')
+            if (!rt.flash && now - rt.lastQualityAt >= 300) {
+              const quality = sampleFrameQuality(video, sample.count === 1 ? sample.faces[0]?.boundingBox : null, rt.qualityCanvas)
+              const lowLight = quality && quality.luminance < FRAME_QUALITY_LIMITS.lowLightLuminance
+              rt.lowLightSamples = lowLight ? rt.lowLightSamples + 1 : 0
+              rt.lowLight = rt.lowLightSamples >= 2
+              rt.lastQualityAt = now
+            }
+            sample.faceIssue = sample.count > 1 ? 'multiple'
+              : sample.count === 0 ? rt.lowLight ? 'lowLight' : 'noFace'
+                : !sample.inGuide ? 'position'
+                  : rt.lowLight ? 'lowLight' : null
             sample.inFrame = sample.inFrame && sample.inGuide
+            if (sample.faceIssue) sample.inFrame = false
             if (sample.count === 1 && sample.inFrame) sample = { ...sample, ...rt.eyes.measure(sample, now) }
             rt.lastSample = sample
           }
@@ -342,10 +356,10 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
           {diagnostics && showDetails && hasCamera && <div className="face-detection-overlay" aria-hidden="true">{faces.map((face, index) => <div className="face-detection-box" key={index} style={{ left: `${face.preview.left}%`, top: `${face.preview.top}%`, width: `${face.preview.width}%`, height: `${face.preview.height}%` }}><span>{index + 1}</span></div>)}</div>}
         </div>
         <div className="card-bottom"><div className="detect-status" role="status" aria-live="polite"><Info size={18} aria-hidden="true" /><strong>{message}</strong></div>
-          {!running && !photo && <><p className="liveness-brightness-hint">Tăng độ sáng màn hình trước khi xác thực.</p><label className="full-liveness-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý dùng ánh sáng đỏ/xanh và gửi ảnh để xác thực.</label></>}
+          {error && <p className="error" role="alert">{errorMessage}</p>}
+          {!running && !photo && <>{status.state === 'idle' && <p className="liveness-brightness-hint">Đảm bảo khuôn mặt đủ sáng khi xác thực.</p>}<label className="full-liveness-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý dùng ánh sáng đỏ/xanh và gửi ảnh để xác thực.</label></>}
           <div className="actions">{running ? <button type="button" className="btn secondary" onClick={() => { releaseResources(); setStatus({ state: 'idle', message: 'Đã hủy xác thực' }); setPhoto(null); setResult(null); setError('') }}>Hủy xác thực</button> : <button type="button" className={'btn ' + (status.state === 'real' && onCapture ? 'secondary' : 'primary')} disabled={!consent} onClick={start}>{status.state === 'idle' ? <Camera size={18}/> : <RefreshCcw size={18}/>} {status.state === 'idle' ? 'Bắt đầu xác thực' : 'Xác thực lại'}</button>}</div>
         </div>
-        {error && <p className="error" role="alert">{errorMessage}</p>}
         {status.state === 'failed' && flashReport && <button type="button" className="camera-support-link" onClick={downloadFlashSupport}>Lưu thông tin lỗi</button>}
         {status.state === 'fake' && <p className="error" role="alert">{result?.message || 'Ảnh chưa đạt kiểm tra người thật. Hãy dùng khuôn mặt trực tiếp và thử lại.'}</p>}
         {photo && onCapture && <button type="button" className="btn primary" disabled={status.state !== 'real'} onClick={() => { if (status.state === 'real' && result?.is_real) onCapture(photo, result) }}>Sử dụng ảnh này</button>}
