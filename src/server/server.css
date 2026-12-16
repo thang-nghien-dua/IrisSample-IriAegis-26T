@@ -567,16 +567,6 @@
   margin: 20px 0;
   font-size: 14px;
 }
-.aegis-ui.portal-auth .portal-auth-links button {
-  border: 0;
-  padding: 0;
-  min-height: 44px;
-  background: transparent;
-  color: var(--ui-action);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
 .aegis-ui.portal-auth .portal-help {
   margin-top: 24px;
   font-size: 13px;

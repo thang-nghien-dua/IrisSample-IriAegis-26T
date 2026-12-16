@@ -26,7 +26,13 @@ import {
 import { ImportJob } from "./Jobs.jsx";
 import { entityBody, legacySource, sortValue } from "./contract.js";
 import { SubjectPicker } from "./SubjectPicker.jsx";
-import { phoneValue, photoErrorMessage, validateEntity } from "./validation.js";
+import {
+  normalizeTimeSlot,
+  phoneValue,
+  photoErrorMessage,
+  TIME_SLOT_EXAMPLE,
+  validateEntity,
+} from "./validation.js";
 
 export const entities = {
   courses: {
@@ -312,6 +318,9 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
         {
           ...values,
           ...(values.phone ? { phone: phoneValue(values.phone) } : {}),
+          ...(values.time_slot
+            ? { time_slot: normalizeTimeSlot(values.time_slot).value }
+            : {}),
         },
         { editing, role: actor.role, subjectId, repeat },
       );
@@ -450,7 +459,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                 key.startsWith("semester_")
                   ? "DD/MM/YYYY, ví dụ 01/09/2026"
                   : key === "time_slot"
-                    ? "Ví dụ: Thứ 2 (07:30 - 09:30)"
+                    ? `Ví dụ: ${TIME_SLOT_EXAMPLE}. Báo cáo tổng hợp học kỳ dùng lịch này để tính số buổi.`
                     : key === "admin_id"
                       ? "Để trống để server tự sinh mã."
                       : key === "subject_status"
