@@ -23,13 +23,13 @@ function fakeCanvas() {
     getContext: () => ({ translate: (...a) => ops.push(['translate', ...a]), scale: (...a) => ops.push(['scale', ...a]), drawImage: (...a) => ops.push(['draw', ...a.slice(1)]) }),
     toBlob: callback => callback(new Blob(['x'], { type: 'image/jpeg' })), toDataURL: () => 'data:image/jpeg;base64,eA==' }
 }
-function setup({ getUserMedia, secure = true } = {}) {
+function setup({ getUserMedia, secure = true, streamSecurity = () => {} } = {}) {
   const doc = Object.assign(new EventTarget(), { hidden: false })
   const win = new EventTarget()
   const streams = []
   const canvases = []
   const mediaDevices = { getUserMedia: getUserMedia || (async () => { const s = fakeStream(); streams.push(s); return s }) }
-  const camera = createCameraController({ mediaDevices, doc, win, secure: () => secure, createCanvas: () => { const c = fakeCanvas(); canvases.push(c); return c } })
+  const camera = createCameraController({ mediaDevices, doc, win, secure: () => secure, streamSecurity, createCanvas: () => { const c = fakeCanvas(); canvases.push(c); return c } })
   const video = fakeVideo()
   camera.attach(video)
   return { camera, video, streams, canvases, doc, win }
@@ -181,4 +181,16 @@ test('chỉ báo live khi video đã có khung hình đầu tiên', async () => 
   Object.assign(video, { videoWidth: 1280, videoHeight: 720 }); listeners.loadeddata()
   assert.equal(await pending, true)
   assert.equal(camera.getSnapshot().status, 'live')
+})
+
+test('camera ảo bị chặn: dừng track, báo đúng lý do, không giữ stream', async () => {
+  const { assertStreamSecurity } = await import('./liveness/stream-security.js')
+  const nav = { webdriver: false, mediaDevices: Object.create({ getUserMedia: Math.max }) }
+  const { camera, streams } = setup({ streamSecurity: stream => assertStreamSecurity(stream, { nav, win: {}, enabled: true }) ,
+    getUserMedia: async () => { const s = fakeStream(); s.track.label = 'OBS Virtual Camera'; s.track.getSettings = () => ({ deviceId: 'abc' }); streams.push(s); return s } })
+  assert.equal(await camera.start(), false)
+  assert.equal(camera.getSnapshot().error.code, 'streamSecurity')
+  assert.match(camera.getSnapshot().error.message, /camera ảo/)
+  assert.equal(streams[0].track.stopped, true)
+  assert.equal(camera.getStream(), null)
 })
