@@ -20,7 +20,9 @@ test('payload theo YAML khi profile openapi được chọn tường minh', () =
   ]
   for (const [path, body] of cases) assert.deepEqual(requestErrors('POST', path, { body }), [], path)
   assert.deepEqual(requestErrors('POST', '/attendance/face', { body: attendanceFaceBody({ student_id: 'SV01', subject_id: 'IT01', checkin_date: '2026-11-15', checkin_time: '07:30:00', uuid: '00000000-0000-4000-8000-000000000001' }), multipart: true }), [], 'multipart attendance face')
-  assert.deepEqual(requestErrors('PUT', '/students/SV01', { body: entityBody('students', { student_id: 'SV01', full_name: 'An', checkin_password: 'must-not-send' }, { editing: true }) }), [])
+  const studentEdit = entityBody('students', { student_id: 'SV01', full_name: 'An', photo_path: 'stored.jpg' }, { editing: true })
+  assert.deepEqual(studentEdit, { full_name: 'An' })
+  assert.deepEqual(requestErrors('PUT', '/students/SV01', { body: studentEdit }), [])
 })
 test('validator bắt endpoint lạ, trường thừa, thiếu required, sai enum/type và response thiếu', () => {
   assert.ok(requestErrors('POST', '/face/match', { body: {} }).length)

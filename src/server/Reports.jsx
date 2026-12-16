@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, DataTable, Dialog, EmptyState, Field, PageHeader } from '../ui'
+import { Button, DataTable, Dialog, EmptyState, Field, Notice, PageHeader } from '../ui'
 import { csvText, download } from '../portal/csv.js'
 import { displayDate, today } from './date.js'
 import { useServer } from './Session.jsx'
@@ -7,6 +7,7 @@ import { useAllPages, useResource } from './hooks.js'
 import { queryString } from './client.js'
 import { Pager, RequestError, ResourceState, ServerConfirm } from './common.jsx'
 import { SubjectPicker } from './SubjectPicker.jsx'
+import { TIME_SLOT_EXAMPLE } from './validation.js'
 import { readAllPages } from './pagination.js'
 import { useTask } from './use-task.js'
 
@@ -20,7 +21,7 @@ export function ServerReports({ params }) {
   const { api } = useServer()
   const [course, setCourse] = useState(params.get('course') || ''), [date, setDate] = useState(params.get('date') || today()), [offset, setOffset] = useState(0), [tab, setTab] = useState(params.get('tab') || 'day')
   const [from, setFrom] = useState(params.get('date_from') || ''), [to, setTo] = useState(params.get('date_to') || today())
-  const [student, setStudent] = useState(params.get('student_id') || ''), [studentFilter, setStudentFilter] = useState(params.get('student_id') || ''), [sort, setSort] = useState(params.get('sort') || 'checkin_date'), [removing, setRemoving] = useState(null)
+  const [student, setStudent] = useState(params.get('student_id') || ''), [studentFilter, setStudentFilter] = useState(params.get('student_id') || ''), [sort, setSort] = useState(params.get('sort') || '-checkin_date'), [removing, setRemoving] = useState(null)
   const [stats, setStats] = useState(null), [progress, setProgress] = useState(null)
   const exporting = useTask()
   const invalid = tab !== 'day' && from && to && from > to
@@ -40,6 +41,7 @@ export function ServerReports({ params }) {
     {tab === 'day' ? <Field label="Ngày điểm danh" type="date" value={date} onChange={e => { setDate(e.target.value); setOffset(0) }} /> : <div className="portal-filter-grid server-date-range"><Field label="Từ ngày" type="date" value={from} onChange={e => { setFrom(e.target.value); setOffset(0) }} /><Field label="Đến ngày" type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setOffset(0) }} /></div>}
     {tab === 'history' && <details className="server-filters"><summary>Lọc sinh viên và sắp xếp</summary><form className="portal-form" onSubmit={e => { e.preventDefault(); setStudentFilter(student.trim()); setOffset(0) }}><Field label="Mã sinh viên cần lọc" value={student} onChange={e => setStudent(e.target.value)} /><Field label="Sắp xếp lịch sử" as="select" value={sort} onChange={e => { setSort(e.target.value); setOffset(0) }} options={['checkin_date', 'checkin_time', 'updated_at'].flatMap((key, index) => [{ value: key, label: ['Ngày', 'Giờ', 'Ngày cập nhật'][index] + ' tăng dần' }, { value: `-${key}`, label: ['Ngày', 'Giờ', 'Ngày cập nhật'][index] + ' giảm dần' }])} /><Button type="submit" variant="secondary">Áp dụng mã sinh viên</Button></form></details>}
     {invalid && <RequestError error="Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." />}
+    {summary && /Lịch học không hợp lệ/i.test(String(resource.error || '')) && <Notice tone="warning" title="Lịch học của môn chưa đúng định dạng">Vào Môn học → chọn môn {course} → Sửa, nhập Lịch học dạng “{TIME_SLOT_EXAMPLE}” rồi lưu, sau đó bấm Thử tải lại.</Notice>}
     {!canLoad && !invalid ? <EmptyState title={tab === 'day' && !date ? 'Chọn ngày điểm danh' : 'Chọn môn để xem báo cáo'} /> : !invalid && <ResourceState resource={resource}>{data => {
       const studentNames = new Map((roster.data?.items || []).map(student => [student.student_id, student.full_name]))
       const rows = (data.items || []).map(row => ({

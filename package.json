@@ -11,6 +11,7 @@
     "test": "node --test src/*.test.js",
     "lint": "eslint .",
     "test:ui": "playwright test",
+    "test:server-contract": "playwright test --config playwright.server-contract.config.js",
     "test:webkit": "playwright test --config playwright.webkit.config.js"
   },
   "dependencies": {

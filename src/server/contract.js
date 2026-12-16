@@ -19,7 +19,7 @@ export function entityBody(entity, values, { editing = false, role = 'ADMIN', su
     ? ['subject_id', 'subject_name', 'time_slot', 'instructor_id', 'subject_status', 'semester_start_date', 'semester_end_date']
     : entity === 'admins'
       ? ['email', 'password', 'full_name', 'admin_id', 'admin_code', 'phone', 'role']
-      : ['student_id', 'full_name', 'email', 'phone', ...(editing ? [] : ['checkin_password', 'subject_id']), ...(editing ? ['photo_path'] : [])]
+      : ['student_id', 'full_name', 'email', 'phone', ...(editing ? [] : ['checkin_password', 'subject_id'])]
   const body = pick(values, keys)
   if (editing) delete body[entity === 'courses' ? 'subject_id' : 'student_id']
   for (const key of ['admin_id', 'admin_code', 'checkin_password', 'subject_id']) if (!nonempty(body[key])) delete body[key]

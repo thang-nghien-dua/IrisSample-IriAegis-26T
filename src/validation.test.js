@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseSemesterDate, validateEntity, validateImportRows } from './server/validation.js'
+import { normalizeTimeSlot, parseSemesterDate, validateEntity, validateImportRows } from './server/validation.js'
 
 test('họ tên chỉ nhận chữ cái (BUG-SRV-003)', () => {
   assert.deepEqual(validateEntity('students', { full_name: 'Nguyễn Văn An' }), {})
@@ -44,4 +44,23 @@ test('CSV báo đúng số dòng có lỗi', () => {
   ])
   assert.equal(problems.length, 3)
   assert.ok(problems.every(line => line.startsWith('Dòng 3 – ')))
+})
+
+test('lịch học đổi về dạng server Nhóm 1 đọc được (BUG-N5-006)', () => {
+  assert.deepEqual(normalizeTimeSlot('Thứ 2 (07:30 - 09:30)'), { value: 'Thứ 2 - 07:30 đến 09:30' })
+  assert.deepEqual(normalizeTimeSlot('thứ 3 - 7:00 đến 9:15'), { value: 'Thứ 3 - 07:00 đến 09:15' })
+  assert.deepEqual(normalizeTimeSlot('CN (13:00–15:00)'), { value: 'Chủ nhật - 13:00 đến 15:00' })
+  assert.deepEqual(normalizeTimeSlot('  Chủ nhật   -  8:00 - 10:00 '), { value: 'Chủ nhật - 08:00 đến 10:00' })
+  assert.deepEqual(normalizeTimeSlot(''), { value: '' })
+  assert.ok(normalizeTimeSlot('Thứ 2 (Ca 2)').error)
+  assert.ok(normalizeTimeSlot('Thứ 8 - 07:00 đến 09:00').error)
+  assert.ok(normalizeTimeSlot('Thứ 2 - 09:30 đến 07:30').error)
+  assert.ok(normalizeTimeSlot('Thứ 2 - 25:00 đến 26:00').error)
+  assert.ok(validateEntity('courses', { time_slot: 'Thứ 2 (Ca 2)' }).time_slot)
+  assert.deepEqual(validateEntity('courses', { time_slot: 'Thứ 2 (07:30 - 09:30)' }), {})
+  assert.match(validateImportRows('subjects', [{ subject_id: 'M1', subject_name: 'Môn', time_slot: 'sáng thứ 2' }])[0], /Dòng 2 – Lịch học/)
+})
+
+test('lịch học gõ bằng bộ gõ tách dấu (NFD) vẫn nhận', () => {
+  assert.deepEqual(normalizeTimeSlot('Thứ 4 (08:00 - 10:00)'.normalize('NFD')), { value: 'Thứ 4 - 08:00 đến 10:00' })
 })
