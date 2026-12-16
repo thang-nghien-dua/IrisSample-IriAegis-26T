@@ -9,6 +9,7 @@ export const FACE_TRACKING_MESSAGES = Object.freeze({
 })
 // Euler angles wrap at ±180°. Compare the shortest arc, not a raw subtraction.
 export const angleDistance = (a, b) => Math.abs(((a - b + 180) % 360 + 360) % 360 - 180)
+const headTilt = roll => Math.abs(((roll + 90) % 180 + 180) % 180 - 90)
 
 export class LivenessStateMachine {
   constructor(now = 0) { this.started = now; this.lastFrameAt = now; this.lastTimestamp = -Infinity; this.cadence = []; this.state = 'waiting'; this.message = 'Nhìn thẳng vào camera'; this.trackingMessage = null; this.resetProgress() }
@@ -69,9 +70,6 @@ export class LivenessStateMachine {
       this.message = this.state === 'turn' ? '2/3 · Quay chậm sang hai bên' : this.state === 'blink' ? '1/3 · Giữ đầu thẳng và chớp mắt' : 'Nhìn thẳng vào camera'
     }
     this.lostAt = null
-    if (Math.abs(sample.roll) > LIVENESS_LIMITS.tilt) {
-      return this.fail('Đầu nghiêng quá lớn. Giữ đầu thẳng và thử lại.')
-    }
     if (sample.calibrating) {
       // Eye calibration is reset on tracking loss in the Web adapter. Its new
       // baseline must never be compared with a pose from the previous track.
@@ -92,6 +90,9 @@ export class LivenessStateMachine {
         this.staticFrames = 0
         if (dy > (this.state === 'turn' ? 50 : 35) || dx > 25 || dz > 25) return this.fail('Chuyển động nhảy khung bất thường. Hãy thử lại.')
       }
+    }
+    if (headTilt(sample.roll) > LIVENESS_LIMITS.tilt) {
+      return this.fail('Đầu nghiêng quá lớn. Giữ đầu thẳng và thử lại.')
     }
     this.previous = sample
     if (this.state === 'waiting') {

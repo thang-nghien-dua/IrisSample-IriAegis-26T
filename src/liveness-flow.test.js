@@ -103,6 +103,12 @@ test('pose continuity: Euler wrap is a small motion; a real adjacent-frame jump 
   assert.equal(d.logic.snapshot().motion.roll, 39)
 })
 
+test('pose tracking rejects a real 30-degree head tilt while accepting the Euler wrap', () => {
+  const d = frames(); d.frame({ roll: 30 })
+  assert.equal(d.logic.state, 'failed')
+  assert.match(d.logic.message, /Đầu nghiêng quá lớn/)
+})
+
 test('pose continuity: recalibration discards stale pose and all challenge progress', () => {
   const d = frames(); blink(d); assert.equal(d.logic.state, 'turn')
   d.frame({ count: 0 })
