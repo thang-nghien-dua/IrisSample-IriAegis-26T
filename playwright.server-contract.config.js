@@ -14,6 +14,6 @@ export default defineConfig({
     command: 'npm run dev -- --port 5187 --strictPort',
     url: 'http://127.0.0.1:5187',
     reuseExistingServer: false,
-    env: { VITE_API_PROFILE: 'openapi' },
+    env: { VITE_API_PROFILE: 'openapi', VITE_STREAM_SECURITY_TEST: '1' },
   },
 })

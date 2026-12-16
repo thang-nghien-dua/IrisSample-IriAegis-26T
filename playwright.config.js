@@ -47,5 +47,6 @@ export default defineConfig({
       use: { browserName: 'chromium', viewport: { width: 1920, height: 1080 } },
     },
   ],
-  webServer: { command: 'npm run dev -- --port 5187 --strictPort', url: 'http://127.0.0.1:5187', reuseExistingServer: false },
+  // VITE_STREAM_SECURITY_TEST: trình duyệt tự động luôn có navigator.webdriver và camera giả; test tự bật lại kiểm tra camera ảo khi cần.
+  webServer: { command: 'npm run dev -- --port 5187 --strictPort', url: 'http://127.0.0.1:5187', reuseExistingServer: false, env: { VITE_STREAM_SECURITY_TEST: '1' } },
 })

@@ -1,4 +1,5 @@
 import { getCoverCrop } from '../camera-crop.js'
+import { assertStreamSecurity } from '../liveness/stream-security.js'
 
 /**
  * Controller camera dùng chung, không phụ thuộc React.
@@ -31,6 +32,8 @@ const MESSAGES = {
 
 /** Chuyển lỗi getUserMedia/trình duyệt thành { code, message } tiếng Việt. */
 export function describeCameraError(error, { secure = globalThis.isSecureContext ?? true } = {}) {
+  // Camera ảo / can thiệp trình duyệt (Nhóm 4 task 1.3): giữ đúng lý do bị chặn.
+  if (error?.code === 'streamSecurity') return { code: 'streamSecurity', message: error.message }
   if (error?.code && MESSAGES[error.code]) return { code: error.code, message: MESSAGES[error.code] }
   if (!secure) return { code: 'insecure', message: MESSAGES.insecure }
   const code = {
@@ -61,6 +64,7 @@ export function createCameraController({
   constraints = DEFAULT_CONSTRAINTS,
   secure = () => globalThis.isSecureContext ?? true,
   createCanvas = () => doc.createElement('canvas'),
+  streamSecurity = assertStreamSecurity,
 } = {}) {
   let snapshot = Object.freeze({ status: 'idle', error: null, hasStream: false })
   let stream = null
@@ -156,6 +160,7 @@ export function createCameraController({
       if (!mediaDevices?.getUserMedia) throw cameraFailure('unsupported')
       const next = await mediaDevices.getUserMedia(constraints)
       if (current !== session) { next.getTracks().forEach(track => track.stop()); return false }
+      streamSecurity(next)
       stream = next
       watch(next)
       bindVideo()

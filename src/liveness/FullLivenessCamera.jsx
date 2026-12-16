@@ -3,7 +3,9 @@ import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 import { Camera, Info, RefreshCcw } from '../ui/icons'
 import { detectionRegion } from '../face-detection.js'
 import { getCoverCrop } from '../camera-crop.js'
-import { antiSpoof, normalizeBox } from './client.js'
+import { antiSpoof, detectSpoofObject, normalizeBox } from './client.js'
+import { assertStreamSecurity, checkStreamSecurity, streamSecurityEnabled } from './stream-security.js'
+import { ObjectScanner, spoofObjectMessage } from './object-scan.js'
 import { LivenessStateMachine } from './liveness-state-machine.js'
 import { FRAME_QUALITY_LIMITS, sampleFrameQuality } from './frame-quality.js'
 import { EyeCalibration, LANDMARK_MODEL, readLandmarks } from './landmark-input.js'
@@ -59,6 +61,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
     const rt = runtime.current
     rt.epoch++
     rt.controller?.abort(); rt.controller = null
+    rt.scanner?.stop(); rt.scanner = null
     clearInterval(rt.watchdog)
     clearTimeout(rt.frameTimer)
     if (rt.videoCallback !== undefined) videoRef.current?.cancelVideoFrameCallback?.(rt.videoCallback)
@@ -119,6 +122,10 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
     rt.finishing = true
     let requestEpoch = epoch, controller
     try {
+      // Nhóm 4 task 1.3: kiểm tra lại camera ngay trước khi lấy ảnh gửi xác thực.
+      const security = checkStreamSecurity(rt.stream)
+      if (!security.safe) { fail(security.reason); return }
+      const scan = rt.scanner ? { unavailable: rt.scanner.unavailable, report: rt.scanner.report() } : null
       // Same frame provides the displayed (mirrored) photo and the raw frame sent to group 4.
       const region = getCoverCrop(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight)
       const preview = document.createElement('canvas'); preview.width = region.width; preview.height = region.height
@@ -128,7 +135,8 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       upload.getContext('2d').drawImage(video, 0, 0)
       const bbox = normalizeBox(sample.faces[0].boundingBox, video.videoWidth, video.videoHeight)
       const evidence = { source: 'group4-android-web-port', active: true, flash: rt.flashReport,
-        cameraLock: { exposure: !!rt.lockReport?.exposure, whiteBalance: !!rt.lockReport?.whiteBalance }, serverBound: false }
+        cameraLock: { exposure: !!rt.lockReport?.exposure, whiteBalance: !!rt.lockReport?.whiteBalance }, serverBound: false,
+        streamSecurity: security.skipped ? 'off' : 'passed', objectScan: scan?.report ?? null }
       const image = preview.toDataURL('image/jpeg', .92)
       const frame = await blobFromCanvas(upload)
       if (epoch !== rt.epoch) return
@@ -136,6 +144,20 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       requestEpoch = rt.epoch
       controller = new AbortController(); rt.controller = controller
       setPhoto(image); setStatus({ state: 'checking', message: checkingLabel })
+      if (scan && !scan.unavailable) {
+        // Chốt cuối: quét vật thể trên đúng ảnh sắp gửi (server Nhóm 4 cũng tự chặn trong verify-liveness).
+        const found = await detectSpoofObject(frame, { signal: controller.signal }).catch(failure => {
+          if (controller.signal.aborted) throw failure
+          return null
+        })
+        if (requestEpoch !== rt.epoch || controller.signal.aborted) return
+        if (found?.detected) {
+          rt.controller = null
+          setResult({ kind: 'spoof-object', result: 'FAKE', is_real: false, spoof_object: found, message: spoofObjectMessage(found), web_liveness: evidence })
+          setStatus({ state: 'fake', message: 'Phát hiện thiết bị hoặc ảnh trước camera' })
+          return
+        }
+      }
       const verdict = await verifier({ frame, bbox, width: video.videoWidth, height: video.videoHeight }, { signal: controller.signal })
       if (requestEpoch !== rt.epoch || controller.signal.aborted) return
       rt.controller = null
@@ -162,7 +184,12 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('Camera cần HTTPS hoặc localhost và trình duyệt hỗ trợ camera.')
       const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } })
       if (epoch !== rt.epoch) { stream.getTracks().forEach(track => track.stop()); return }
+      assertStreamSecurity(stream)
       rt.stream = stream
+      rt.lastSecurity = performance.now()
+      rt.scanner = streamSecurityEnabled() ? new ObjectScanner({
+        onDetected: found => { if (epoch === rt.epoch && !rt.finishing) fail(spoofObjectMessage(found)) },
+      }) : null
       const track = stream.getVideoTracks()[0]
       const interruption = () => { if (epoch === rt.epoch) fail('Camera bị dừng hoặc tạm ngắt. Hãy bắt đầu lại.') }
       track.addEventListener('ended', interruption, { once: true }); track.addEventListener('mute', interruption, { once: true })
@@ -209,6 +236,14 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         })
         else rt.frameTimer = setTimeout(() => processFrame(performance.now()), 50)
       }
+      const scanFrame = source => {
+        // Ảnh nhỏ (cạnh dài 640 px) đủ cho EfficientDet 320×320, giảm dữ liệu gửi qua mạng.
+        const scale = Math.min(1, 640 / Math.max(source.videoWidth, source.videoHeight))
+        const scanCanvas = rt.scanCanvas ??= document.createElement('canvas')
+        scanCanvas.width = Math.round(source.videoWidth * scale); scanCanvas.height = Math.round(source.videoHeight * scale)
+        scanCanvas.getContext('2d').drawImage(source, 0, 0, scanCanvas.width, scanCanvas.height)
+        return new Promise((resolve, reject) => scanCanvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Không tạo được khung hình quét.')), 'image/jpeg', .8))
+      }
       const beginFlash = async () => {
         const challengeId = rt.challengeId
         rt.busyFlash = true
@@ -223,6 +258,12 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         if (epoch !== rt.epoch || rt.finishing) return
         try {
           const now = performance.now()
+          if (now - rt.lastSecurity >= 500) {
+            // Chặn cả trường hợp mở F12 ghi đè camera sau khi đã bắt đầu (Nhóm 4: kiểm tra mỗi 0,5 giây).
+            rt.lastSecurity = now
+            const security = checkStreamSecurity(rt.stream)
+            if (!security.safe) { fail(security.reason); return }
+          }
           const mediaTime = Number.isFinite(metadata?.mediaTime) ? metadata.mediaTime : video.currentTime
           if (video.readyState < 2 || video.paused || document.hidden) { schedule(); return }
           // Cap at 30 processed frames/sec: Android counters assume approximately 30 fps.
@@ -257,6 +298,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
             if (sample.faceIssue) sample.inFrame = false
             if (sample.count === 1 && sample.inFrame) sample = { ...sample, ...rt.eyes.measure(sample, now) }
             rt.lastSample = sample
+            if (rt.scanner && ['waiting', 'blink', 'turn'].includes(rt.logic.state)) rt.scanner.maybeScan(now, () => scanFrame(video))
           }
           const analyzedAt = performance.now()
           rt.processingMs = analyzedAt - now; rt.lastAcceptedAt = analyzedAt
