@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useEffect, useRef, useState } from "react";
 import {
   Badge,
@@ -33,6 +34,21 @@ import {
   TIME_SLOT_EXAMPLE,
   validateEntity,
 } from "./validation.js";
+=======
+import { useEffect, useState } from 'react'
+import { Badge, Button, DataTable, Dialog, EmptyState, Field, Notice, PageHeader, SearchField } from '../ui'
+import { Edit2, Mail, Phone, Plus, Trash2, UserCircle } from '../ui/icons'
+import { FaceCamera } from '../camera'
+import { useTask } from './use-task.js'
+import { useServer } from './Session.jsx'
+import { queryString, unwrap } from './client.js'
+import { useResource } from './hooks.js'
+import { Pager, RequestError, ResourceState, ServerConfirm, Unavailable } from './common.jsx'
+import { ImportJob } from './Jobs.jsx'
+import { entityBody, legacySource, sortValue } from './contract.js'
+import { SubjectPicker } from './SubjectPicker.jsx'
+import { normalizeTimeSlot, phoneValue, TIME_SLOT_EXAMPLE, validateEntity } from './validation.js'
+>>>>>>> origin/HuyHoang
 
 export const entities = {
   courses: {
@@ -302,6 +318,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       );
       return;
     }
+<<<<<<< HEAD
     task.run(async (signal) => {
       if (entity === "admins" && values.password !== repeat)
         throw new Error("Hai mật khẩu không khớp.");
@@ -344,6 +361,17 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
           photo,
           photo.type === "image/png" ? "face.png" : "face.jpg",
         );
+=======
+    task.run(async signal => {
+      if (entity === 'admins' && values.password !== repeat) throw new Error('Hai mật khẩu không khớp.')
+      if (entity === 'students' && !editing && actor.role !== 'SUPER_ADMIN' && !subjectId && !values.subject_id) throw new Error('Chọn môn học để ghi danh sinh viên.')
+      const body = entityBody(entity, { ...values, ...(values.phone ? { phone: phoneValue(values.phone) } : {}), ...(values.time_slot ? { time_slot: normalizeTimeSlot(values.time_slot).value } : {}) }, { editing, role: actor.role, subjectId, repeat })
+      let payload = body
+      if (entity === 'students' && photo) {
+        payload = new FormData()
+        Object.entries(body).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') payload.set(key, value) })
+        payload.set('photo', photo, photo.type === 'image/png' ? 'face.png' : 'face.jpg')
+>>>>>>> origin/HuyHoang
       }
       const send = (payload) =>
         api.request(url, {
@@ -378,6 +406,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       onSaved(result, body);
     });
   }
+<<<<<<< HEAD
   const title =
     entity === "students" && editing
       ? "Cập nhật thông tin"
@@ -507,6 +536,20 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       )}
     </Dialog>
   );
+=======
+  const title = entity === 'students' && editing ? 'Cập nhật thông tin' : `${editing ? 'Sửa' : 'Thêm'} ${config.single}`
+  const saveLabel = entity === 'students' && editing ? 'Lưu thay đổi' : `Lưu ${config.single}`
+  return <Dialog open title={title} className={entity === 'students' ? 'server-student-edit-dialog' : ''} onClose={() => { if (!task.busy) onClose() }} footer={<><Button variant="secondary" disabled={task.busy} onClick={onClose}>Hủy</Button><Button type="submit" form="server-entity" busy={task.busy}>{saveLabel}</Button></>}>
+    {entity === 'students' && !editing && !subjectId && <SubjectPicker label="Môn ghi danh" required={actor.role !== 'SUPER_ADMIN'} value={values.subject_id} onChange={subject_id => setValues({ ...values, subject_id })} />}
+    <form id="server-entity" className="portal-form" onSubmit={save}>
+      <RequestError error={task.error} />
+      {fields[entity].filter(([key]) => !(entity === 'courses' && key === 'instructor_id' && actor.role !== 'SUPER_ADMIN') && !(editing && key === 'checkin_password') && !(legacySource && key === 'admin_id')).map(([key, label, type, required], index) => <Field key={key} label={label} type={type} required={required} disabled={editing && key === config.key} autoFocus={index === 0} autoComplete={type === 'password' ? 'new-password' : undefined} minLength={type === 'password' && entity === 'admins' ? 6 : undefined} min={key === 'semester_end_date' ? dateInputValue(values.semester_start_date) : undefined} value={type === 'date' ? dateInputValue(values[key]) : values[key]} onChange={event => { setValues({ ...values, [key]: type === 'date' ? dateApiValue(event.target.value) : event.target.value }); if (invalid[key]) setInvalid({ ...invalid, [key]: '' }) }} error={invalid[key] || undefined} hint={key.startsWith('semester_') ? 'DD/MM/YYYY, ví dụ 01/09/2026' : key === 'time_slot' ? `Ví dụ: ${TIME_SLOT_EXAMPLE}. Báo cáo tổng hợp học kỳ dùng lịch này để tính số buổi.` : key === 'admin_id' ? 'Để trống để server tự sinh mã.' : key === 'subject_status' ? 'Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất.' : undefined} />)}
+      {entity === 'admins' && !legacySource && <Field label="Vai trò" as="select" value={values.role} onChange={e => setValues({ ...values, role: e.target.value })} options={[{ value: 'ADMIN', label: 'Giảng viên / Admin' }, { value: 'SUPER_ADMIN', label: 'Super Admin' }]} />}
+      {entity === 'admins' && <Field label="Nhập lại mật khẩu" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} />}
+    </form>
+    {entity === 'students' && <StudentPhotoField api={api} file={photo} onChange={setPhoto} onError={task.setError} studentId={row?.student_id} photoPath={row?.photo_path} />}
+  </Dialog>
+>>>>>>> origin/HuyHoang
 }
 
 export function ServerCatalog({ entity, params }) {

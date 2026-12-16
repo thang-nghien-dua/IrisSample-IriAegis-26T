@@ -1,7 +1,8 @@
 // Motion only follows explicit user actions. Camera frames never use these helpers.
 const overlays = new WeakMap()
 const disclosures = new WeakMap()
-const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduceMotion = () => !window.Animation || !('finished' in window.Animation.prototype) ||
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function cancelOverlayMotion(element) {
   if (!element) return

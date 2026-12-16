@@ -59,7 +59,7 @@
 .portal-layout .portal-progress { height: 3px; margin: 12px 0 6px; max-width: 260px; }
 .portal-layout .portal-session-row > .ui-button { grid-column: 2; justify-self: start; margin: 0; }
 .portal-layout .ui-toolbar { border-top: 0; padding: 0 0 16px; gap: 10px; flex-wrap: wrap; }
-.portal-layout .ui-toolbar .ui-search { flex: 1 1 180px; }
+.portal-layout .ui-toolbar .ui-search { flex: 1 1 300px; min-width: min(100%, 260px); }
 .portal-layout .ui-toolbar .ui-field { flex: 0 1 auto; width: auto; }
 .portal-layout .ui-toolbar .ui-field label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .portal-layout .ui-toolbar .ui-field select { max-width: 175px; font-size: 16px; }

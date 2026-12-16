@@ -7,7 +7,7 @@
 @media (max-width: 767px) {
   .portal-layout .camera-step .embedded-camera.full-liveness .viewport { width: min(100%, clamp(160px, calc((100svh - 400px) * .625), 360px)); }
 }
-.full-liveness .liveness-contour { inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; aspect-ratio: auto; transform: none; border: 0; border-radius: 0; box-shadow: none; transition: none; }
+.full-liveness .liveness-contour { top: 0; left: 0; width: 100%; height: 100%; max-width: none; max-height: none; aspect-ratio: auto; transform: none; border: 0; border-radius: 0; box-shadow: none; transition: none; }
 /* Upstream perimeter stimulus: transparent center, no color transition. */
 .liveness-contour-mask { pointer-events: none; }
 .liveness-contour-border { stroke: white; stroke-width: 2; }
@@ -28,3 +28,21 @@
 
 .portal-face-flow > .ui-actions { padding-top: 8px; justify-content: center; }
 .full-liveness .camera-support-link { display: block; margin: 4px auto 0; min-height: 44px; padding: 8px; border: 0; background: transparent; color: var(--ui-action, #236e69); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Chrome 69 has no aspect-ratio. Keep a 5:8 surface even when the
+   placeholder is removed and only the absolute video remains. */
+@supports not (aspect-ratio: 5 / 8) {
+  .full-liveness .viewport {
+    width: 31.25vh;
+    margin-left: auto;
+    margin-right: auto;
+    min-width: 160px;
+    max-width: 100%;
+    height: 50vh;
+    min-height: 256px;
+    max-height: 576px;
+  }
+  @media (min-height: 1152px) {
+    .full-liveness .viewport { width: 360px; }
+  }
+}
