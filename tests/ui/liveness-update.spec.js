@@ -4,6 +4,10 @@ import { fullCameraFixture, startFull, completeActive } from './liveness-fixture
 
 const real = { success: true, result: { is_real: true, real_score: .9, spoof_score: .01 } }
 
+test.beforeEach(({ browserName }) => {
+  test.skip(browserName === 'webkit', 'These liveness tests rely on Chrome fake-camera support, which WebKit does not provide.')
+})
+
 test('group 4 update: a face too small for the guide cannot start challenges or send an image', async ({ page }) => {
   await fullCameraFixture(page, { diagnostics: false }); let requests = 0
   await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => { requests++; return route.fulfill({ json: real }) })
