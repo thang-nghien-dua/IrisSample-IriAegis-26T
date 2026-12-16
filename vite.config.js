@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -24,7 +25,18 @@ export default defineConfig(({ mode }) => {
     // Android 9 emulator ships Chrome 69, which cannot parse optional chaining.
     define: { globalThis: 'self' },
     build: { target: ['chrome69', 'edge79', 'firefox78', 'safari14'] },
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA({
+        manifest: false,
+        injectRegister: 'script-defer',
+        workbox: {
+          globPatterns: ['index.html', 'assets/**/*.{js,css,png,svg}', 'icons/icon-*.png', 'manifest.webmanifest'],
+          navigateFallbackAllowlist: [/^\/(?:index\.html)?$/],
+        },
+      }),
+    ],
     server: { allowedHosts: ['.trycloudflare.com'], proxy },
     preview: { allowedHosts: ['.trycloudflare.com'], proxy },
   }
