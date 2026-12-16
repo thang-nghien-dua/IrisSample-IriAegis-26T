@@ -62,10 +62,19 @@ test('API: đổi môn/ngày trong sheet vẫn tải đúng danh sách', async (
 
 test('server attendance offers face verification and one-tap manual fallback', async ({ page }) => {
   const state = await fixture(page); await serverLogin(page); await page.goto('/#/app/attendance?course=WEB301')
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('table', { name: 'Danh sách điểm danh' }).getByRole('button', { name: 'Điểm danh', exact: true }).first().click()
   await expect(page.getByRole('heading', { name: 'Xác nhận điểm danh', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Chụp ảnh và kiểm tra liveness', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Điểm danh thủ công', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Điểm danh thủ công', exact: true }).click()
+  const confirmation = page.getByRole('dialog')
+  await expect(confirmation.getByRole('heading', { name: 'Xác nhận điểm danh thủ công' })).toBeVisible()
+  await expect(confirmation).toContainText('Sinh viên kiểm thử 01')
+  await expect(confirmation).toContainText('SV001')
+  expect(state.writes.filter(row => row.path.startsWith('/attendance'))).toHaveLength(0)
+  await confirmation.getByRole('button', { name: 'Hủy', exact: true }).click()
+  await expect(confirmation).toHaveCount(0)
   expect(state.writes.filter(row => row.path.startsWith('/attendance'))).toHaveLength(0)
 })
 

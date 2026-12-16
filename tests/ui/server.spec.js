@@ -157,8 +157,11 @@ test('server: bấm điểm danh cuối trang mở bước trong viewport, quay 
   await page.goBack(); await expect(row.getByRole('button', { name: 'Điểm danh', exact: true })).toBeFocused()
   await row.getByRole('button', { name: 'Điểm danh', exact: true }).click()
   state.failAttendance = true
-  await page.getByRole('button', { name: 'Điểm danh thủ công', exact: true }).click(); await expect(page.getByText('Server đang bận. Vui lòng thử lại.')).toBeVisible()
-  await page.getByRole('button', { name: 'Điểm danh thủ công', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Đã ghi nhận điểm danh', exact: true })).toBeFocused()
+  await page.getByRole('button', { name: 'Điểm danh thủ công', exact: true }).click()
+  await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click()
+  await expect(page.getByText('Server đang bận. Vui lòng thử lại.')).toBeVisible()
+  await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Đã ghi nhận điểm danh', exact: true })).toBeFocused()
   const writes = state.writes.filter(row => row.path === '/attendance'); expect(writes).toHaveLength(2); expect(writes[0].body).toEqual(writes[1].body)
   expect(writes[0].body).not.toHaveProperty('photo'); expect(writes[0].body).not.toHaveProperty('liveness')
   await page.getByRole('link', { name: 'Xem lịch sử', exact: true }).click(); await expect(page.getByRole('table', { name: 'Báo cáo server' })).toContainText('SV020')

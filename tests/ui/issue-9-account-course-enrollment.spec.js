@@ -87,7 +87,14 @@ test('Issue #9 - ghi danh và bỏ sinh viên khỏi môn học', async ({ page 
 
   await page.getByRole('button', { name: 'Ghi danh sinh viên', exact: true }).click()
   await page.getByLabel('Mã sinh viên đã có', { exact: false }).fill('SV030')
+  const rosterReload = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return response.request().method() === 'GET'
+      && url.pathname === '/api/v1/subjects/WEB301/students'
+      && !url.searchParams.has('q')
+  })
   await page.getByRole('button', { name: 'Ghi danh', exact: true }).click()
+  await rosterReload
   await page.getByRole('searchbox').fill('SV030')
   await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
   const roster = page.getByRole('table', { name: 'Sinh viên trong môn' })

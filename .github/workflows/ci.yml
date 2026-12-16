@@ -35,15 +35,15 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Install Chrome for Playwright
-        run: npx playwright install --with-deps chrome
+      - name: Install browsers for Playwright
+        run: npx playwright install --with-deps chrome chromium webkit
 
-      - name: Run Playwright desktop and mobile projects
+      - name: Run Playwright desktop, mobile, and device projects
         id: playwright
         run: npm run test:ui -- --reporter=html
 
-      - name: Upload Playwright report on failure
-        if: ${{ failure() && steps.playwright.outcome == 'failure' }}
+      - name: Upload Playwright HTML report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report

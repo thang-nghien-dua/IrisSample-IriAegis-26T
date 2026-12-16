@@ -5,6 +5,14 @@ import { fixture, login } from './server-fixture.js'
 import { fullCameraFixture, startFull, completeActive } from './liveness-fixture.js'
 const real = { success: true, result: { is_real: true, real_score: .83, spoof_score: .12 } }
 const fake = { success: true, result: { is_real: false, real_score: .01, spoof_score: .98 } }
+
+test.beforeEach(({ browserName }, testInfo) => {
+  test.skip(
+    browserName === 'webkit' && testInfo.title.startsWith('full:'),
+    'These liveness tests rely on Chrome fake-camera support, which WebKit does not provide.',
+  )
+})
+
 async function attendance(page) {
   const state = await fixture(page); await login(page); await page.goto('/#/app/attendance?course=WEB301')
   await page.getByRole('button', { name: 'Điểm danh', exact: true }).first().click()
@@ -122,7 +130,7 @@ test('full: brief tracking loss resumes the blink instruction with a fresh pose 
   await page.goto('/#/camera'); await startFull(page)
   await expect(page.getByRole('status')).toContainText('1/3')
   await page.evaluate(() => { window.facePose = { count: 0 } })
-  await expect(page.getByRole('status')).toContainText('Đưa khuôn mặt')
+  await expect(page.getByRole('status')).toContainText('Chưa phát hiện khuôn mặt')
   await page.evaluate(() => { window.facePose = { pitch: 35 } })
   await expect(page.getByRole('status')).toContainText('1/3')
   await expect(page.getByRole('alert')).toHaveCount(0); expect(requests).toBe(0)
@@ -135,7 +143,7 @@ test('full: brief profile loss preserves completed blink and resumes turning wit
   await page.evaluate(() => { window.facePose = { blink: .6 } }); await page.waitForTimeout(180)
   await page.evaluate(() => { window.facePose = {} }); await expect(page.getByRole('status')).toContainText('2/3')
   await page.evaluate(() => { window.facePose = { count: 0 } })
-  await expect(page.getByRole('status')).toContainText('Đưa khuôn mặt')
+  await expect(page.getByRole('status')).toContainText('Chưa phát hiện khuôn mặt')
   await page.evaluate(() => { window.facePose = { yaw: -18, nose: .44 } })
   await expect(page.getByRole('status')).toContainText('2/3')
   await expect(page.getByRole('alert')).toHaveCount(0)
