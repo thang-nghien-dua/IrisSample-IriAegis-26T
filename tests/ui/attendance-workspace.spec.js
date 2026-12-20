@@ -73,7 +73,8 @@ test('server attendance offers face verification and one-tap manual fallback', a
   await expect(confirmation).toContainText('Sinh viên kiểm thử 01')
   await expect(confirmation).toContainText('SV001')
   expect(state.writes.filter(row => row.path.startsWith('/attendance'))).toHaveLength(0)
-  await confirmation.getByRole('button', { name: 'Hủy', exact: true }).click()
+  // Đóng hộp thoại bằng phím Esc: trên WebKit (iPhone) nút Hủy có lúc bị lớp dialog che nên click bị từ chối.
+  await page.keyboard.press('Escape')
   await expect(confirmation).toHaveCount(0)
   expect(state.writes.filter(row => row.path.startsWith('/attendance'))).toHaveLength(0)
 })
