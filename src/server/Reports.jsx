@@ -11,6 +11,9 @@ import { TIME_SLOT_EXAMPLE } from './validation.js'
 import { readAllPages } from './pagination.js'
 import { useTask } from './use-task.js'
 
+// Server Nhóm 1 (main 15/12) tính buổi học từ lịch + ngày học kỳ của môn; các lỗi 422 đó cần sửa ở trang Môn học.
+const SCHEDULE_ERROR = /Lịch học không hợp lệ|Ngày không được để trống|Ngày không hợp lệ|Ngày bắt đầu học kỳ lớn hơn|Giờ kết thúc phải lớn hơn/i
+
 function reportCSV(rows, summary) {
   return csvText(summary ? ['Mã SV', 'Họ tên', 'Có mặt', 'Vắng', 'Tỷ lệ %'] : ['Mã SV', 'Họ tên', 'Môn', 'Ngày', 'Giờ'], rows.map(row => summary
     ? [row.student_id, row.full_name, row.present_count, row.absent_count, typeof row.attendance_rate === 'number' ? Math.round(row.attendance_rate * 100) : '']
@@ -41,7 +44,7 @@ export function ServerReports({ params }) {
     {tab === 'day' ? <Field label="Ngày điểm danh" type="date" value={date} onChange={e => { setDate(e.target.value); setOffset(0) }} /> : <div className="portal-filter-grid server-date-range"><Field label="Từ ngày" type="date" value={from} onChange={e => { setFrom(e.target.value); setOffset(0) }} /><Field label="Đến ngày" type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setOffset(0) }} /></div>}
     {tab === 'history' && <details className="server-filters"><summary>Lọc sinh viên và sắp xếp</summary><form className="portal-form" onSubmit={e => { e.preventDefault(); setStudentFilter(student.trim()); setOffset(0) }}><Field label="Mã sinh viên cần lọc" value={student} onChange={e => setStudent(e.target.value)} /><Field label="Sắp xếp lịch sử" as="select" value={sort} onChange={e => { setSort(e.target.value); setOffset(0) }} options={['checkin_date', 'checkin_time', 'updated_at'].flatMap((key, index) => [{ value: key, label: ['Ngày', 'Giờ', 'Ngày cập nhật'][index] + ' tăng dần' }, { value: `-${key}`, label: ['Ngày', 'Giờ', 'Ngày cập nhật'][index] + ' giảm dần' }])} /><Button type="submit" variant="secondary">Áp dụng mã sinh viên</Button></form></details>}
     {invalid && <RequestError error="Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." />}
-    {summary && /Lịch học không hợp lệ/i.test(String(resource.error || '')) && <Notice tone="warning" title="Lịch học của môn chưa đúng định dạng">Vào Môn học → chọn môn {course} → Sửa, nhập Lịch học dạng “{TIME_SLOT_EXAMPLE}” rồi lưu, sau đó bấm Thử tải lại.</Notice>}
+    {summary && SCHEDULE_ERROR.test(String(resource.error || '')) && <Notice tone="warning" title="Môn chưa có lịch học hoặc ngày học kỳ hợp lệ">Báo cáo tổng hợp tính số buổi theo lịch học. Vào Môn học → chọn môn {course} → Sửa, nhập Lịch học dạng “{TIME_SLOT_EXAMPLE}” và ngày bắt đầu/kết thúc học kỳ, lưu rồi bấm Thử tải lại.</Notice>}
     {!canLoad && !invalid ? <EmptyState title={tab === 'day' && !date ? 'Chọn ngày điểm danh' : 'Chọn môn để xem báo cáo'} /> : !invalid && <ResourceState resource={resource}>{data => {
       const studentNames = new Map((roster.data?.items || []).map(student => [student.student_id, student.full_name]))
       const rows = (data.items || []).map(row => ({
@@ -60,7 +63,7 @@ export function ServerReports({ params }) {
           }
         })}>Xuất toàn bộ CSV</Button>}{exporting.busy && <Button variant="quiet" onClick={exporting.cancel}>Hủy xuất</Button>}{course && <a href={`#/app/email?course=${encodeURIComponent(course)}&date_from=${tab === 'day' ? date : from}&date_to=${tab === 'day' ? date : to}&return=${encodeURIComponent(returnPath)}`}>Chuẩn bị email →</a>}</div>
         <RequestError error={exporting.error} />{tab === 'day' && <RequestError error={roster.error} />}{exporting.busy && progress && <p role="status">Đã tải {progress.loaded}/{progress.total} bản ghi…</p>}
-        {summary && <><p>{data.total_sessions ?? 0} ngày học có bản ghi trong khoảng đã chọn.</p><dl className="portal-report-summary" aria-label="Tổng quan báo cáo"><div><dt>Sinh viên</dt><dd>{rows.length}</dd></div><div><dt>Lượt có mặt</dt><dd>{rows.reduce((sum, row) => sum + (row.present_count || 0), 0)}</dd></div><div><dt>Lượt vắng</dt><dd>{rows.reduce((sum, row) => sum + (row.absent_count || 0), 0)}</dd></div></dl></>}
+        {summary && <><p>{data.total_sessions ?? 0} buổi học theo lịch đã diễn ra trong khoảng đã chọn.</p><dl className="portal-report-summary" aria-label="Tổng quan báo cáo"><div><dt>Sinh viên</dt><dd>{rows.length}</dd></div><div><dt>Lượt có mặt</dt><dd>{rows.reduce((sum, row) => sum + (row.present_count || 0), 0)}</dd></div><div><dt>Lượt vắng</dt><dd>{rows.reduce((sum, row) => sum + (row.absent_count || 0), 0)}</dd></div></dl></>}
         <DataTable caption="Báo cáo server" rowKey={summary ? 'student_id' : 'checkin_id'} rows={rows} columns={summary ? [
           { key: 'full_name', label: 'Sinh viên', render: row => <span>{row.full_name}<small className="portal-block-muted">{row.student_id}</small></span> },
           { key: 'present_count', label: 'Có mặt' }, { key: 'absent_count', label: 'Vắng' },

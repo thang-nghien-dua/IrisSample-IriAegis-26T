@@ -3,6 +3,7 @@
 // Agreed with group 4 (25/11/2026): the Web only asks REAL/FAKE. Blink, turn and
 // red/blue flash run in the browser; students, face samples and check-ins belong
 // to group 1. No group 1 JWT is sent; the verdict is always the server's.
+// Task 1.3 (@30bdaf8, task1.3_Stream_Liveness_detection) adds detect-spoof-object.
 export const LIVENESS_BASE_URL = import.meta.env?.VITE_LIVENESS_BASE_URL || '/liveness-api'
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const IMAGE_TYPES = ['image/jpeg', 'image/png']
@@ -61,6 +62,24 @@ export async function group4Request(path, { method = 'GET', form, signal, fetche
     if (error instanceof TypeError) throw new Error('Không kết nối được dịch vụ xác thực. Hãy thử lại.', { cause: error })
     throw error
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort) }
+}
+
+/** Nhãn vật thể gian lận của EfficientDet-Lite0 (Nhóm 4 task 1.3) → tiếng Việt. */
+export const SPOOF_OBJECT_LABELS = Object.freeze({ 'cell phone': 'điện thoại', laptop: 'laptop', tv: 'màn hình/TV', book: 'sách hoặc ảnh in' })
+
+/**
+ * POST /api/v1/ai/detect-spoof-object (Nhóm 4 task 1.3): tìm điện thoại, laptop,
+ * màn hình, sách/ảnh in trong khung hình. Trả { detected, label, labelVi, score }.
+ */
+export async function detectSpoofObject(image, options) {
+  const form = new FormData()
+  form.append('image', checkImage(image, 'Khung hình'), image.type === 'image/png' ? 'frame.png' : 'frame.jpg')
+  const data = await group4Request('/api/v1/ai/detect-spoof-object', { timeout: 8000, ...options, method: 'POST', form })
+  const result = data?.result
+  if (data?.success !== true || typeof result?.detected !== 'boolean') throw new Error('API quét vật thể trả kết quả không hợp lệ.')
+  const label = typeof result.label === 'string' ? result.label : ''
+  return Object.freeze({ detected: result.detected, label, labelVi: SPOOF_OBJECT_LABELS[label] || label || 'vật thể lạ',
+    score: typeof result.score === 'number' && Number.isFinite(result.score) ? Math.round(result.score * 1000) / 1000 : null })
 }
 
 const score = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1

@@ -1,7 +1,8 @@
 /* global window, document, navigator, HTMLVideoElement, CanvasRenderingContext2D, performance, MutationObserver, localStorage */
 // Synthetic pixels and landmarks, shared by WebKit/Chrome orchestration tests.
 export async function fullCameraFixture(page, { reflected = true, locks = true, frameMs = 34, gpuFailure = false, warmupMs = 0,
-  dropCallbacks = false, staleMetadata = false, freezeVideo = false, inferenceStallMs = 0, diagnostics = true, brightness = 100 } = {}) {
+  dropCallbacks = false, staleMetadata = false, freezeVideo = false, inferenceStallMs = 0, diagnostics = true, brightness = 100,
+  cameraLabel = '', streamSecurity = false, cleanBrowser = false } = {}) {
   await page.route('**/@mediapipe_tasks-vision.js*', route => route.fulfill({ contentType: 'application/javascript', body: `
     export const FilesetResolver={forVisionTasks:async()=>({})};
     export class FaceDetector {static async createFromOptions(){throw new Error('Use landmarks');}}
@@ -32,7 +33,15 @@ export async function fullCameraFixture(page, { reflected = true, locks = true, 
       }
     }
   ` }))
-  await page.addInitScript(({ reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics, brightness }) => {
+  await page.addInitScript(({ reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics, cameraLabel, streamSecurity, cleanBrowser, brightness }) => {
+    // Task 1.3: kiểm tra camera ảo/F12 chỉ chạy khi test bật; cleanBrowser giả một trình duyệt bình thường
+    // (không WebDriver, getUserMedia trông như hàm gốc) để test được phần quét vật thể.
+    if (streamSecurity) window.__aegisStreamSecurity = 'on'
+    if (cleanBrowser) {
+      Object.defineProperty(navigator, 'webdriver', { configurable: true, get: () => false })
+      const toString = Function.prototype.toString
+      Function.prototype.toString = function () { return this === window.__fakeGetUserMedia ? 'function getUserMedia() { [native code] }' : toString.call(this) }
+    }
     localStorage.setItem('aegis.camera-diagnostics', String(diagnostics))
     window.frameDelay = frameMs; window.gpuFailure = gpuFailure; window.warmupMs = warmupMs
     window.dropCallbacks = dropCallbacks; window.staleMetadata = staleMetadata; window.freezeVideo = freezeVideo; window.inferenceStallMs = inferenceStallMs
@@ -49,15 +58,15 @@ export async function fullCameraFixture(page, { reflected = true, locks = true, 
       if (!window.dropCallbacks) callback(performance.now(), { mediaTime: window.staleMetadata ? 0 : this.currentTime })
     }, window.frameDelay ?? 34) }
     HTMLVideoElement.prototype.cancelVideoFrameCallback = id => window.clearTimeout(id)
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => {
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: Object.create({ getUserMedia: window.__fakeGetUserMedia = async () => {
       window.cameraCalls++
-      let settings = { exposureMode: 'continuous', whiteBalanceMode: 'continuous' }
-      const track = { readyState: 'live', muted: false, addEventListener() {}, stop() { this.readyState = 'ended' },
+      let settings = { deviceId: 'test-camera', exposureMode: 'continuous', whiteBalanceMode: 'continuous' }
+      const track = { label: cameraLabel, readyState: 'live', muted: false, addEventListener() {}, stop() { this.readyState = 'ended' },
         getCapabilities: () => locks ? { exposureMode: ['continuous','manual'], whiteBalanceMode: ['continuous','manual'] } : {},
         getSettings: () => settings, applyConstraints: async options => { window.constraintWrites.push(options); settings = { ...settings, ...options.advanced[0] } } }
       window.testTracks.push(track)
       return { getTracks: () => [track], getVideoTracks: () => [track] }
-    } } })
+    } }) })
     const draw = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
       if (!(source instanceof HTMLVideoElement)) return draw.call(this, source, ...args)
@@ -73,7 +82,7 @@ export async function fullCameraFixture(page, { reflected = true, locks = true, 
         }
       }
     }
-  }, { reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics, brightness })
+  }, { reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics, cameraLabel, streamSecurity, cleanBrowser, brightness })
 }
 export async function startFull(page) {
   await page.getByLabel('Tôi đồng ý dùng ánh sáng đỏ/xanh', { exact: false }).check()
