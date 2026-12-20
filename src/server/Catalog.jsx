@@ -95,10 +95,11 @@ function StudentPhotoField({ api, file, onChange, onError, studentId, photoPath 
 export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   const { api, actor } = useServer(), task = useTask(), config = entities[entity]
   const [values, setValues] = useState(() => ({ ...Object.fromEntries(fields[entity].map(([key]) => [key, key.includes('password') ? '' : row?.[key] || (key === 'subject_status' ? 'ASSIGNED' : '')])), subject_id: subjectId || '', role: 'ADMIN' }))
-  const [repeat, setRepeat] = useState(''), [photo, setPhoto] = useState(null), [invalid, setInvalid] = useState({})
+  const [repeat, setRepeat] = useState(''), [photo, setPhoto] = useState(null), [invalid, setInvalid] = useState({}), [savedMessage, setSavedMessage] = useState('')
   const editing = !!row
   async function save(event) {
     event.preventDefault()
+    if (savedMessage) return
     const errors = validateEntity(entity, values)
     setInvalid(errors)
     if (Object.keys(errors).length) {
@@ -120,20 +121,22 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       try {
         result = await api.request(entity === 'admins' ? '/auth/register' : `${config.path}${editing ? `/${encodeURIComponent(row[config.key])}` : ''}`, { method: editing ? 'PUT' : 'POST', body: payload, signal })
       } catch (error) { throw entity === 'students' ? readableError(error) : error }
+      if (entity === 'students' && editing) setSavedMessage(photo ? 'Đã cập nhật ảnh khuôn mặt và thông tin sinh viên.' : 'Đã cập nhật thông tin sinh viên.')
       onSaved(result, body)
     })
   }
   const title = entity === 'students' && editing ? 'Cập nhật thông tin' : `${editing ? 'Sửa' : 'Thêm'} ${config.single}`
   const saveLabel = entity === 'students' && editing ? 'Lưu thay đổi' : `Lưu ${config.single}`
-  return <Dialog open title={title} className={entity === 'students' ? 'server-student-edit-dialog' : ''} onClose={() => { if (!task.busy) onClose() }} footer={<><Button variant="secondary" disabled={task.busy} onClick={onClose}>Hủy</Button><Button type="submit" form="server-entity" busy={task.busy}>{saveLabel}</Button></>}>
+  return <Dialog open title={title} className={entity === 'students' ? 'server-student-edit-dialog' : ''} onClose={() => { if (!task.busy) onClose() }} footer={<>{!savedMessage && <Button variant="secondary" disabled={task.busy} onClick={onClose}>Hủy</Button>}<Button type="submit" form="server-entity" disabled={Boolean(savedMessage)} busy={task.busy}>{savedMessage ? 'Đã lưu' : saveLabel}</Button></>}>
     {entity === 'students' && !editing && !subjectId && <SubjectPicker label="Môn ghi danh" required={actor.role !== 'SUPER_ADMIN'} value={values.subject_id} onChange={subject_id => setValues({ ...values, subject_id })} />}
     <form id="server-entity" className="portal-form" onSubmit={save}>
       <RequestError error={task.error} />
-      {fields[entity].filter(([key]) => !(entity === 'courses' && key === 'instructor_id' && actor.role !== 'SUPER_ADMIN') && !(editing && key === 'checkin_password') && !(legacySource && key === 'admin_id')).map(([key, label, type, required], index) => <Field key={key} label={label} type={type} required={required} disabled={editing && key === config.key} autoFocus={index === 0} autoComplete={type === 'password' ? 'new-password' : undefined} minLength={type === 'password' && entity === 'admins' ? 6 : undefined} min={key === 'semester_end_date' ? dateInputValue(values.semester_start_date) : undefined} value={type === 'date' ? dateInputValue(values[key]) : values[key]} onChange={event => { setValues({ ...values, [key]: type === 'date' ? dateApiValue(event.target.value) : event.target.value }); if (invalid[key]) setInvalid({ ...invalid, [key]: '' }) }} error={invalid[key] || undefined} hint={key.startsWith('semester_') ? 'DD/MM/YYYY, ví dụ 01/09/2026' : key === 'time_slot' ? `Ví dụ: ${TIME_SLOT_EXAMPLE}. Báo cáo tổng hợp học kỳ dùng lịch này để tính số buổi.` : key === 'admin_id' ? 'Để trống để server tự sinh mã.' : key === 'subject_status' ? 'Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất.' : undefined} />)}
+      {savedMessage && <Notice tone="success">{savedMessage}</Notice>}
+      {fields[entity].filter(([key]) => !(entity === 'courses' && key === 'instructor_id' && actor.role !== 'SUPER_ADMIN') && !(editing && key === 'checkin_password') && !(legacySource && key === 'admin_id')).map(([key, label, type, required], index) => <Field key={key} label={label} type={type} required={required} disabled={editing && key === config.key} autoFocus={index === 0} autoComplete={type === 'password' ? 'new-password' : undefined} minLength={type === 'password' && entity === 'admins' ? 6 : undefined} min={key === 'semester_end_date' ? dateInputValue(values.semester_start_date) : undefined} value={type === 'date' ? dateInputValue(values[key]) : values[key]} onChange={event => { setSavedMessage(''); setValues({ ...values, [key]: type === 'date' ? dateApiValue(event.target.value) : event.target.value }); if (invalid[key]) setInvalid({ ...invalid, [key]: '' }) }} error={invalid[key] || undefined} hint={key.startsWith('semester_') ? 'DD/MM/YYYY, ví dụ 01/09/2026' : key === 'time_slot' ? `Ví dụ: ${TIME_SLOT_EXAMPLE}. Báo cáo tổng hợp học kỳ dùng lịch này để tính số buổi.` : key === 'admin_id' ? 'Để trống để server tự sinh mã.' : key === 'subject_status' ? 'Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất.' : undefined} />)}
       {entity === 'admins' && !legacySource && <Field label="Vai trò" as="select" value={values.role} onChange={e => setValues({ ...values, role: e.target.value })} options={[{ value: 'ADMIN', label: 'Giảng viên / Admin' }, { value: 'SUPER_ADMIN', label: 'Super Admin' }]} />}
       {entity === 'admins' && <Field label="Nhập lại mật khẩu" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} />}
     </form>
-    {entity === 'students' && <StudentPhotoField api={api} file={photo} onChange={setPhoto} onError={task.setError} studentId={row?.student_id} photoPath={row?.photo_path} />}
+    {entity === 'students' && <StudentPhotoField api={api} file={photo} onChange={file => { setPhoto(file); setSavedMessage('') }} onError={error => { task.setError(error); setSavedMessage('') }} studentId={row?.student_id} photoPath={row?.photo_path} />}
   </Dialog>
 }
 
@@ -157,7 +160,7 @@ export function ServerCatalog({ entity, params }) {
       { key: entity === 'courses' ? 'time_slot' : 'email', label: entity === 'courses' ? 'Lịch học' : 'Email', render: row => entity === 'courses' ? <span>{row.time_slot || 'Chưa cập nhật'}<small className="portal-block-muted">{row.semester_start_date || row.semester_end_date ? `${row.semester_start_date || '—'} — ${row.semester_end_date || '—'}` : 'Chưa có thời gian học kỳ'}</small></span> : row.email },
       ...(entity === 'admins' ? [{ key: 'role', label: 'Vai trò', render: row => <Badge>{row.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Giảng viên'}</Badge> }] : [{ key: 'actions', label: 'Thao tác', render: row => <div className="ui-actions"><Button variant="quiet" icon={Edit2} aria-label={`Sửa ${row[config.key]}`} onClick={() => setForm(row)}>Sửa</Button><Button variant="quiet" icon={Trash2} aria-label={`Xóa ${row[config.key]}`} onClick={() => setRemoving(row)}>Xóa</Button></div> }]),
     ]} empty={<EmptyState title={search ? 'Không tìm thấy kết quả' : `Chưa có ${config.single}`} action={(mayCreate || search) && <Button variant="secondary" onClick={() => search ? (setQuery(''), remember('', 0)) : setForm({})}>{search ? 'Xóa tìm kiếm' : `Thêm ${config.single}`}</Button>} />} /><Pager total={data.total} offset={offset} onChange={value => remember(search, value)} /></>}</ResourceState>
-    {form && <ServerEntityForm entity={entity} row={form[config.key] ? form : null} onClose={() => setForm(null)} onSaved={(_, submitted) => { const createdStudent = entity === 'students' && !form[config.key]; setForm(null); setMessage(createdStudent ? submitted.subject_id ? 'Đã tạo sinh viên và ghi danh vào môn.' : 'Đã tạo hồ sơ sinh viên. Vui lòng ghi danh vào môn học để sinh viên hiển thị trong danh sách giảng viên.' : 'Đã lưu lên server.'); resource.reload() }} />}
+    {form && <ServerEntityForm entity={entity} row={form[config.key] ? form : null} onClose={() => setForm(null)} onSaved={(_, submitted) => { if (entity === 'students' && form[config.key]) { resource.reload(); return } const createdStudent = entity === 'students' && !form[config.key]; setForm(null); setMessage(createdStudent ? submitted.subject_id ? 'Đã tạo sinh viên và ghi danh vào môn.' : 'Đã tạo hồ sơ sinh viên. Vui lòng ghi danh vào môn học để sinh viên hiển thị trong danh sách giảng viên.' : 'Đã lưu lên server.'); resource.reload() }} />}
     {removing && <ServerConfirm title={`Xóa ${removing[config.name]}?`} description="Bản ghi sẽ được xóa mềm trên server. Thao tác này khác với bỏ sinh viên khỏi một môn học." onClose={() => setRemoving(null)} onConfirm={async signal => { await api.request(`${config.path}/${encodeURIComponent(removing[config.key])}`, { method: 'DELETE', signal }); setMessage('Đã xóa bản ghi.'); resource.reload() }} />}
     {importing && <ImportJob type={entity === 'courses' ? 'subjects' : entity === 'admins' ? 'admin' : 'students'} onClose={() => { setImporting(false); resource.reload() }} />}
   </>

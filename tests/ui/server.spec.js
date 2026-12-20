@@ -79,6 +79,10 @@ test('server: tải ảnh hồ sơ bằng API và gửi ảnh mới cùng thông
   }
   await page.setViewportSize(initialViewport)
   await dialog.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
+  await expect(dialog.getByRole('status')).toContainText('Đã cập nhật ảnh khuôn mặt và thông tin sinh viên.')
+  await expect(dialog.getByRole('button', { name: 'Đã lưu', exact: true })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Hủy', exact: true })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Đóng hộp thoại' }).click()
   await expect(dialog).toHaveCount(0)
   const update = state.writes.find(write => write.path === '/students/SV001' && write.method === 'PUT')
   expect(update.body).toContain('name="photo"')
