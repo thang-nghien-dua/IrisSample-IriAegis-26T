@@ -33,8 +33,8 @@ Không có nút bỏ qua bước chủ động trong màn nghiệp vụ. Không 
 
 - `/#/camera`: luồng đầy đủ để thử độc lập, không cần đăng nhập server nhóm 1.
 - `/#/camera/passive`: công cụ **thử riêng API một ảnh**, có nhãn riêng, không trả ảnh về màn điểm danh. Không dùng đường này làm xác thực đầy đủ.
-- Camera điểm danh, chụp ảnh hồ sơ và FaceFlow demo đều dùng luồng đầy đủ khi truyền `livenessRequired`.
-- Chọn ảnh từ file là cập nhật ảnh hồ sơ, không có bằng chứng liveness. Luồng đăng nhập/điểm danh demo không camera vẫn ghi rõ là giả lập và không tạo kết quả nhóm 4 thật.
+- Camera điểm danh và chụp ảnh hồ sơ đều dùng luồng đầy đủ khi truyền `livenessRequired`.
+- Chọn ảnh từ file là cập nhật ảnh hồ sơ, không có bằng chứng liveness.
 
 ## 3. Đối chiếu source Android → Web
 
@@ -113,7 +113,7 @@ Bản nhóm 4 ngày 25/11 cần cố định phiên bản thư viện. Nếu cà
 
 ### Khi camera qua flash nhưng báo lỗi kết nối
 
-Chế độ dữ liệu **Demo vẫn gọi dịch vụ liveness thật** khi dùng camera đầy đủ. Cần giữ cả Web, MiniVision và tunnel đang chạy; chỉ mở Web/tunnel chưa đủ. Có thể kiểm tra `http://127.0.0.1:8000/` và `http://127.0.0.1:5173/liveness-api/` (đổi 5173 theo cổng Web đang dùng): phản hồi health phải báo dịch vụ online. Qua điện thoại dùng `/liveness-api/` trên chính link HTTPS tunnel, không dùng localhost của điện thoại.
+Camera đầy đủ gọi dịch vụ liveness thật. Cần giữ cả Web, MiniVision và tunnel đang chạy; chỉ mở Web/tunnel chưa đủ. Có thể kiểm tra `http://127.0.0.1:8000/` và `http://127.0.0.1:5173/liveness-api/` (đổi 5173 theo cổng Web đang dùng): phản hồi health phải báo dịch vụ online. Qua điện thoại dùng `/liveness-api/` trên chính link HTTPS tunnel, không dùng localhost của điện thoại.
 
 Frontend hiển thị lỗi kết nối/gateway bằng tiếng Việt, giữ trạng thái chưa xác thực và không cho sử dụng ảnh. Khởi động lại dịch vụ theo hướng dẫn bên dưới nếu chưa chạy, rồi bắt đầu một phiên xác thực mới. Không hạ ngưỡng flash hoặc coi lỗi Cloudflare là kết quả FAKE. Chi tiết sự cố và kiểm tra ngày 17/11 nằm trong [báo cáo iOS](BAO-CAO-LIVENESS-IOS.md#10-lỗi-kết-nối-cloudflare-sau-bước-chụp--17112026).
 

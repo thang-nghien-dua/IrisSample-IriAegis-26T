@@ -2,6 +2,8 @@
 
 Rà soát ngày 16/11/2026, cập nhật các luồng Server ngày 17/11/2026. Nguồn Android: `../IrisSample-IriAegis-26T/app/src/main/java/com/iritech/irissample/`. Nguồn Web: `src/portal` (demo cục bộ), `src/server` (client API) và `src/liveness` (camera/liveness).
 
+> Chế độ dữ liệu mẫu (demo) đã được gỡ khỏi Web ngày 22/12/2026. Cột và ghi chú về demo bên dưới chỉ còn giá trị lịch sử; chức năng chỉ có ở demo hiện không dùng được trên Web.
+
 ## Bổ sung UI sau rà soát
 
 Bản dữ liệu mẫu đã bổ sung các luồng UI còn thiếu có thể thực hiện cục bộ:
@@ -13,7 +15,7 @@ Bản dữ liệu mẫu đã bổ sung các luồng UI còn thiếu có thể th
 - Sao lưu có tùy chọn AES-GCM/PBKDF2 bằng mật khẩu file, nhập/giải mã và từ chối mật khẩu sai/file hỏng; vẫn đọc JSON cũ. Đây là định dạng Web, không giải mã backup Android.
 - Sửa tràn nút tác vụ ở 768px và mở rộng ô chọn ca trên điện thoại.
 
-Các luồng quản lý Admin/hồ sơ, sinh viên/ghi danh, CSV người nhận, chọn tất cả, biểu đồ/thống kê cá nhân và kiosk đã có trong demo. Xem qua **Mở dữ liệu mẫu** ở màn đăng nhập. Những phần thiếu trong **chế độ server** ở bảng dưới vẫn là giới hạn API/client, không được dùng dữ liệu local để giả thành phản hồi server.
+Các luồng quản lý Admin/hồ sơ, sinh viên/ghi danh, CSV người nhận, chọn tất cả, biểu đồ/thống kê cá nhân và kiosk đã có trong demo. Những phần thiếu trong **chế độ server** ở bảng dưới vẫn là giới hạn API/client, không được dùng dữ liệu local để giả thành phản hồi server.
 
 ## 1. Kết luận
 

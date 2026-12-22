@@ -7,7 +7,7 @@ import { matchOperation, requestErrors, responseErrors } from '../../scripts/ope
 export const actor = { admin_id: 'ADM1', full_name: 'Lê Huy Hoàng', email: 'hoang@test.local', role: 'SUPER_ADMIN', is_first_login: 0 }
 export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgaPj/HwAEggJ/59habAAAAABJRU5ErkJggg==', 'base64')
 export async function fixture(page) {
-  await page.addInitScript(() => { localStorage.setItem('aegis.data-mode', 'server'); localStorage.setItem('aegis.api-base', window.location.origin + '/api/v1') })
+  await page.addInitScript(() => { localStorage.setItem('aegis.api-base', window.location.origin + '/api/v1') })
   const state = { actor: { ...actor }, writes: [], seen: new Set(), violations: [], checkins: [], failAttendance: false, finishJobs: true, jobResult: null, expireNext: false,
     students: Array.from({ length: 30 }, (_, index) => ({ student_id: `SV${String(index + 1).padStart(3, '0')}`, full_name: `Sinh viên kiểm thử ${String(index + 1).padStart(2, '0')}`, email: `sv${index + 1}@test.local`, phone: '0901234567' })),
     subjects: [{ subject_id: 'WEB301', subject_name: 'Phát triển ứng dụng Web', time_slot: 'Thứ 2 (07:30 - 09:30)', instructor_id: 'ADM1', subject_status: 'ASSIGNED' }],

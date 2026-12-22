@@ -29,47 +29,19 @@ Không cần cài/chạy backend để phát triển UI và chạy kiểm thử 
 - Email có chọn từng người/chọn tất cả, nhập CSV với xem trước, bỏ qua email trùng và thử lại các dòng chưa nhập. CSV được FE xử lý rồi gọi API người nhận từng dòng; không thêm endpoint nhập hàng loạt.
 - Đi từ báo cáo sang email và quay lại giữ bộ lọc. Ngày hiển thị dạng `dd/mm/yyyy`; request/CSV giữ định dạng ISO theo hợp đồng.
 
-Demo đã được kiểm tra và lưu tại commit `3b429f9`. Bản Server tiếp tục tách dữ liệu, xác thực và kết quả khỏi Demo. Các giới hạn chưa có API được ghi ở [bảng đối chiếu](DOI-CHIEU-ANDROID-WEB.md).
+Demo đã được kiểm tra và lưu tại commit `3b429f9`. Chế độ Demo sau đó đã được gỡ. Các giới hạn chưa có API được ghi ở [bảng đối chiếu](DOI-CHIEU-ANDROID-WEB.md).
 
 ## Dữ liệu nghiệp vụ
 
-Ứng dụng có chế độ kết nối server và chế độ dữ liệu mẫu để kiểm thử giao diện. Tại màn đăng nhập chọn **Mở dữ liệu mẫu**, sau đó đăng nhập `super@demo.test` hoặc `lan@demo.test` với mật khẩu `Demo@123`. Mật khẩu điểm danh mẫu là `123456`. Dữ liệu mẫu lưu trên trình duyệt, tách biệt với server.
+Ứng dụng chỉ chạy với server Nhóm 1. Chế độ dữ liệu mẫu (đăng nhập `super@demo.test`, sao lưu/khôi phục, điểm danh thử) đã được gỡ ngày 22/12/2026. Muốn xem lại, dùng commit `9ec9dcf` trở về trước. Kiểm thử giao diện không cần server: `npm.cmd run test:ui` dùng fixture trong `tests/ui/server-fixture.js`.
 
 ### Bố cục trên điện thoại
 
 Giao diện giữ màu mint/teal từ Android. Trên điện thoại, nút **Menu** mở điều hướng bên trái với các nhóm có thể thu/mở; không có thanh tab cố định dưới. Chạm ngoài menu hoặc nút X để đóng.
 
-Màn điểm danh ưu tiên danh sách lớp. Chạm vùng tên môn hoặc **Đổi** để chọn môn/ngày/ca trong bảng chọn; **Xem danh sách lớp** đóng bảng và quay về danh sách theo lựa chọn mới. Các nút **Chưa ghi nhận** và **Đã ghi nhận** lọc danh sách; sinh viên đã ghi nhận hiển thị giờ thay cho nút bị vô hiệu hóa. **Nhập mã sinh viên** vẫn mở luồng nhập mã.
+Màn điểm danh ưu tiên danh sách lớp. Chạm vùng tên môn hoặc **Đổi** để chọn môn/ngày trong bảng chọn; **Xem danh sách lớp** đóng bảng và quay về danh sách theo lựa chọn mới. Sinh viên đã ghi nhận hiển thị giờ thay cho nút bị vô hiệu hóa.
 
 Ngày hiển thị `dd/mm/yyyy`, vẫn dùng bộ chọn ngày của trình duyệt. Quy chuẩn triển khai nằm trong [DESIGN.md](DESIGN.md) và [UI-GUIDELINES.md](UI-GUIDELINES.md). Khi thử trên Safari iPhone thật, kiểm tra thêm bộ chọn ngày, thanh trình duyệt co/giãn và bàn phím; ảnh chụp WebKit tự động không thay thế các thao tác này.
-
-### Kiểm thử UI bằng dữ liệu mẫu
-
-#### Bản UI theo Android trước khi nối API
-
-Chọn **Mở dữ liệu mẫu** tại màn đăng nhập để thử các luồng cục bộ. Ngoài quản lý tài khoản, môn, sinh viên, camera/điểm danh, báo cáo/email và backup đã có, menu **Thêm** cung cấp:
-
-- **Điểm danh thử** (`/#/app/mock-attendance`): chọn môn/ca hôm nay, tạo lượt từng người hoặc cả lớp với giờ tùy chọn/ngẫu nhiên, xóa lượt hôm nay có xác nhận. Không chạy xác thực khuôn mặt.
-- **Sinh trắc học** (`/#/app/biometrics`): cập nhật ảnh qua hồ sơ, xem điều kiện ghi danh mống mắt. Luồng mống mắt dừng ở trạng thái thiếu SDK/thiết bị. Các nút đăng nhập/đặt lại bằng mống mắt trên màn tài khoản cũng hiển thị giới hạn này.
-- **Sao lưu**: có thể bật mã hóa trước khi tải, nhập mật khẩu file khi khôi phục. Mật khẩu file có thể khác mật khẩu tài khoản. File Web không tương thích backup Android.
-
-Tài khoản mới được nhắc bổ sung ảnh/hồ sơ lần đầu. Từ báo cáo, chọn bộ lọc rồi **Chuẩn bị email** sẽ giữ cùng dữ liệu cho CSV đính kèm. Các kết quả danh tính và gửi email trong chế độ này vẫn là giả lập. API nhóm 1 dùng chế độ server riêng; không dùng thao tác demo làm bằng chứng đã tích hợp backend.
-
-#### Tài khoản và lớp mẫu
-
-| Tài khoản | Vai trò và dữ liệu có thể kiểm tra |
-| --- | --- |
-| `super@demo.test` | Super Admin: cả ba môn, danh sách quản trị viên, sinh viên và phần cài đặt demo. |
-| `lan@demo.test` | Admin phụ trách WEB301: 8 sinh viên, 3 lượt điểm danh mẫu và người nhận báo cáo. |
-| `nam@demo.test` | Admin phụ trách CSDL201: 4 sinh viên, chưa có lượt điểm danh mẫu và có người nhận báo cáo. |
-
-Ba tài khoản dùng mật khẩu `Demo@123`. Sinh viên mẫu có mã `SV001`–`SV008` và mật khẩu điểm danh `123456`. Môn JAVA202 chưa được gán giảng viên và chưa có sinh viên để kiểm tra trạng thái rỗng. Ở WEB301, `SV001` và `SV002` có lượt đúng giờ, `SV003` có lượt muộn; chọn một sinh viên còn lại để thử điểm danh. Trạng thái chưa điểm danh hoặc vắng phụ thuộc thời điểm hiện tại so với giờ kết thúc ca.
-
-Lịch WEB301 và CSDL201 được tạo vào thứ của **ngày nạp dữ liệu mẫu**, còn JAVA202 vào ngày kế tiếp. Dữ liệu đã lưu trong trình duyệt không tự thay đổi theo ngày; có thể chọn ngày tương ứng trên màn điểm danh/báo cáo. Nếu muốn khôi phục bộ mẫu theo ngày hiện tại, đăng nhập Super Admin, vào **Cài đặt → Nạp lại dữ liệu mẫu** và xác nhận. Thao tác này thay dữ liệu demo trên trình duyệt và đăng xuất; hãy xuất sao lưu trước nếu cần giữ thay đổi.
-
-Các sinh viên và quản trị viên mẫu chưa có ảnh khuôn mặt; có thể tự thêm ảnh khi thử luồng tương ứng. Tài khoản, điểm danh và email ở chế độ này là giả lập, không chứng minh đã xác thực danh tính hay gửi dữ liệu tới server.
-
-Đối chiếu `openapi.yml`: bộ mẫu có các thực thể quản trị viên, môn học, sinh viên, đăng ký môn, lịch sử điểm danh và người nhận email. Đây là mô hình cục bộ phục vụ UI, **không phải response mock tuân thủ API**: ví dụ `id`/`name` trong bộ mẫu khác `student_id`/`full_name` trong API. Lớp hành chính, phòng học và lịch chi tiết ở demo cần đối chiếu lại với backend; không coi là trường API đã được cam kết. Các kiểm thử chế độ server dùng fixture riêng để kiểm tra request/response theo YAML, không kết nối server thật.
 
 ## Bộ nền giao diện cho nhóm — tuần 2
 

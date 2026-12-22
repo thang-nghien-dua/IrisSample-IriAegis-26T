@@ -1,11 +1,11 @@
-/* global localStorage, Element, window, document, requestAnimationFrame */
+/* global Element, window, document, requestAnimationFrame */
 import { test, expect } from '@playwright/test'
+import { fixture, login } from './server-fixture.js'
 
 test.use({ viewport: { width: 393, height: 680 } })
 async function prepare(page, reduced = false) {
   await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
   await page.addInitScript(() => {
-    localStorage.setItem('aegis.data-mode', 'demo')
     window.motionCalls = []
     const animate = Element.prototype.animate
     Element.prototype.animate = function (frames, options) {
@@ -13,9 +13,7 @@ async function prepare(page, reduced = false) {
       return animate.call(this, frames, options)
     }
   })
-  await page.goto('/#/app/login')
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Hôm nay', exact: true })).toBeVisible()
+  await fixture(page); await login(page)
 }
 const menuButton = page => page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
 
@@ -64,7 +62,7 @@ test('rapid group toggles settle correctly; form still focuses and closes normal
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('Mã sinh viên', { exact: false })).toBeFocused()
   await page.getByRole('button', { name: 'Hủy', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Thêm sinh viên', exact: true })).toBeFocused()
+  await expect(dialog).toHaveCount(0)
   const calls = await page.evaluate(() => window.motionCalls)
   expect(calls.some(call => call.frames[0].height !== undefined)).toBe(true)
   expect(calls.some(call => call.frames[0].opacity === 0)).toBe(true)

@@ -1,12 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const deviceFlowTestMatch = [
-  '**/portal.spec.js',
+  '**/server.spec.js',
   '**/issue-9-account-course-enrollment.spec.js',
   '**/attendance-workspace.spec.js',
   '**/mobile-layout.spec.js',
 ]
-const deviceFlowGrep = /(?:đăng nhập, CRUD sinh viên, lưu sau reload, đăng xuất|điểm danh giả lập: sai mật khẩu, liveness thất bại, thử lại và không ghi trùng|Issue #9 - tạo, sửa, xem danh sách và xóa môn học|Issue #9 - ghi danh và bỏ sinh viên khỏi môn học|server attendance offers face verification and one-tap manual fallback|báo cáo dùng số liệu gọn, sao lưu không có banner thừa|menu phân nhóm giữ đủ đường dẫn và trả focus khi đóng)/
+const deviceFlowGrep = /(?:server: login\/restore, CRUD đúng payload|server: bấm điểm danh cuối trang mở bước trong viewport|Issue #9 - tạo, sửa, xem danh sách và xóa môn học|Issue #9 - ghi danh và bỏ sinh viên khỏi môn học|server attendance offers face verification and one-tap manual fallback|trang đăng nhập chỉ có chế độ Server|menu phân nhóm giữ đủ đường dẫn và trả focus khi đóng)/
 
 function emulatedDeviceProject(name, device, browserName) {
   return {

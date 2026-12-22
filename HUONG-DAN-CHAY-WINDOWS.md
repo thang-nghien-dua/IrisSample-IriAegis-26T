@@ -18,7 +18,7 @@ Repo nhóm: https://github.com/thang-nghien-dua/IrisSample-IriAegis-26T. Nhánh 
 - Mở PowerShell: bấm phím Windows, gõ `powershell`, Enter. Hỏi `Do you agree` thì gõ `Y`, Windows hỏi quyền thì bấm **Yes**.
 - Cài xong **đóng và mở lại** PowerShell / File Explorer. Docker Desktop có thể cần khởi động lại máy.
 - **Không cần cài Python.** Các server chạy trong Docker, bên trong đã có Python.
-- Chỉ sửa giao diện, không cần server thật thì có thể bỏ qua Docker và dùng **Mở dữ liệu mẫu** (mục 4).
+- Màn quản lý cần server Nhóm 1 nên cần Docker. Web không còn chế độ dữ liệu mẫu.
 
 ## 2. Tải code (làm 1 lần)
 
@@ -41,7 +41,7 @@ Mở **Docker Desktop**, đợi chữ **"Engine running"**, rồi mở thư mụ
 | --- | --- | --- |
 | 1 | `CHAY-HE-THONG.bat` | Chạy **server Nhóm 1 (cổng 5000) + Face-service Nhóm 3 (8001) + liveness Nhóm 4 (8000)**. Lần đầu **15–30 phút** (tải code, model ~300 MB, build Docker); các lần sau 1–2 phút. Xong khi thấy 3 dòng `200`. Server chạy ngầm, đóng cửa sổ này cũng được. |
 | 2 | `CHAY-WEB.bat` | Chạy web **trên nhánh bạn đang đứng** (lần đầu cài thư viện vài phút). Mở http://127.0.0.1:5173/#/app. Giữ cửa sổ này mở trong lúc dùng. |
-| 3 | Đăng nhập | Tài khoản test **hỏi nhóm trưởng**. Nếu màn đăng nhập đang ở dữ liệu mẫu thì bấm **Kết nối server**. |
+| 3 | Đăng nhập | Tài khoản test **hỏi nhóm trưởng**. |
 | Tắt | `TAT-HE-THONG.bat` | Tắt các server, **dữ liệu database vẫn giữ**. |
 
 - Đang sửa code trên nhánh riêng: thay bước 2 bằng `npm run dev` trong thư mục repo, web của bạn vẫn nối vào server ở bước 1.
@@ -50,9 +50,8 @@ Mở **Docker Desktop**, đợi chữ **"Engine running"**, rồi mở thư mụ
 - Kiểm tra từng server: http://127.0.0.1:5000/api/v1/health, http://127.0.0.1:8001/health, http://127.0.0.1:8000/docs.
 - Nếu Windows hiện "Windows protected your PC" thì bấm **More info → Run anyway**. Mở file `.bat` bằng Notepad để xem nó chạy lệnh gì.
 
-## 4. Chỉ thử giao diện hoặc camera (không cần server Nhóm 1)
+## 4. Chỉ thử camera (không cần server Nhóm 1)
 
-- **Giao diện quản lý:** chạy `CHAY-WEB.bat`, vào http://127.0.0.1:5173/#/app, bấm **Mở dữ liệu mẫu**, đăng nhập `super@demo.test` / `Demo@123`. Dữ liệu chỉ lưu trên trình duyệt.
 - **Camera + liveness Nhóm 4:** chạy `CHAY-SERVER-NHOM-4.bat` (chỉ cần Docker) và `CHAY-WEB.bat`, vào http://127.0.0.1:5173/#/camera:
   1. Tăng độ sáng màn hình, tick **"Tôi đồng ý…"**, bấm **Bắt đầu xác thực**, cho phép camera.
   2. Nhìn thẳng → chớp mắt → quay đầu hai bên → giữ yên khi màn hình nháy đỏ/xanh.
@@ -83,7 +82,7 @@ Mở **Docker Desktop**, đợi chữ **"Engine running"**, rồi mở thư mụ
 | Báo trùng cổng 5000 / 8000 / 8001 / 5432 | Đang có server cũ chạy: bấm `TAT-HE-THONG.bat`, trong Docker Desktop → Containers dừng dự án khác, rồi chạy lại. |
 | Dòng `8001` chưa ra `200` | Face-service đang nạp model, đợi thêm 1 phút rồi mở lại http://127.0.0.1:8001/health. |
 | Web báo "Không kết nối được dịch vụ xác thực" | Server Nhóm 4 chưa chạy: chạy `CHAY-HE-THONG.bat` hoặc `CHAY-SERVER-NHOM-4.bat`. |
-| Đăng nhập báo không kết nối được server | Chưa chạy `CHAY-HE-THONG.bat`, hoặc màn đăng nhập đang ở dữ liệu mẫu: bấm **Kết nối server**. |
+| Đăng nhập báo không kết nối được server | Chưa chạy `CHAY-HE-THONG.bat`, hoặc sai địa chỉ: mở **Kết nối server** ở màn đăng nhập để kiểm tra. |
 | `An Application Control policy has blocked this file` khi tự chạy server bằng Python | Windows (Smart App Control) chặn thư viện AI. **Dùng Docker** như mục 3, không tắt Smart App Control. |
 | Ổ C đầy / Docker thiếu RAM | Docker Desktop → Containers: dừng dự án không dùng; Images: xóa image cũ. |
 | GitHub báo `400 Request Header Or Cookie Too Large` | Xóa cookie của github.com trong trình duyệt, hoặc mở cửa sổ ẩn danh. |
