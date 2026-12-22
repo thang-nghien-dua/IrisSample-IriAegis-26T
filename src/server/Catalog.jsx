@@ -15,7 +15,7 @@ import { FaceCamera } from "../camera";
 import { useTask } from "./use-task.js";
 import { useServer } from "./Session.jsx";
 import { queryString, unwrap } from "./client.js";
-import { useResource } from "./hooks.js";
+import { useAllPages, useResource } from "./hooks.js";
 import {
   Pager,
   RequestError,
@@ -30,6 +30,7 @@ import {
   normalizeTimeSlot,
   phoneValue,
   photoErrorMessage,
+  SUBJECT_STATUSES,
   TIME_SLOT_EXAMPLE,
   validateEntity,
 } from "./validation.js";
@@ -73,7 +74,7 @@ const fields = {
     ["subject_name", "Tên môn học", "text", true],
     ["time_slot", "Lịch học", "text"],
     ["instructor_id", "Mã giảng viên phụ trách", "text"],
-    ["subject_status", "Trạng thái môn", "text"],
+    ["subject_status", "Trạng thái môn", "select"],
     ["semester_start_date", "Bắt đầu học kỳ", "date"],
     ["semester_end_date", "Kết thúc học kỳ", "date"],
   ],
@@ -86,6 +87,16 @@ const fields = {
     ["password", "Mật khẩu ban đầu", "password", true],
   ],
 };
+// Môn cũ có thể đang mang trạng thái lạ: vẫn hiện ra để người dùng biết và chọn lại.
+function subjectStatusOptions(current) {
+  const options = Object.entries(SUBJECT_STATUSES).map(([value, label]) => ({
+    value,
+    label: `${label} (${value})`,
+  }));
+  return current && !Object.keys(SUBJECT_STATUSES).includes(current)
+    ? [{ value: current, label: `${current} (không hợp lệ)` }, ...options]
+    : options;
+}
 function dateInputValue(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
@@ -300,7 +311,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
           : row?.[key] || (key === "subject_status" ? "ASSIGNED" : ""),
       ]),
     ),
-    subject_id: subjectId || "",
+    subject_id: row?.subject_id || subjectId || "",
     role: "ADMIN",
   }));
   const [repeat, setRepeat] = useState(""),
@@ -309,16 +320,34 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   const [photoError, setPhotoError] = useState(""),
     [savedMessage, setSavedMessage] = useState("");
   const editing = !!row;
+  const formRef = useRef(null),
+    [rejections, setRejections] = useState(0);
+  const reject = (errors) => {
+    setInvalid(errors);
+    task.setError("Kiểm tra lại các ô được đánh dấu.");
+    setRejections((count) => count + 1);
+  };
+  // Chạy sau effect của RequestError nên ô sai giữ được focus.
+  useEffect(() => {
+    if (rejections)
+      formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
+  }, [rejections]);
   async function save(event) {
     event.preventDefault();
     if (savedMessage) return;
     const errors = validateEntity(entity, values);
+    const instructorId = String(values.instructor_id ?? "").trim();
+    const checksInstructor =
+      entity === "courses" &&
+      actor.role === "SUPER_ADMIN" &&
+      instructorId !== (row?.instructor_id || "");
+    // Server Nhóm 1 chưa hỗ trợ bỏ trống giảng viên của môn đã phân công.
+    if (checksInstructor && editing && !instructorId)
+      errors.instructor_id =
+        "Không thể bỏ trống giảng viên đã phân công. Hãy nhập mã giảng viên khác.";
     setInvalid(errors);
     if (Object.keys(errors).length) {
-      task.setError("Kiểm tra lại các ô được đánh dấu.");
-      requestAnimationFrame(() =>
-        event.target.querySelector('[aria-invalid="true"]')?.focus(),
-      );
+      reject(errors);
       return;
     }
     task.run(async (signal) => {
@@ -332,11 +361,27 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
         !values.subject_id
       )
         throw new Error("Chọn môn học để ghi danh sinh viên.");
+      // BUG-SUB-024: server báo lỗi 500 khi mã không tồn tại, nên kiểm tra trước khi lưu.
+      if (checksInstructor && instructorId) {
+        try {
+          await api.request(`/admins/${encodeURIComponent(instructorId)}`, {
+            signal,
+          });
+        } catch (error) {
+          if (error.status !== 404) throw error;
+          reject({
+            instructor_id:
+              "Mã giảng viên không tồn tại. Vui lòng kiểm tra lại.",
+          });
+          return;
+        }
+      }
       const body = entityBody(
         entity,
         {
           ...values,
           ...(values.phone ? { phone: phoneValue(values.phone) } : {}),
+          ...(entity === "courses" ? { instructor_id: instructorId } : {}),
           ...(values.time_slot
             ? { time_slot: normalizeTimeSlot(values.time_slot).value }
             : {}),
@@ -349,16 +394,16 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
           ? "/auth/register"
           : `${config.path}${editing ? `/${encodeURIComponent(row[config.key])}` : ""}`;
       const withPhoto = entity === "students" && photo;
-      let form;
+      let photoForm;
       if (withPhoto) {
-        form = new FormData();
+        photoForm = new FormData();
         // PUT multipart của server Nhóm 1 chỉ đổi ảnh và bỏ qua các ô chữ, nên khi sửa chỉ gửi ảnh ở đây.
         if (!editing)
           Object.entries(body).forEach(([key, value]) => {
             if (value !== undefined && value !== null && value !== "")
-              form.set(key, value);
+              photoForm.set(key, value);
           });
-        form.set(
+        photoForm.set(
           "photo",
           photo,
           photo.type === "image/png" ? "face.png" : "face.jpg",
@@ -374,7 +419,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       if (withPhoto) {
         // Gửi ảnh trước: ảnh bị từ chối thì chưa có thông tin nào bị đổi.
         try {
-          result = await send(form);
+          result = await send(photoForm);
         } catch (error) {
           const message = photoErrorMessage(error);
           if (!message) throw error;
@@ -443,7 +488,12 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
           onChange={(subject_id) => setValues({ ...values, subject_id })}
         />
       )}
-      <form id="server-entity" className="portal-form" onSubmit={save}>
+      <form
+        ref={formRef}
+        id="server-entity"
+        className="portal-form"
+        onSubmit={save}
+      >
         <RequestError error={task.error} />
         {savedMessage && <Notice tone="success">{savedMessage}</Notice>}
         {fields[entity]
@@ -461,7 +511,12 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
             <Field
               key={key}
               label={label}
-              type={type}
+              {...(type === "select"
+                ? {
+                    as: "select",
+                    options: subjectStatusOptions(row?.subject_status),
+                  }
+                : { type })}
               required={required}
               disabled={editing && key === config.key}
               autoFocus={index === 0}
@@ -496,9 +551,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                     ? `Ví dụ: ${TIME_SLOT_EXAMPLE}. Báo cáo tổng hợp học kỳ dùng lịch này để tính số buổi.`
                     : key === "admin_id"
                       ? "Để trống để server tự sinh mã."
-                      : key === "subject_status"
-                        ? "Mặc định ASSIGNED; dùng giá trị trạng thái được nhóm server thống nhất."
-                        : undefined
+                      : undefined
               }
             />
           ))}
@@ -569,16 +622,23 @@ export function ServerCatalog({ entity, params }) {
         ? { role }
         : {}),
   };
-  const resource = useResource(
+  // BUG-WEB-ADM-006: server Nhóm 1 bỏ qua tham số role, nên khi lọc vai trò Web tải đủ danh sách rồi tự lọc và chia trang.
+  const byRole = entity === "admins" && !!role;
+  const listPath = (page) =>
     config.path +
-      queryString({
-        q: search,
-        limit: 25,
-        offset,
-        ...filters,
-        sort: sortValue(sort),
-      }),
-  );
+    queryString({ q: search, ...page, ...filters, sort: sortValue(sort) });
+  const paged = useResource(byRole ? null : listPath({ limit: 25, offset })),
+    all = useAllPages(byRole ? listPath() : null, config.key);
+  const matches = all.data?.items.filter((row) => row.role === role);
+  const resource = byRole
+    ? {
+        ...all,
+        data: matches && {
+          items: matches.slice(offset, offset + 25),
+          total: matches.length,
+        },
+      }
+    : paged;
   const returnPath = `#/app/${entity}${queryString({ q: search, offset, ...filters })}`;
   const remember = (q, next) => {
     setSearch(q);

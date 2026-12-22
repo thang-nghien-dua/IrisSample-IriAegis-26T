@@ -22,7 +22,7 @@ Không thể gọi toàn bộ YAML là một hợp đồng đã thống nhất h
 |---|---|
 | Chỉ có lịch sử theo ngày qua `/attendance` | Thêm tab Lịch sử dùng `/checkins`, lọc môn hoặc tất cả môn được phép, mã sinh viên, từ/đến ngày, sort và phân trang. |
 | Các query theo YAML không đồng nhất với source Nhóm 1 | Giữ `instructor_id`, sort, `q`, limit/offset cho danh sách môn; bỏ query `status` vì route hiện không đọc. Bỏ sort danh sách ghi danh vì route chỉ đọc `q`, limit/offset. |
-| Form môn chưa có `subject_status` | Có nhập/sửa trạng thái. Dùng chuỗi theo hợp đồng, không tự đặt enum nghiệp vụ mà API chưa quy định. |
+| Form môn chưa có `subject_status` | Chọn một trong ba giá trị server Nhóm 1 đang dùng: ASSIGNED, UNASSIGNED, ACTIVE (BUG-SUB-025). API chưa quy định enum; khi Nhóm 1 chốt danh sách thì sửa `SUBJECT_STATUSES` trong `src/server/validation.js`. |
 | Form tạo Admin phải tương thích hai hợp đồng khác nhau | Profile mặc định `legacy-source` theo route Nhóm 1: yêu cầu `admin_code` và `confirm_password`, cố định vai trò `ADMIN`; profile `openapi` mới theo YAML, cho chọn vai trò và không gửi trường xác nhận. |
 | ADMIN bị chặn toàn bộ trang tài khoản | Cho phép xem danh sách/chi tiết tài khoản của chính mình theo quyền API; không có nút tạo/nhập quản trị viên. Backend vẫn phải thực thi RBAC. |
 | Đăng nhập chỉ nhập email | Chấp nhận email hoặc mã tài khoản; gửi `email` hoặc `username` tương ứng. |
