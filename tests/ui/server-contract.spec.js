@@ -49,7 +49,7 @@ test('hợp đồng: thao tác UI chạm đủ 38 Web operations và payload/res
   await page.getByLabel('Mã môn học', { exact: false }).fill('IT_QA')
   await page.getByLabel('Tên môn học', { exact: false }).fill('Môn kiểm thử API')
   await page.getByRole('dialog').getByLabel('Mã giảng viên phụ trách', { exact: true }).fill('ADM1')
-  await page.getByRole('dialog').getByLabel('Trạng thái môn', { exact: true }).fill('ASSIGNED')
+  await page.getByRole('dialog').getByLabel('Trạng thái môn', { exact: true }).selectOption('ASSIGNED')
   await page.getByRole('button', { name: 'Lưu môn học', exact: true }).click()
   await page.getByText('Lọc và sắp xếp', { exact: true }).click()
   await page.getByLabel('Mã giảng viên phụ trách', { exact: true }).fill('ADM1')

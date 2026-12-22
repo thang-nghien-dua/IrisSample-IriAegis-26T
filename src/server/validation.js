@@ -81,6 +81,13 @@ export function normalizeTimeSlot(raw) {
   return { value: `${dayLabel} - ${pad(h1)}:${m1} đến ${pad(h2)}:${m2}` };
 }
 
+// Các trạng thái môn server Nhóm 1 đang dùng. Server chưa tự chặn giá trị lạ (BUG-SUB-025).
+export const SUBJECT_STATUSES = {
+  ASSIGNED: "Đã phân công",
+  UNASSIGNED: "Chưa phân công",
+  ACTIVE: "Đang hoạt động",
+};
+
 export function phoneValue(value) {
   return String(value || "").replace(/[\s.-]/g, "");
 }
@@ -114,6 +121,11 @@ export function validateEntity(entity, values) {
         const error = semesterError(text(key));
         if (error) errors[key] = error;
       }
+    if (
+      filled(values.subject_status) &&
+      !Object.keys(SUBJECT_STATUSES).includes(text("subject_status"))
+    )
+      errors.subject_status = `Trạng thái không hợp lệ. Chỉ nhận: ${Object.keys(SUBJECT_STATUSES).join(", ")}.`;
     const start = parseSemesterDate(values.semester_start_date),
       end = parseSemesterDate(values.semester_end_date);
     if (filled(values.time_slot)) {
@@ -140,6 +152,7 @@ const LABELS = {
   semester_start_date: "Bắt đầu học kỳ",
   semester_end_date: "Kết thúc học kỳ",
   time_slot: "Lịch học",
+  subject_status: "Trạng thái môn",
 };
 export function validateImportRows(type, rows) {
   const seen = new Map();

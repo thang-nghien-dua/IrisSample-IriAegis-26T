@@ -57,7 +57,7 @@ test('Issue #9 - tạo, sửa, xem danh sách và xóa môn học', async ({ pag
   await dialog.getByLabel('Tên môn học', { exact: false }).fill('Môn học Issue 9')
   await dialog.getByLabel('Lịch học', { exact: false }).fill('Thứ 4 (09:00 - 11:00)')
   await dialog.getByLabel('Mã giảng viên phụ trách', { exact: false }).fill('ADM1')
-  await dialog.getByLabel('Trạng thái môn', { exact: false }).fill('ASSIGNED')
+  await dialog.getByLabel('Trạng thái môn', { exact: false }).selectOption('ASSIGNED')
   await dialog.getByRole('button', { name: 'Lưu môn học', exact: true }).click()
 
   await expect(page.getByRole('link', { name: 'Môn học Issue 9', exact: true })).toBeVisible()

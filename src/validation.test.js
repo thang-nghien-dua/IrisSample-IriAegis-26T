@@ -200,3 +200,18 @@ test("lịch học gõ bằng bộ gõ tách dấu (NFD) vẫn nhận", () => {
     { value: "Thứ 4 - 08:00 đến 10:00" },
   );
 });
+
+test("trạng thái môn: chỉ nhận giá trị server đang dùng (BUG-SUB-025)", () => {
+  for (const subject_status of ["ASSIGNED", "UNASSIGNED", "ACTIVE", ""])
+    assert.deepEqual(validateEntity("courses", { subject_status }), {});
+  assert.match(
+    validateEntity("courses", { subject_status: "ABC123" }).subject_status,
+    /Trạng thái không hợp lệ/,
+  );
+  assert.match(
+    validateImportRows("subjects", [
+      { subject_id: "M1", subject_name: "Môn", subject_status: "ABC123" },
+    ])[0],
+    /Dòng 2 – Trạng thái môn/,
+  );
+});

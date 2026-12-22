@@ -25,7 +25,7 @@ export function entityBody(entity, values, { editing = false, role = 'ADMIN', su
   for (const key of ['admin_id', 'admin_code', 'checkin_password', 'subject_id']) if (!nonempty(body[key])) delete body[key]
   if (entity === 'courses') {
     if (role !== 'SUPER_ADMIN') delete body.instructor_id
-    else if (!editing && !nonempty(body.instructor_id)) delete body.instructor_id
+    else if (!nonempty(body.instructor_id)) delete body.instructor_id
   }
   if (entity === 'admins') {
     body.role ||= 'ADMIN'
