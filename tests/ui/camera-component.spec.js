@@ -1,6 +1,10 @@
 /* global navigator, DOMException, document, setInterval */
 import { test, expect } from '@playwright/test'
 
+test.beforeEach(({ browserName }) => {
+  test.skip(browserName === 'webkit', 'These camera tests rely on Chrome fake-camera support, which WebKit does not provide.')
+})
+
 function installFakeCamera(page) {
   return page.addInitScript(() => {
     const devices = navigator.mediaDevices

@@ -95,18 +95,19 @@ function dateApiValue(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
 }
-function StudentPhotoImage({ api, studentId, photoPath, alt, className }) {
+// Server trả 404 PHOTO_NOT_FOUND khi hồ sơ có photo_path nhưng file ảnh không còn: coi như chưa có ảnh.
+function useStudentPhoto(api, studentId, photoPath) {
   const [attempt, setAttempt] = useState(0),
-    [image, setImage] = useState({ src: "", error: "" });
+    [image, setImage] = useState({ src: "", error: "", missing: false });
   useEffect(() => {
     if (!photoPath) {
-      setImage({ src: "", error: "" });
+      setImage({ src: "", error: "", missing: false });
       return;
     }
     const controller = new AbortController();
     let active = true,
       objectUrl = "";
-    setImage({ src: "", error: "" });
+    setImage({ src: "", error: "", missing: false });
     api
       .request(`/students/${encodeURIComponent(studentId)}/photo`, {
         signal: controller.signal,
@@ -114,16 +115,16 @@ function StudentPhotoImage({ api, studentId, photoPath, alt, className }) {
       })
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob);
-        if (active) setImage({ src: objectUrl, error: "" });
+        if (active) setImage({ src: objectUrl, error: "", missing: false });
         else URL.revokeObjectURL(objectUrl);
       })
       .catch((error) => {
-        if (active && error.name !== "AbortError")
-          setImage({
-            src: "",
-            error: error.message,
-            missing: error.status === 404,
-          });
+        if (!active || error.name === "AbortError") return;
+        setImage(
+          error.status === 404 && error.code === "PHOTO_NOT_FOUND"
+            ? { src: "", error: "", missing: true }
+            : { src: "", error: error.message, missing: false },
+        );
       });
     return () => {
       active = false;
@@ -131,33 +132,50 @@ function StudentPhotoImage({ api, studentId, photoPath, alt, className }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [api, attempt, photoPath, studentId]);
-  if (!photoPath) return null;
-  // Server Nhóm 1 chưa có GET /students/{id}/photo nên thử lại cũng không được.
-  if (image.missing)
-    return (
-      <span className="server-photo-loading" role="status">
-        Server chưa cho xem ảnh đã lưu.
-      </span>
-    );
-  if (image.error)
+  return {
+    ...image,
+    hasPhoto: Boolean(photoPath) && !image.missing,
+    retry: () => setAttempt((value) => value + 1),
+  };
+}
+function StudentPhotoImage({ photo, alt, className }) {
+  if (photo.error)
     return (
       <div className="server-photo-load-error" role="alert">
-        <span>{image.error}</span>
-        <Button
-          variant="quiet"
-          onClick={() => setAttempt((value) => value + 1)}
-        >
+        <span>{photo.error}</span>
+        <Button variant="quiet" onClick={photo.retry}>
           Thử lại
         </Button>
       </div>
     );
-  if (!image.src)
+  if (!photo.src)
     return (
       <span className="server-photo-loading" role="status">
         Đang tải ảnh…
       </span>
     );
-  return <img className={className} src={image.src} alt={alt} />;
+  return <img className={className} src={photo.src} alt={alt} />;
+}
+function StudentProfilePhoto({ api, studentId, photoPath, alt }) {
+  const photo = useStudentPhoto(api, studentId, photoPath);
+  return (
+    <div
+      className={`server-student-profile-photo${photo.hasPhoto ? " has-photo" : ""}`}
+    >
+      {photo.hasPhoto ? (
+        <StudentPhotoImage
+          photo={photo}
+          alt={alt}
+          className="server-student-profile-image"
+        />
+      ) : (
+        <>
+          <UserCircle size={64} />
+          <span>Chưa có ảnh</span>
+        </>
+      )}
+    </div>
+  );
 }
 function StudentPhotoField({
   api,
@@ -168,7 +186,8 @@ function StudentPhotoField({
   studentId,
   photoPath,
 }) {
-  const existingPhoto = Boolean(photoPath);
+  const photo = useStudentPhoto(api, studentId, photoPath);
+  const existingPhoto = photo.hasPhoto;
   const [capturing, setCapturing] = useState(false),
     [preview, setPreview] = useState("");
   useEffect(() => {
@@ -210,9 +229,7 @@ function StudentPhotoField({
         <div className="server-student-photo-current">
           {existingPhoto ? (
             <StudentPhotoImage
-              api={api}
-              studentId={studentId}
-              photoPath={photoPath}
+              photo={photo}
               alt={`Ảnh khuôn mặt của ${studentId}`}
               className="server-student-photo-image"
             />
@@ -289,10 +306,12 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   const [repeat, setRepeat] = useState(""),
     [photo, setPhoto] = useState(null),
     [invalid, setInvalid] = useState({});
-  const [photoError, setPhotoError] = useState("");
+  const [photoError, setPhotoError] = useState(""),
+    [savedMessage, setSavedMessage] = useState("");
   const editing = !!row;
   async function save(event) {
     event.preventDefault();
+    if (savedMessage) return;
     const errors = validateEntity(entity, values);
     setInvalid(errors);
     if (Object.keys(errors).length) {
@@ -375,6 +394,12 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
           );
         }
       }
+      if (entity === "students" && editing)
+        setSavedMessage(
+          photo
+            ? "Đã cập nhật ảnh khuôn mặt và thông tin sinh viên."
+            : "Đã cập nhật thông tin sinh viên.",
+        );
       onSaved(result, body);
     });
   }
@@ -394,11 +419,18 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       }}
       footer={
         <>
-          <Button variant="secondary" disabled={task.busy} onClick={onClose}>
-            Hủy
-          </Button>
-          <Button type="submit" form="server-entity" busy={task.busy}>
-            {saveLabel}
+          {!savedMessage && (
+            <Button variant="secondary" disabled={task.busy} onClick={onClose}>
+              Hủy
+            </Button>
+          )}
+          <Button
+            type="submit"
+            form="server-entity"
+            disabled={Boolean(savedMessage)}
+            busy={task.busy}
+          >
+            {savedMessage ? "Đã lưu" : saveLabel}
           </Button>
         </>
       }
@@ -413,6 +445,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       )}
       <form id="server-entity" className="portal-form" onSubmit={save}>
         <RequestError error={task.error} />
+        {savedMessage && <Notice tone="success">{savedMessage}</Notice>}
         {fields[entity]
           .filter(
             ([key]) =>
@@ -445,6 +478,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                 type === "date" ? dateInputValue(values[key]) : values[key]
               }
               onChange={(event) => {
+                setSavedMessage("");
                 setValues({
                   ...values,
                   [key]:
@@ -498,9 +532,13 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
           onChange={(next) => {
             setPhoto(next);
             setPhotoError("");
+            setSavedMessage("");
           }}
           error={photoError}
-          onError={setPhotoError}
+          onError={(message) => {
+            setPhotoError(message);
+            setSavedMessage("");
+          }}
           studentId={row?.student_id}
           photoPath={row?.photo_path}
         />
@@ -780,6 +818,10 @@ export function ServerCatalog({ entity, params }) {
           row={form[config.key] ? form : null}
           onClose={() => setForm(null)}
           onSaved={(_, submitted) => {
+            if (entity === "students" && form[config.key]) {
+              resource.reload();
+              return;
+            }
             const createdStudent = entity === "students" && !form[config.key];
             setForm(null);
             setMessage(
@@ -863,24 +905,12 @@ export function ServerDetail({ entity, id, params }) {
                 <>
                   <PageHeader title="Thông tin sinh viên" />
                   <div className="server-student-profile">
-                    <div
-                      className={`server-student-profile-photo${row.photo_path ? " has-photo" : ""}`}
-                    >
-                      {row.photo_path ? (
-                        <StudentPhotoImage
-                          api={api}
-                          studentId={row.student_id || id}
-                          photoPath={row.photo_path}
-                          alt={`Ảnh khuôn mặt của ${row.full_name || row.student_id || id}`}
-                          className="server-student-profile-image"
-                        />
-                      ) : (
-                        <>
-                          <UserCircle size={64} />
-                          <span>Chưa có ảnh</span>
-                        </>
-                      )}
-                    </div>
+                    <StudentProfilePhoto
+                      api={api}
+                      studentId={row.student_id || id}
+                      photoPath={row.photo_path}
+                      alt={`Ảnh khuôn mặt của ${row.full_name || row.student_id || id}`}
+                    />
                     <dl className="server-student-profile-details">
                       {[
                         ["MSSV", row.student_id || id],

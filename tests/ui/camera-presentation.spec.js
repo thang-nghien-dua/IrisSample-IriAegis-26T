@@ -3,6 +3,10 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { fullCameraFixture, startFull, completeActive } from './liveness-fixture.js'
 
+test.beforeEach(({ browserName }) => {
+  test.skip(browserName === 'webkit', 'These liveness tests rely on Chrome fake-camera support, which WebKit does not provide.')
+})
+
 test.use({ viewport: { width: 393, height: 844 } })
 async function openAttendanceCamera(page) {
   await page.addInitScript(() => localStorage.setItem('aegis.data-mode', 'demo'))

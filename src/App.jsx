@@ -4,6 +4,7 @@ import { Camera, CameraOff, Check, RefreshCcw, X } from './ui/icons'
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision'
 import { getCoverCrop } from './camera-crop.js'
 import { antiSpoof } from './liveness/client.js'
+import { assertStreamSecurity } from './liveness/stream-security.js'
 import { getLivenessCrop } from './liveness/face-crop.js'
 import { detectVisibleFaces } from './face-detection.js'
 import androidLogo from './assets/android/ic_app_logo.png'
@@ -14,6 +15,7 @@ const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm'
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'
 
 function cameraError(error) {
+  if (error?.code === 'streamSecurity') return error.message
   if (!window.isSecureContext) return 'Camera cần HTTPS hoặc localhost. Hãy mở lại trang bằng địa chỉ bảo mật.'
   if (error?.name === 'NotAllowedError') return 'Quyền camera đã bị từ chối. Hãy cấp quyền trong cài đặt trình duyệt rồi thử lại.'
   if (error?.name === 'NotFoundError') return 'Không tìm thấy camera trên thiết bị này.'
@@ -106,6 +108,7 @@ function PhotoCamera({ embedded = false, onCapture, livenessRequired = false }) 
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('unavailable')
       const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } })
       if (session !== sessionRef.current) { stream.getTracks().forEach(track => track.stop()); return }
+      assertStreamSecurity(stream)
       streamRef.current = stream
       stream.getVideoTracks().forEach(track => {
         track.addEventListener('mute', () => {

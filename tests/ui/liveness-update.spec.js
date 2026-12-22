@@ -4,19 +4,42 @@ import { fullCameraFixture, startFull, completeActive } from './liveness-fixture
 
 const real = { success: true, result: { is_real: true, real_score: .9, spoof_score: .01 } }
 
+test.beforeEach(({ browserName }) => {
+  test.skip(browserName === 'webkit', 'These liveness tests rely on Chrome fake-camera support, which WebKit does not provide.')
+})
+
 test('group 4 update: a face too small for the guide cannot start challenges or send an image', async ({ page }) => {
   await fullCameraFixture(page, { diagnostics: false }); let requests = 0
   await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => { requests++; return route.fulfill({ json: real }) })
   await page.goto('/#/camera')
   await page.evaluate(() => { window.facePose = { faceScale: .15 } })
   await startFull(page)
-  await expect(page.getByRole('status')).toContainText('Đưa khuôn mặt vào giữa khung')
+  await expect(page.getByRole('status')).toContainText('Hãy đến gần camera hơn')
   await expect(page.locator('.face-guide.detected')).toHaveCount(0)
   expect(requests).toBe(0)
   await page.evaluate(() => { window.facePose = {} })
   await completeActive(page, expect)
   await expect(page.getByRole('status')).toContainText('Đã hoàn tất kiểm tra')
   expect(requests).toBe(1)
+})
+
+test('group 4 update: tracking guidance distinguishes no face and multiple faces', async ({ page }, info) => {
+  await fullCameraFixture(page, { diagnostics: false })
+  await page.goto('/#/camera')
+  await page.evaluate(() => { window.facePose = { count: 0 } })
+  await startFull(page)
+  await expect(page.getByRole('status')).toContainText('Chưa phát hiện khuôn mặt')
+  await page.screenshot({ path: info.outputPath('liveness-no-face-mobile.png') })
+  await page.evaluate(() => { window.facePose = { count: 2 } })
+  await expect(page.getByRole('status')).toContainText('Chỉ để một người trong khung hình')
+})
+
+test('group 4 update: dark camera frame gives a lighting instruction', async ({ page }) => {
+  await fullCameraFixture(page, { diagnostics: false, brightness: 20 })
+  await page.goto('/#/camera')
+  await page.evaluate(() => { window.facePose = { count: 0 } })
+  await startFull(page)
+  await expect(page.getByRole('status')).toContainText('Khuôn mặt chưa đủ sáng')
 })
 
 test('group 4 update: perimeter stimulus has a transparent face opening and same geometry as its position gate', async ({ page }, info) => {

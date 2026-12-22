@@ -1,7 +1,8 @@
 /* global window, document, navigator, HTMLVideoElement, CanvasRenderingContext2D, performance, MutationObserver, localStorage */
 // Synthetic pixels and landmarks, shared by WebKit/Chrome orchestration tests.
 export async function fullCameraFixture(page, { reflected = true, locks = true, frameMs = 34, gpuFailure = false, warmupMs = 0,
-  dropCallbacks = false, staleMetadata = false, freezeVideo = false, inferenceStallMs = 0, diagnostics = true } = {}) {
+  dropCallbacks = false, staleMetadata = false, freezeVideo = false, inferenceStallMs = 0, diagnostics = true, brightness = 100,
+  cameraLabel = '', streamSecurity = false, cleanBrowser = false } = {}) {
   await page.route('**/@mediapipe_tasks-vision.js*', route => route.fulfill({ contentType: 'application/javascript', body: `
     export const FilesetResolver={forVisionTasks:async()=>({})};
     export class FaceDetector {static async createFromOptions(){throw new Error('Use landmarks');}}
@@ -16,13 +17,14 @@ export async function fullCameraFixture(page, { reflected = true, locks = true, 
         const {yaw:poseYaw=0,pitch=0,roll=0,blink=.05,count=1,nose=.5,faceScale=1}=window.facePose||{};
         // A real head is never perfectly still; static-frame detection rejects frozen video.
         const yaw=poseYaw+(window.freezeVideo?0:Math.sin(performance.now()*.02)*.4);
-        const points=Array.from({length:478},()=>({x:.5,y:.5,z:0}));
+        let points=Array.from({length:478},()=>({x:.5,y:.5,z:0}));
         const halfHeight=blink>.3 ? .003 : .012;
         for(const [a,b,c,d,e,f,x] of [[362,385,387,263,373,380,.55],[33,160,158,133,153,144,.35]]){
           points[a]={x,y:.45};points[d]={x:x+.1,y:.45};points[b]={x:x+.02,y:.45-halfHeight};points[c]={x:x+.08,y:.45-halfHeight};points[e]={x:x+.08,y:.45+halfHeight};points[f]={x:x+.02,y:.45+halfHeight};
         }
         points[10]={x:.2,y:.2};points[152]={x:.8,y:.8};points[1]={x:nose+Math.sin(performance.now()*.01)*.001,y:.5};
         for(const point of points){point.x=.5+(point.x-.5)*faceScale;point.y=.5+(point.y-.5)*faceScale;}
+        if(window.facePose?.incomplete)points=points.slice(0,100);
         // Column-major rotation Y*X*Z, including the ±180° Euler boundary.
         const [x,y,z]=[pitch,yaw,roll].map(a=>a*Math.PI/180);
         const [cx,sx,cy,sy,cz,sz]=[Math.cos(x),Math.sin(x),Math.cos(y),Math.sin(y),Math.cos(z),Math.sin(z)];
@@ -31,10 +33,19 @@ export async function fullCameraFixture(page, { reflected = true, locks = true, 
       }
     }
   ` }))
-  await page.addInitScript(({ reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics }) => {
+  await page.addInitScript(({ reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics, cameraLabel, streamSecurity, cleanBrowser, brightness }) => {
+    // Task 1.3: kiểm tra camera ảo/F12 chỉ chạy khi test bật; cleanBrowser giả một trình duyệt bình thường
+    // (không WebDriver, getUserMedia trông như hàm gốc) để test được phần quét vật thể.
+    if (streamSecurity) window.__aegisStreamSecurity = 'on'
+    if (cleanBrowser) {
+      Object.defineProperty(navigator, 'webdriver', { configurable: true, get: () => false })
+      const toString = Function.prototype.toString
+      Function.prototype.toString = function () { return this === window.__fakeGetUserMedia ? 'function getUserMedia() { [native code] }' : toString.call(this) }
+    }
     localStorage.setItem('aegis.camera-diagnostics', String(diagnostics))
     window.frameDelay = frameMs; window.gpuFailure = gpuFailure; window.warmupMs = warmupMs
     window.dropCallbacks = dropCallbacks; window.staleMetadata = staleMetadata; window.freezeVideo = freezeVideo; window.inferenceStallMs = inferenceStallMs
+    window.cameraBrightness = brightness
     window.cameraCalls = 0; window.testTracks = []; window.constraintWrites = []
     window.flashSeen = []
     new MutationObserver(() => { const phase = document.querySelector('[data-flash-phase]')?.dataset.flashPhase; if (phase && window.flashSeen.at(-1) !== phase) window.flashSeen.push(phase) }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-flash-phase'] })
@@ -47,23 +58,31 @@ export async function fullCameraFixture(page, { reflected = true, locks = true, 
       if (!window.dropCallbacks) callback(performance.now(), { mediaTime: window.staleMetadata ? 0 : this.currentTime })
     }, window.frameDelay ?? 34) }
     HTMLVideoElement.prototype.cancelVideoFrameCallback = id => window.clearTimeout(id)
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => {
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: Object.create({ getUserMedia: window.__fakeGetUserMedia = async () => {
       window.cameraCalls++
-      let settings = { exposureMode: 'continuous', whiteBalanceMode: 'continuous' }
-      const track = { readyState: 'live', muted: false, addEventListener() {}, stop() { this.readyState = 'ended' },
+      let settings = { deviceId: 'test-camera', exposureMode: 'continuous', whiteBalanceMode: 'continuous' }
+      const track = { label: cameraLabel, readyState: 'live', muted: false, addEventListener() {}, stop() { this.readyState = 'ended' },
         getCapabilities: () => locks ? { exposureMode: ['continuous','manual'], whiteBalanceMode: ['continuous','manual'] } : {},
         getSettings: () => settings, applyConstraints: async options => { window.constraintWrites.push(options); settings = { ...settings, ...options.advanced[0] } } }
       window.testTracks.push(track)
       return { getTracks: () => [track], getVideoTracks: () => [track] }
-    } } })
+    } }) })
     const draw = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
       if (!(source instanceof HTMLVideoElement)) return draw.call(this, source, ...args)
       const color = document.querySelector('[data-flash-phase]')?.dataset.flashPhase
-      this.fillStyle = reflected ? color === 'red' ? 'rgb(180,80,40)' : color === 'blue' ? 'rgb(40,80,180)' : 'rgb(100,100,100)' : 'rgb(100,100,100)'
+      const rgb = reflected && color === 'red' ? [180,80,40] : reflected && color === 'blue' ? [40,80,180] : [brightness,brightness,brightness]
+      this.fillStyle = `rgb(${rgb.join(',')})`
       this.fillRect(0, 0, this.canvas.width, this.canvas.height)
+      if (this.canvas.width === 32 && this.canvas.height === 32) {
+        for (let y = 0; y < 32; y += 4) for (let x = 0; x < 32; x += 4) {
+          const offset = (x / 4 + y / 4) % 2 ? -18 : 18
+          this.fillStyle = `rgb(${rgb.map(value => Math.max(0, Math.min(255, value + offset))).join(',')})`
+          this.fillRect(x, y, 4, 4)
+        }
+      }
     }
-  }, { reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics })
+  }, { reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics, cameraLabel, streamSecurity, cleanBrowser, brightness })
 }
 export async function startFull(page) {
   await page.getByLabel('Tôi đồng ý dùng ánh sáng đỏ/xanh', { exact: false }).check()

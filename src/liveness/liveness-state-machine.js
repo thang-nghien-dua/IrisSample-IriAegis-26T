@@ -1,11 +1,18 @@
 // Port of LivenessLogic.java, group 4 commit be89383530aa5845cf793a7cd4db90478f20f445.
 // Web adapter supplies normalized eye openness, pixel landmarks and Euler angles.
-export const LIVENESS_LIMITS = Object.freeze({ eyeClosed: .15, eyeOpen: .75, left: -11.5, right: 11.5, center: 10, timeout: 25000 })
+export const LIVENESS_LIMITS = Object.freeze({ eyeClosed: .15, eyeOpen: .75, left: -11.5, right: 11.5, center: 10, tilt: 25, timeout: 25000 })
+export const FACE_TRACKING_MESSAGES = Object.freeze({
+  noFace: 'Chưa phát hiện khuôn mặt. Hãy nhìn về camera và đưa khuôn mặt vào giữa khung hình.',
+  lowLight: 'Khuôn mặt chưa đủ sáng. Hãy bật đèn hoặc di chuyển đến nơi sáng hơn.',
+  position: 'Hãy đến gần camera hơn và đưa khuôn mặt vào giữa khung hình.',
+  multiple: 'Chỉ để một người trong khung hình.',
+})
 // Euler angles wrap at ±180°. Compare the shortest arc, not a raw subtraction.
 export const angleDistance = (a, b) => Math.abs(((a - b + 180) % 360 + 360) % 360 - 180)
+const headTilt = roll => Math.abs(((roll + 90) % 180 + 180) % 180 - 90)
 
 export class LivenessStateMachine {
-  constructor(now = 0) { this.started = now; this.lastFrameAt = now; this.lastTimestamp = -Infinity; this.cadence = []; this.state = 'waiting'; this.message = 'Nhìn thẳng vào camera'; this.resetProgress() }
+  constructor(now = 0) { this.started = now; this.lastFrameAt = now; this.lastTimestamp = -Infinity; this.cadence = []; this.state = 'waiting'; this.message = 'Nhìn thẳng vào camera'; this.trackingMessage = null; this.resetProgress() }
   resetProgress() {
     this.openFrames = 0; this.closedFrames = 0; this.closed = false; this.blinkPose = null
     this.left = false; this.right = false; this.centerFrames = 0
@@ -16,7 +23,7 @@ export class LivenessStateMachine {
   fail(message) { this.state = 'failed'; this.message = message; return this.snapshot() }
   tick(now, freshFrame = false) {
     if (['failed', 'active_passed'].includes(this.state)) return this.snapshot()
-    if (now - this.started >= LIVENESS_LIMITS.timeout) return this.fail('Hết thời gian xác thực. Hãy thử lại.')
+    if (now - this.started >= LIVENESS_LIMITS.timeout) return this.fail(this.state === 'waiting' && this.trackingMessage ? this.trackingMessage : 'Hết thời gian xác thực. Hãy thử lại.')
     if (!freshFrame && now - this.lastFrameAt >= 1800) return this.fail('Video bị gián đoạn. Hãy mở lại camera.')
     return this.snapshot()
   }
@@ -49,12 +56,15 @@ export class LivenessStateMachine {
         this.restartReason = sample.count > 1 ? 'Có nhiều khuôn mặt trong khung.' : 'Mất theo dõi khuôn mặt ít nhất 500 ms.'
         this.resetProgress(); this.state = 'waiting'; this.lostAt = now
       }
-      this.message = sample.count > 1 ? 'Chỉ để một khuôn mặt trong khung' : 'Đưa khuôn mặt vào giữa khung'
+      const issue = sample.faceIssue || (sample.count > 1 ? 'multiple' : sample.count === 0 ? 'noFace' : 'position')
+      this.trackingMessage = FACE_TRACKING_MESSAGES[issue] || FACE_TRACKING_MESSAGES.noFace
+      this.message = this.trackingMessage
       // No pose is measured in this interval. Reacquire the derivative reference
       // on return, never count the missing frame as motion or a blink/turn.
       this.previous = null; this.staticFrames = 0
       return { ...this.snapshot(), recalibrate: reset }
     }
+    this.trackingMessage = null
     if (!['yaw', 'pitch', 'roll', 'noseX', 'noseY', 'eyeRatio', 'noseRatio'].every(key => Number.isFinite(sample[key]))) return this.fail('Thiếu dữ liệu tư thế khuôn mặt. Hãy mở lại camera.')
     if (this.lostAt !== null) {
       this.message = this.state === 'turn' ? '2/3 · Quay chậm sang hai bên' : this.state === 'blink' ? '1/3 · Giữ đầu thẳng và chớp mắt' : 'Nhìn thẳng vào camera'
@@ -80,6 +90,9 @@ export class LivenessStateMachine {
         this.staticFrames = 0
         if (dy > (this.state === 'turn' ? 50 : 35) || dx > 25 || dz > 25) return this.fail('Chuyển động nhảy khung bất thường. Hãy thử lại.')
       }
+    }
+    if (headTilt(sample.roll) > LIVENESS_LIMITS.tilt) {
+      return this.fail('Đầu nghiêng quá lớn. Giữ đầu thẳng và thử lại.')
     }
     this.previous = sample
     if (this.state === 'waiting') {
