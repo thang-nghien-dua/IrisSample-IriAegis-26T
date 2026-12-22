@@ -10,6 +10,7 @@ rem Ma nguon cac nhom khac tai ve thu muc .he-thong (da gitignore).
 set "ROOT=%~dp0..\..\.he-thong\"
 if not exist "%ROOT%" mkdir "%ROOT%"
 set "NHOM4_DOCKERFILE=%~dp0..\..\docker\nhom4-liveness\Dockerfile"
+set "TAI_MODEL_MBF=%~dp0..\..\docker\nhom3-face\tai_model_mbf.py"
 
 rem ---------- Face-service (Nhom 3) - cong 8001 ----------
 echo.
@@ -23,10 +24,14 @@ if not exist "face-service\.git" (
 )
 cd face-service
 if not exist "data" mkdir data
-if not exist "models\w600k_r50.onnx" (
+rem retinaface.onnx tai sau cung: co file nay nghia la lan truoc da tai du, dut mang thi tai tiep.
+if not exist "models\retinaface.onnx" (
   echo Tai model nhan dien khuon mat lan dau, khoang 300 MB, vai phut...
   docker run --rm -v "%CD%:/srv" -w /srv python:3.11-slim python scripts/download_models.py || goto :err
 )
+rem Server Nhom 1 can model mbf de luu khuon mat, script cua Nhom 3 khong tai model nay.
+rem Luon chay: may da cai tu truoc cung duoc bo sung, da co model thi bo qua ngay.
+docker run --rm -i -v "%CD%\models:/models" python:3.11-slim python - /models < "%TAI_MODEL_MBF%" || goto :err
 rem WITH_LANDMARKER=1 + quality-demo.env: bat kiem tra khau trang, kinh ram, che mat cua Nhom 3.
 docker build --build-arg WITH_LANDMARKER=1 -t nhom3-face . || goto :err
 if not exist "models\quality\mn3.onnx" (
