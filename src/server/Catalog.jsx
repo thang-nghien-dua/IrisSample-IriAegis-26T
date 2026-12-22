@@ -634,7 +634,7 @@ export function ServerCatalog({ entity, params }) {
         <SearchField
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={`Tìm mã hoặc tên ${config.single}…`}
+          placeholder={`Tìm mã, tên ${config.single}…`}
         />
         <Button variant="secondary" type="submit">
           Tìm kiếm
