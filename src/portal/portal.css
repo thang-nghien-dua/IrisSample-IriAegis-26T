@@ -15,21 +15,6 @@
   font-size: var(--ui-text-xs);
   margin-top: var(--ui-space-1);
 }
-.aegis-ui .portal-demo-strip {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-2);
-  font-size: 11px;
-  color: var(--ui-muted);
-  margin-bottom: var(--ui-space-8);
-  flex-wrap: wrap;
-}
-.aegis-ui .portal-demo-strip a {
-  margin-left: auto;
-  color: var(--ui-action);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .aegis-ui .portal-dot {
   width: 6px;
   height: 6px;
@@ -492,31 +477,6 @@
 .aegis-ui .portal-auth-form > p {
   margin-bottom: 28px;
 }
-.aegis-ui .portal-demo-label {
-  font-size: 10px;
-  letter-spacing: 1.3px;
-  font-weight: 650;
-  color: var(--ui-action);
-}
-.aegis-ui .portal-demo-accounts {
-  border-top: 1px solid var(--ui-border);
-  margin-top: 24px;
-  padding-top: 20px;
-}
-.aegis-ui .portal-demo-accounts h3 {
-  font-size: 13px;
-}
-.aegis-ui .portal-demo-accounts p {
-  margin: 8px 0 16px;
-  font-size: 12px;
-  color: var(--ui-muted);
-}
-.aegis-ui .portal-demo-accounts small {
-  display: block;
-  font-size: 11px;
-  color: var(--ui-muted);
-  margin-top: 14px;
-}
 .aegis-ui .portal-auth-links {
   display: flex;
   flex-wrap: wrap;
@@ -526,19 +486,13 @@
   font-size: 13px;
   color: var(--ui-action);
 }
-.aegis-ui .portal-auth-links > :is(a, button) {
+.aegis-ui .portal-auth-links > a {
   display: inline-flex;
   align-items: center;
   min-height: var(--ui-control-height);
   color: inherit;
   font: inherit;
   white-space: nowrap;
-}
-.aegis-ui .portal-auth-links > button {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
 }
 @media (max-width: 1100px) {
   .aegis-ui.portal-shell .ui-toolbar {
@@ -590,12 +544,6 @@
   }
 }
 @media (max-width: 640px) {
-  .aegis-ui .portal-demo-strip {
-    margin-bottom: 24px;
-  }
-  .aegis-ui .portal-demo-strip a {
-    margin-left: 14px;
-  }
   .aegis-ui .portal-form-grid {
     grid-template-columns: 1fr;
   }

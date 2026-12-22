@@ -11,10 +11,10 @@ Nhận diện lấy từ app Android, các token gốc ở `src/android-tokens.c
 
 ## Bố cục điều hướng
 
-`src/portal/PortalShell.jsx` là shell dùng chung cho demo và server.
+`src/portal/PortalShell.jsx` là shell của ứng dụng nghiệp vụ.
 
 - Trên điện thoại: header mint, logo bên trái, nhãn môi trường nhỏ và nút Menu bên phải. Không có tabbar cố định phía dưới.
-- Menu mở từ trái, nền trắng, chiếm tối đa 320px và 82% màn hình; nền trang còn lại mờ. Các nhóm Lớp học/Quản lý/Công cụ/Tài khoản có thể thu/mở. Mục đang chọn dùng nền mint nhạt. Không thêm icon trang trí vào từng dòng menu mobile.
+- Menu mở từ trái, nền trắng, chiếm tối đa 320px và 82% màn hình; nền trang còn lại mờ. Các nhóm Lớp học/Quản lý/Tài khoản có thể thu/mở. Mục đang chọn dùng nền mint nhạt. Không thêm icon trang trí vào từng dòng menu mobile.
 - Menu giữ đủ đường dẫn theo quyền, có thể cuộn; đóng bằng nút X, Escape, chạm ngoài hoặc chọn chức năng. Đóng menu trả focus về nút mở. Nền trang không thể thao tác khi menu đang mở.
 - Từ 768px: sidebar trắng, chữ đậm vừa phải, nhóm chức năng và mục đang chọn mint. Không dùng sidebar navy.
 - Nội dung không bị ép thành phiên bản thu nhỏ của desktop. Khoảng chạm tối thiểu 44px; input ít nhất 16px; không khóa zoom, không tràn ngang.
@@ -22,11 +22,10 @@ Nhận diện lấy từ app Android, các token gốc ở `src/android-tokens.c
 ## Nội dung và trạng thái
 
 - Tiêu đề dùng tên tác vụ, không slogan/eyebrow hoặc đoạn hướng dẫn lặp dưới từng tiêu đề.
-- Nhãn Demo/Server ở header cho biết môi trường. Không lặp banner giải thích dữ liệu thử trên mọi trang.
-- Bỏ banner tĩnh ở sao lưu/điểm danh thử và luồng face. Nút/xác nhận vẫn ghi rõ thao tác giả lập, không trình bày kết quả demo là kết quả server.
+- Nhãn Server ở header mở trang cấu hình kết nối.
 - Báo cáo hiển thị tổng Đúng giờ/Muộn/Vắng bằng nhãn và số cùng hàng, tự xuống dòng khi cần. Không có thanh bar màu, thẻ KPI hoặc icon cho ba tổng này.
 - Giữ lỗi thật, kết quả tác vụ, xác nhận xóa/khôi phục và trạng thái thiếu dịch vụ/thiết bị tại đúng vị trí cần xử lý.
-- Thông tin kỹ thuật sao lưu đặt trong mục mở rộng. Hướng dẫn tích hợp/giới hạn model đặt trong tài liệu, không lặp trong giao diện chính.
+- Hướng dẫn tích hợp/giới hạn model đặt trong tài liệu, không lặp trong giao diện chính.
 
 ## Màn điểm danh và form
 

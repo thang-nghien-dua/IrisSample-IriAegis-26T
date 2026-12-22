@@ -16,7 +16,7 @@
 .portal-layout .portal-logo img { width: 25px; height: 25px; }
 .portal-layout .portal-appbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; min-height: calc(58px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
 .portal-layout .portal-appbar-actions { display: flex; align-items: center; gap: 14px; }
-.portal-layout .portal-demo-tag { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-muted); font-size: 12px; }
+.portal-layout .portal-env-tag { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-muted); font-size: 12px; }
 .portal-layout .portal-account-button { display: grid; place-items: center; border: 0; padding: 0; width: 44px; height: 44px; margin-right: -10px; background: transparent; color: var(--ui-text); }
 .portal-layout .ui-main { padding: 26px 20px calc(96px + env(safe-area-inset-bottom)); max-width: 1120px; margin: 0 auto; }
 .portal-layout .ui-page-header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
@@ -108,8 +108,6 @@
 .portal-auth .portal-auth-brand { font-size: 22px; margin-bottom: 36px; display: flex; align-items: center; gap: 10px; }
 .portal-auth .portal-auth-brand img { width: 32px; height: 32px; }
 .portal-auth .portal-auth-form h2 { font-size: 27px; letter-spacing: -.7px; margin-bottom: 24px; }
-.portal-auth .portal-demo-label { font-size: 12px; letter-spacing: 0; font-weight: 400; color: var(--ui-muted); }
-.portal-auth .portal-demo-accounts { padding-top: 18px; margin-top: 24px; }
 .portal-auth .ui-input { font-size: 16px; }
 @media (max-width: 639px) {
   .portal-layout .ui-table tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 10px; padding: 14px 0; }

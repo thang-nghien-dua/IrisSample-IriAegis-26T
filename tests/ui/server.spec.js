@@ -317,14 +317,14 @@ test('server: đăng nhập lỗi không dùng dữ liệu mẫu, ADMIN chỉ c�
   expect(state.writes.some(row => row.path === '/auth/refresh')).toBe(false)
 })
 
-test('cấu hình demo mở màn đăng nhập mẫu và không xóa dữ liệu đã lưu', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('aegis.data-mode', 'demo')
-  })
-  await page.goto('/#/app/login')
-  await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('aegis.data-mode'))).toBe('demo')
+test('trình duyệt còn lưu chế độ dữ liệu mẫu cũ vẫn mở đăng nhập Server', async ({ page }) => {
+  await fixture(page)
+  await page.addInitScript(() => localStorage.setItem('aegis.data-mode', 'demo'))
+  await login(page)
+  await expect(page.getByRole('link', { name: 'Cấu hình kết nối server', exact: true })).toHaveText('Server')
+  await page.goto('/#/app/settings')
+  await expect(page.getByRole('heading', { name: 'Tra cứu tác vụ' })).toBeVisible()
+  await expect(page.getByText(/dữ liệu mẫu/i)).toHaveCount(0)
 })
 
 test('server: ảnh trùng khuôn mặt báo ở phần ảnh, giữ form và không đổi thông tin', async ({ page }, info) => {

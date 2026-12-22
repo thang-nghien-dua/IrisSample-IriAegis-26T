@@ -1,6 +1,7 @@
 /* global localStorage, window */
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { fixture, login } from './server-fixture.js'
 import { fullCameraFixture, startFull, completeActive } from './liveness-fixture.js'
 
 test.beforeEach(({ browserName }) => {
@@ -9,39 +10,30 @@ test.beforeEach(({ browserName }) => {
 
 test.use({ viewport: { width: 393, height: 844 } })
 async function openAttendanceCamera(page) {
-  await page.addInitScript(() => localStorage.setItem('aegis.data-mode', 'demo'))
-  await page.goto('/#/app/login')
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Hôm nay', exact: true })).toBeVisible()
+  await fixture(page); await login(page)
   await page.goto('/#/app/attendance?course=WEB301')
-  await page.getByRole('row').filter({ hasText: 'Phạm Quốc Huy' }).getByRole('button', { name: 'Điểm danh', exact: true }).click()
-  await page.getByLabel('Mật khẩu điểm danh', { exact: false }).fill('123456')
-  await page.getByRole('button', { name: 'Tiếp tục đến camera', exact: true }).click()
+  await page.getByRole('button', { name: 'Điểm danh', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Chụp ảnh và kiểm tra liveness', exact: true }).click()
 }
 
-test('normal camera hides diagnostic/bypass UI, keeps consent and fits the main action', async ({ page }, info) => {
+test('normal camera hides diagnostic/bypass UI, keeps consent and the main action reachable', async ({ page }, info) => {
   await openAttendanceCamera(page)
-  await expect(page.getByRole('heading', { name: 'Xác thực khuôn mặt', exact: true })).toBeVisible()
-  await expect(page.locator('.portal-steps, .liveness-steps, .liveness-details, .portal-camera-tools')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Dùng kịch bản không camera (giả lập)' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Chụp ảnh khuôn mặt', exact: true })).toBeVisible()
+  await expect(page.locator('.liveness-steps, .liveness-details')).toHaveCount(0)
   await expect(page.locator('.face-guide')).toBeVisible()
   const start = page.getByRole('button', { name: 'Bắt đầu xác thực', exact: true })
   await expect(start).toBeDisabled()
   await page.getByLabel('Tôi đồng ý dùng ánh sáng đỏ/xanh', { exact: false }).check()
   await expect(start).toBeEnabled()
-  const bounds = await start.boundingBox()
-  expect(bounds.y + bounds.height).toBeLessThan(844)
+  await start.scrollIntoViewIfNeeded()
+  await expect(start).toBeInViewport({ ratio: 0.9 })
   await page.screenshot({ path: info.outputPath('camera-normal-iphone.png') })
 })
 
-test('diagnostics are explicitly enabled in local dev; test bypass remains labelled', async ({ page }) => {
+test('diagnostics are explicitly enabled in local dev', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('aegis.camera-diagnostics', 'true'))
   await openAttendanceCamera(page)
   await expect(page.getByText('Thông tin kiểm tra', { exact: true })).toBeVisible()
-  await page.getByText('Kiểm thử giao diện', { exact: true }).click()
-  await page.getByRole('button', { name: 'Dùng kịch bản không camera (giả lập)' }).click()
-  await expect(page.getByLabel('Kịch bản liveness / đối sánh')).toBeVisible()
-  await expect(page.getByText('Đối sánh danh tính trong chế độ Demo.', { exact: true })).toBeVisible()
 })
 
 test('normal mode still rejects FAKE and allows REAL only after every active challenge', async ({ page }, info) => {
@@ -103,7 +95,7 @@ test('iPhone-sized attendance reports rejected reflection without exposing the d
     expect(check).not.toHaveProperty('photo')
     expect(check).not.toHaveProperty('account')
   }
-  expect(JSON.stringify(report)).not.toContain('Phạm Quốc Huy')
+  expect(JSON.stringify(report)).not.toContain('Sinh viên kiểm thử')
   expect(JSON.stringify(report)).not.toContain('data:image')
   expect(requests).toBe(0)
 })

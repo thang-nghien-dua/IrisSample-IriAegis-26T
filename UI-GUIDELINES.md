@@ -2,9 +2,9 @@
 
 Phiên bản nền 0.1 · Trưởng nhóm duy trì · Áp dụng cho các màn hình Web tuần 2.
 
-**Dữ liệu:** `/#/app` hỗ trợ server và dữ liệu mẫu để kiểm thử giao diện. Thành viên dùng `src/server/client.js`, hook tải dữ liệu và component chung cho các màn server. Không lấy password/vector từ localStorage để xác thực server và không dùng kết quả giả lập làm liveness thật.
+**Dữ liệu:** `/#/app` chỉ dùng dữ liệu từ server. Thành viên dùng `src/server/client.js`, hook tải dữ liệu và component chung cho các màn server. Không lấy password/vector từ localStorage để xác thực server và không dùng kết quả giả lập làm liveness thật.
 
-**Quy chuẩn giao diện nghiệp vụ cập nhật:** đọc `DESIGN.md` và `AGENTS.md`. Portal dùng `src/portal/PortalShell.jsx`: trên mobile có header mint và menu trượt từ trái, không có tabbar dưới; từ 768px có sidebar trắng. Các mô tả `AppShell` và breakpoint UI kit trong tài liệu này là mẫu thư viện, không thay thế bố cục portal. CSS sản phẩm dùng `src/portal/mobile-first.css` và `src/portal/workspace-layout.css`; lớp workspace nạp cuối, giữ nhận diện mint/teal và token Android cho cả chế độ demo và server. Không thêm đoạn giải thích dưới mọi tiêu đề hoặc đưa nguyên menu desktop lên đầu mobile.
+**Quy chuẩn giao diện nghiệp vụ cập nhật:** đọc `DESIGN.md` và `AGENTS.md`. Portal dùng `src/portal/PortalShell.jsx`: trên mobile có header mint và menu trượt từ trái, không có tabbar dưới; từ 768px có sidebar trắng. Các mô tả `AppShell` và breakpoint UI kit trong tài liệu này là mẫu thư viện, không thay thế bố cục portal. CSS sản phẩm dùng `src/portal/mobile-first.css` và `src/portal/workspace-layout.css`; lớp workspace nạp cuối, giữ nhận diện mint/teal và token Android. Không thêm đoạn giải thích dưới mọi tiêu đề hoặc đưa nguyên menu desktop lên đầu mobile.
 
 ## 1. Mở bộ mẫu
 
@@ -33,7 +33,7 @@ Lấy địa chỉ Vite in trong terminal và thêm `/#/ui-kit`:
 - `/#/ui-kit/foundation`: bảng màu, typography, khoảng cách, icon và responsive.
 - `/#/ui-kit/guide`: hướng dẫn triển khai ngắn.
 - `/#/camera`: prototype camera gốc.
-- `/` hoặc `/#/app`: ứng dụng nghiệp vụ, có thể chọn server hoặc dữ liệu mẫu.
+- `/` hoặc `/#/app`: ứng dụng nghiệp vụ, kết nối server.
 
 Mẫu sinh viên chỉ dùng để minh họa cách tổ chức UI. Dữ liệu giả nằm trong state và có thể mất khi chuyển trang hoặc tải lại. Mẫu không triển khai đầy đủ nghiệp vụ sinh viên, quan hệ nhiều môn, phân quyền hay đối sánh khuôn mặt; không dùng nó làm đặc tả API. Không nhập thông tin thật.
 
@@ -67,7 +67,8 @@ src/
     AppShell.jsx         # Khung navigation/header/nội dung
     index.js             # Điểm import component
   showcase/              # Ví dụ thao tác và các trang hướng dẫn trực quan
-  portal/                # Các màn nghiệp vụ và domain/store giả lập
+  portal/                # Khung điều hướng, CSS sản phẩm và tiện ích CSV
+  server/                # Các màn nghiệp vụ và client API
   Workspace.jsx          # Chọn portal, camera hoặc UI kit bằng hash
   App.jsx                # Camera hiện tại, giữ cơ chế MediaStream/MediaPipe
 tests/ui/                # Kiểm thử UI kit bằng trình duyệt
@@ -213,7 +214,7 @@ Playwright tự mở Vite ở cổng 5187 và dừng server đó khi xong; cổn
 
 ## Cập nhật đối chiếu Android
 
-Đọc [DOI-CHIEU-ANDROID-WEB.md](DOI-CHIEU-ANDROID-WEB.md) trước khi bổ sung nghiệp vụ. Không dùng màn demo làm đặc tả backend. Danh sách portal dùng `DataTable variant="catalog students"` hoặc `catalog courses` để áp dụng hàng gọn trên mobile. Tên bản ghi mở chi tiết; không thêm nút mũi tên trùng chức năng.
+Đọc [DOI-CHIEU-ANDROID-WEB.md](DOI-CHIEU-ANDROID-WEB.md) trước khi bổ sung nghiệp vụ. Danh sách portal dùng `DataTable variant="catalog students"` hoặc `catalog courses` để áp dụng hàng gọn trên mobile. Tên bản ghi mở chi tiết; không thêm nút mũi tên trùng chức năng.
 
 ```jsx
 import { Plus, Edit2 } from '../ui/icons'

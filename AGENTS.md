@@ -15,7 +15,7 @@
 
 - Nhánh phát triển chính là `HuyHoang`; không tự đổi hoặc push `main`. Phạm vi mặc định là FE/UIUX; không sửa backend, DB hoặc model nếu chưa được yêu cầu.
 - Tìm bằng `rg -n`/`rg --files`, đọc vùng code cần sửa. Không đọc lại toàn bộ source, lịch sử hội thoại hoặc tất cả tài liệu để xử lý một việc nhỏ; bỏ qua `node_modules`, `dist`, log và trace khi tìm source.
-- Demo: `src/portal/`; Server: `src/server/`; camera/liveness: `src/liveness/`. API: đọc operation liên quan trong `openapi.yml`; các xung đột đã biết nằm ở `DOI-CHIEU-API-SERVER.md`. Chỉ đọc tài liệu dài khi tác vụ cần tới nó.
+- Màn nghiệp vụ: `src/server/`; khung điều hướng, CSS và CSV: `src/portal/`; camera/liveness: `src/liveness/`. API: đọc operation liên quan trong `openapi.yml`; các xung đột đã biết nằm ở `DOI-CHIEU-API-SERVER.md`. Chỉ đọc tài liệu dài khi tác vụ cần tới nó.
 - Kiểm thử theo ảnh hưởng: tài liệu không đổi hành vi thì chỉ kiểm tra nội dung/diff; logic chạy test liên quan; UI chạy Playwright cho luồng và viewport bị ảnh hưởng, mở screenshot. Chạy toàn bộ Chrome/WebKit ở mốc bàn giao, khi người dùng yêu cầu kiểm tra tổng thể hoặc khi thay đổi dùng chung có phạm vi rộng.
 - Với lần chạy dài, lưu log ra thư mục công cụ ngoài repo, chỉ trả kết quả tổng hợp; khi thất bại đọc đúng lỗi và trace liên quan. Không lặp lại bộ test đã đạt nếu chưa có thay đổi hay nghi vấn mới.
 - Báo cáo ngắn: kết quả, phần thay đổi, kiểm tra và giới hạn còn lại. Phân biệt fixture với API thật, WebKit với iPhone thật. Không in lại nguyên file/spec/log trong trao đổi.

@@ -27,7 +27,7 @@ Về hình thức, bộ token và các hàng danh sách hiện có đã hạn ch
 | Tài khoản | Demo dùng tài khoản/mật khẩu cục bộ, không thể dùng làm xác thực server | Bản server dùng JWT, `/auth/me`, refresh, lỗi 401/403; đổi mật khẩu lần đầu theo `is_first_login`. |
 | Phiên hết hạn / mất mạng | Nếu tự rơi về mock sẽ khiến người dùng tưởng dữ liệu thật đã lưu | Không chuyển sang demo khi API lỗi. Refresh token hết hạn yêu cầu đăng nhập lại; lỗi mạng giữ khả năng thử lại. |
 | Hồ sơ / quản trị viên | YAML chưa có đủ endpoint sửa/xóa/ảnh | Có xem và tạo quản trị viên, đổi mật khẩu của mình; nêu rõ thao tác chưa có API. Không lấy `/sync` để ghi thay. |
-| Backup / mống mắt | Trình duyệt không có khả năng tương đương Android và chưa có API | Giữ luồng mẫu trong chế độ demo; không hiển thị thành chức năng server đã hoàn tất. |
+| Backup / mống mắt | Trình duyệt không có khả năng tương đương Android và chưa có API | Luồng mẫu đã gỡ cùng chế độ demo; không hiển thị thành chức năng server đã hoàn tất. |
 | Mobile / iOS | Menu dài, nhiều lớp khung, vùng thao tác không tập trung | Header gọn, tab dưới có safe area, màn tác vụ một cột; font hệ thống và input 16 px; không thêm khung trang trí. |
 
 Giao diện hiện được rà soát bằng dữ liệu kiểm thử. Danh sách lớn, tên dài, thiết bị có bàn phím thật và camera thật vẫn cần kiểm thử thực địa. Không dùng kết quả Playwright WebKit để khẳng định đã đạt trên iPhone vật lý.
@@ -36,7 +36,7 @@ Giao diện hiện được rà soát bằng dữ liệu kiểm thử. Danh sác
 
 **Server — chế độ mặc định mới:** `/#/app` mở đăng nhập server. Không dùng tài khoản demo cục bộ. Token giữ trong phiên trình duyệt; dữ liệu nghiệp vụ đọc và ghi qua REST. Chức năng được mô tả là planned vẫn gọi đúng endpoint khi người dùng chọn thao tác; nếu server chưa triển khai, hiển thị lỗi và không giả vờ thành công.
 
-**Dữ liệu mẫu:** mở từ cuối màn đăng nhập hoặc trang Kết nối. Đây là bản mock các nghiệp vụ Android, có nhãn Demo. Chuyển qua lại không chuyển dữ liệu mẫu thành dữ liệu server. Ở màn đăng nhập demo có nút Kết nối server nhóm 1.
+**Dữ liệu mẫu:** đã gỡ khỏi Web ngày 22/12/2026. Các nhận xét về demo trong tài liệu này là lịch sử.
 
 Mục tiêu đầy đủ chức năng Android vẫn được giữ trong `DOI-CHIEU-ANDROID-WEB.md`; việc một endpoint chưa có không có nghĩa đã loại chức năng đó khỏi phạm vi. Bản server chưa đạt tương đương hoàn toàn với Android.
 
@@ -79,7 +79,6 @@ Khi nhóm 1 đổi host, sửa `.env.local` rồi khởi động lại Vite:
 ```dotenv
 VITE_API_BASE_URL=/api/v1
 API_PROXY_TARGET=http://DIA_CHI_SERVER:5000
-VITE_DATA_MODE=server
 ```
 
 Hoặc tại màn đăng nhập → Kết nối server, nhập URL API tuyệt đối. Địa chỉ lưu trong trình duyệt sẽ được ưu tiên hơn biến môi trường. Đổi địa chỉ sẽ xóa phiên đang dùng để tránh gửi token sang server mới. URL trực tiếp từ một origin khác cần CORS và HTTPS phù hợp.
@@ -127,11 +126,11 @@ src/server/
   Attendance.jsx     Các bước điểm danh, lịch sử, tổng hợp và xuất CSV
   Jobs.jsx           Upload CSV và theo dõi tác vụ nền
   Operations.jsx     Người nhận/email, hồ sơ, kết nối, danh sách môn đầu trang
-  ServerPortal.jsx   Điều hướng và khung dùng chung với demo
+  ServerPortal.jsx   Điều hướng
   server.css         Bố cục tác vụ theo token, không thêm theme riêng
 ```
 
-Các luồng demo cũ nằm trong `src/portal`; phần camera chung ở `src/App.jsx`. Token/component chung tiếp tục ở `src/ui`. Không copy API call vào từng nút hoặc tự mở thêm MediaStream khi tích hợp liveness.
+Khung điều hướng và CSS nằm trong `src/portal`; phần camera chung ở `src/App.jsx`. Token/component chung tiếp tục ở `src/ui`. Không copy API call vào từng nút hoặc tự mở thêm MediaStream khi tích hợp liveness.
 
 ## 8. Kiểm thử và giới hạn xác nhận
 

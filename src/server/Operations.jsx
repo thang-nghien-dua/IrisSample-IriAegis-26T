@@ -6,7 +6,6 @@ import { useResource } from './hooks.js'
 import { queryString } from './client.js'
 import { ResourceState, RequestError, ServerConfirm, Unavailable } from './common.jsx'
 import { ConnectionForm } from './Auth.jsx'
-import { changeMode } from './config.js'
 import { SubjectPicker } from './SubjectPicker.jsx'
 import { JobProgress } from './Jobs.jsx'
 import { changePasswordBody, reportBody } from './contract.js'
@@ -69,7 +68,7 @@ export function ServerProfile({ required = false }) {
 }
 export function ServerSettings() {
   const [jobId, setJobId] = useState(''), [watch, setWatch] = useState('')
-  return <><PageHeader title="Kết nối" /><div className="server-narrow"><ConnectionForm /><section className="server-section"><h2>Tra cứu tác vụ</h2><form className="portal-form" onSubmit={e => { e.preventDefault(); setWatch(jobId.trim()) }}><Field label="Mã tác vụ CSV / email" value={jobId} required onChange={e => setJobId(e.target.value)} /><Button variant="secondary" type="submit">Xem tiến độ</Button></form>{watch && <JobProgress id={watch} />}</section><section className="server-section"><h2>Dữ liệu mẫu</h2><Button variant="secondary" onClick={() => changeMode('demo')}>Chuyển sang dữ liệu mẫu</Button></section></div></>
+  return <><PageHeader title="Kết nối" /><div className="server-narrow"><ConnectionForm /><section className="server-section"><h2>Tra cứu tác vụ</h2><form className="portal-form" onSubmit={e => { e.preventDefault(); setWatch(jobId.trim()) }}><Field label="Mã tác vụ CSV / email" value={jobId} required onChange={e => setJobId(e.target.value)} /><Button variant="secondary" type="submit">Xem tiến độ</Button></form>{watch && <JobProgress id={watch} />}</section></div></>
 }
 export function ServerHome() {
   const resource = useResource('/subjects' + queryString({ limit: 5, offset: 0 }))
