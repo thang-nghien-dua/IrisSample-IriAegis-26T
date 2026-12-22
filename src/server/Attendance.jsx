@@ -149,7 +149,7 @@ export function ServerAttendance({ params }) {
               }}
             >
               <SearchField
-                placeholder="Tìm sinh viên trong môn…"
+                placeholder="Tìm sinh viên…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />

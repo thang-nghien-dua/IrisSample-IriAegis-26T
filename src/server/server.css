@@ -145,6 +145,18 @@
 .portal-layout .server-search > .ui-button {
   flex: none;
 }
+@media (max-width: 479px) {
+  /* Điểm danh giữ một hàng để danh sách lớp hiện sớm. */
+  .portal-layout :not(.attendance-workspace) > .server-search {
+    flex-wrap: wrap;
+  }
+  .portal-layout :not(.attendance-workspace) > .server-search > .ui-search {
+    flex-basis: 100%;
+  }
+  .portal-layout :not(.attendance-workspace) > .server-search > .ui-button {
+    flex: 1;
+  }
+}
 .portal-layout .server-pager {
   display: flex;
   justify-content: space-between;

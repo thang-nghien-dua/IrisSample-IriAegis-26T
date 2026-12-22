@@ -19,22 +19,23 @@ test('trang đăng nhập chỉ có chế độ Server, không còn lối vào d
 
 async function preview(page) { await fixture(page); await serverLogin(page) }
 
-test('MB-01 hiển thị đủ gợi ý tìm sinh viên trên máy tính bảng và desktop', async ({ page }, info) => {
+test('MB-01 hiển thị đủ gợi ý trong ô tìm cạnh nút Tìm kiếm', async ({ page }, info) => {
   await preview(page)
-  await page.goto('/#/app/students')
-  const search = page.getByPlaceholder('Tìm mã hoặc tên sinh viên…')
-  // Ở 360/390px màn Server hiện còn cắt gợi ý vì nút Tìm kiếm nằm cùng hàng; thêm lại khi sửa bố cục.
-  for (const width of [768, 1440]) {
-    await page.setViewportSize({ width, height: 844 })
-    await expect(search).toBeVisible()
-    await expect.poll(() => search.evaluate(input => {
-      const style = getComputedStyle(input)
-      const canvas = input.ownerDocument.createElement('canvas').getContext('2d')
-      canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily
-      return canvas.measureText(input.placeholder).width <=
-        input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-    }), `Gợi ý tìm kiếm bị cắt ở ${width}px`).toBe(true)
-    await page.screenshot({ path: info.outputPath(`students-${width}.png`) })
+  for (const route of ['students', 'courses', 'admins', 'attendance?course=WEB301']) {
+    await page.goto(`/#/app/${route}`)
+    const search = page.locator('.server-search').getByRole('searchbox')
+    for (const width of [390, 360, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect(search).toBeVisible()
+      await expect.poll(() => search.evaluate(input => {
+        const style = getComputedStyle(input)
+        const canvas = input.ownerDocument.createElement('canvas').getContext('2d')
+        canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily
+        return canvas.measureText(input.placeholder).width <=
+          input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      }), `Gợi ý tìm kiếm ở ${route} bị cắt tại ${width}px`).toBe(true)
+      await page.screenshot({ path: info.outputPath(`${route.split('?')[0]}-${width}.png`) })
+    }
   }
 })
 
