@@ -268,6 +268,18 @@ function AttendanceStep({ student, course, date, onBack }) {
   const focus = useStepFocus(step),
     attempt = useRef(null);
   const attemptKey = `aegis.pending-checkin:${api.baseURL}:${actor.admin_id}:${course}:${student.student_id}:${date}`;
+  // Giữ giờ + UUID chỉ khi chưa biết server đã ghi hay chưa (mạng, timeout, 5xx).
+  // Server từ chối rõ ràng (4xx) thì lần sau là lượt mới, lấy giờ mới.
+  function forgetIfRejected(error) {
+    const status = error?.status;
+    if (!(status >= 400 && status < 500) || [408, 409, 425, 429].includes(status)) return;
+    attempt.current = null;
+    try {
+      sessionStorage.removeItem(attemptKey);
+    } catch {
+      /* Không còn bản chốt để xóa. */
+    }
+  }
   function record(image = photo) {
     task.run(async (signal) => {
       if (!image) throw new Error("Chưa có ảnh khuôn mặt để gửi lên server.");
@@ -314,6 +326,7 @@ function AttendanceStep({ student, course, date, onBack }) {
           signal,
         });
       } catch (error) {
+        forgetIfRejected(error);
         if (error.code === "FACE_VERIFICATION_FAILED") {
           const message = String(error.message || "").toLowerCase();
           throw new Error(
@@ -337,7 +350,7 @@ function AttendanceStep({ student, course, date, onBack }) {
           });
         if (error.code === "FACE_NOT_DETECTED")
           throw new Error(
-            "Server không phát hiện được khuôn mặt trong ảnh. Vui lòng chụp lại.",
+            "Không phát hiện được khuôn mặt trong ảnh. Vui lòng chụp lại.",
             { cause: error },
           );
         throw error;
@@ -369,11 +382,17 @@ function AttendanceStep({ student, course, date, onBack }) {
           checkin_time: new Date().toTimeString().slice(0, 8),
           uuid: crypto.randomUUID(),
         };
-      const response = await api.request("/attendance", {
-        method: "POST",
-        body: attendanceBody(attempt.current),
-        signal,
-      });
+      let response;
+      try {
+        response = await api.request("/attendance", {
+          method: "POST",
+          body: attendanceBody(attempt.current),
+          signal,
+        });
+      } catch (error) {
+        forgetIfRejected(error);
+        throw error;
+      }
       const checkin = unwrap(response, "checkin");
       if (
         checkin.student_id !== student.student_id ||

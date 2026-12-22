@@ -91,6 +91,38 @@ test('server: tải ảnh hồ sơ bằng API và gửi ảnh mới cùng thông
   expect(state.violations).toEqual([])
 })
 
+test('server: hồ sơ có photo_path nhưng server báo PHOTO_NOT_FOUND thì hiện Chưa có ảnh, lỗi khác vẫn cho thử lại', async ({ page }, info) => {
+  const state = await fixture(page); await login(page)
+  state.students[0].photo_path = 'mat-file.png'
+  state.photoError = { status: 404, error: { code: 'PHOTO_NOT_FOUND', message: 'Không tìm thấy ảnh sinh viên.' } }
+  await page.goto('/#/app/students/SV001')
+  const profile = page.locator('.server-student-profile')
+  await expect(profile.getByText('Chưa có ảnh', { exact: true })).toBeVisible()
+  await expect(profile.getByRole('alert')).toHaveCount(0)
+
+  await page.getByRole('link', { name: '← Sinh viên' }).click()
+  await page.getByRole('button', { name: 'Sửa SV001', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Cập nhật thông tin' })
+  await expect(dialog.getByText('Chưa có ảnh', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Ảnh hiện tại', { exact: true })).toHaveCount(0)
+  await expect(dialog.getByText('Không tìm thấy ảnh sinh viên.')).toHaveCount(0)
+  await expect(dialog.getByText('Chọn ảnh mới nếu muốn thay ảnh cũ.')).toHaveCount(0)
+  for (const width of [390, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+    if ([390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`student-photo-missing-edit-${width}.png`), animations: 'disabled' })
+  }
+  await dialog.getByRole('button', { name: 'Hủy', exact: true }).click()
+
+  state.photoError = { status: 500, error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi hệ thống nội bộ trên Server.' } }
+  await page.getByRole('button', { name: 'Sửa SV001', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Lỗi hệ thống nội bộ trên Server.')
+  state.photoError = null
+  await dialog.getByRole('button', { name: 'Thử lại', exact: true }).click()
+  await expect(dialog.getByRole('img', { name: 'Ảnh khuôn mặt của SV001' })).toBeVisible()
+  expect(state.violations).toEqual([])
+})
+
 test('server: giảng viên phải chọn môn khi tạo sinh viên từ danh sách chung', async ({ page }, info) => {
   const state = await fixture(page); state.actor.role = 'ADMIN'; await login(page)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -169,6 +201,25 @@ test('server: bấm điểm danh cuối trang mở bước trong viewport, quay 
   const writes = state.writes.filter(row => row.path === '/attendance'); expect(writes).toHaveLength(2); expect(writes[0].body).toEqual(writes[1].body)
   expect(writes[0].body).not.toHaveProperty('photo'); expect(writes[0].body).not.toHaveProperty('liveness')
   await page.getByRole('link', { name: 'Xem lịch sử', exact: true }).click(); await expect(page.getByRole('table', { name: 'Báo cáo server' })).toContainText('SV020')
+})
+
+test('server: server từ chối điểm danh (4xx) thì lần gửi sau là lượt mới, lấy giờ và UUID mới', async ({ page }) => {
+  const state = await fixture(page); await login(page)
+  await page.clock.install({ time: new Date('2026-12-21T16:29:20+07:00') })
+  await page.goto('/#/app/attendance?course=WEB301')
+  const row = page.getByRole('row').filter({ hasText: 'Sinh viên kiểm thử 20' })
+  await row.getByRole('button', { name: 'Điểm danh', exact: true }).click()
+  state.rejectAttendance = { code: 'VALIDATION_ERROR', message: 'Sinh viên chưa ghi danh vào môn này.' }
+  await page.getByRole('button', { name: 'Điểm danh thủ công', exact: true }).click()
+  await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click()
+  await expect(page.getByText('Sinh viên chưa ghi danh vào môn này.')).toBeVisible()
+  await page.clock.fastForward('11:00')
+  await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Đã ghi nhận điểm danh', exact: true })).toBeFocused()
+  const [rejected, saved] = state.writes.filter(write => write.path === '/attendance').map(write => write.body)
+  expect(saved.uuid).not.toBe(rejected.uuid)
+  expect(saved.checkin_time).not.toBe(rejected.checkin_time)
+  expect(state.violations).toEqual([])
 })
 
 test('server: CSV multipart, 202 vẫn chờ job, xem kết quả thật từ phản hồi', async ({ page }) => {

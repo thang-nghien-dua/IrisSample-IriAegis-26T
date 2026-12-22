@@ -27,9 +27,14 @@ if not exist "models\w600k_r50.onnx" (
   echo Tai model nhan dien khuon mat lan dau, khoang 300 MB, vai phut...
   docker run --rm -v "%CD%:/srv" -w /srv python:3.11-slim python scripts/download_models.py || goto :err
 )
-docker build -t nhom3-face . || goto :err
+rem WITH_LANDMARKER=1 + quality-demo.env: bat kiem tra khau trang, kinh ram, che mat cua Nhom 3.
+docker build --build-arg WITH_LANDMARKER=1 -t nhom3-face . || goto :err
+if not exist "models\quality\mn3.onnx" (
+  echo Tai model kiem tra chat luong anh lan dau, khoang 180 MB...
+  docker run --rm -v "%CD%\models:/srv/models" -w /srv nhom3-face python -m scripts.download_quality_models --dir /srv/models/quality || goto :err
+)
 docker rm -f nhom3-face >nul 2>&1
-docker run -d --name nhom3-face --restart unless-stopped -p 127.0.0.1:8001:8000 -e DETECTOR_BACKEND=retinaface -e MATCH_THRESHOLD=0.40 -e VECTOR_TTL_SECONDS=300 -e API_KEY=my-secret-key-2026 -v "%CD%\models:/srv/models:ro" -v "%CD%\data:/srv/data" nhom3-face || goto :err
+docker run -d --name nhom3-face --restart unless-stopped -p 127.0.0.1:8001:8000 --env-file quality-demo.env -e DETECTOR_BACKEND=retinaface -e MATCH_THRESHOLD=0.40 -e VECTOR_TTL_SECONDS=300 -e API_KEY=my-secret-key-2026 -v "%CD%\models:/srv/models:ro" -v "%CD%\data:/srv/data" nhom3-face || goto :err
 
 rem ---------- Liveness (Nhom 4) - cong 8000 ----------
 echo.
@@ -57,9 +62,11 @@ if not exist "server\.git" (
 )
 cd server
 if not exist ".env" copy ".env.example" ".env" >nul
-rem Face-service chay o cong 8001 (cong 8000 danh cho Nhom 4).
-findstr /b /c:"FACE_SERVICE_URL=" ".env" >nul || (echo.& echo FACE_SERVICE_URL=http://host.docker.internal:8001)>> ".env"
-docker compose up --build -d || goto :err
+rem Face-service dung container nhom3-face (cong 8001), khong dung service face-service cua Nhom 1
+rem vi trung cong 8001. Bien moi truong ghi de .env khi compose doc ${FACE_SERVICE_URL:-...}.
+set "FACE_SERVICE_URL=http://host.docker.internal:8001"
+set "FACE_SERVICE_BASE_URL=http://host.docker.internal:8001"
+docker compose up --build -d postgres redis api worker || goto :err
 echo Doi database khoi dong...
 timeout /t 10 >nul
 docker compose exec -T api flask --app "app:create_app()" db upgrade || goto :err

@@ -95,6 +95,12 @@ export async function antiSpoof(image, bbox, options) {
   for (const [key, value] of Object.entries(bboxFields(bbox))) form.append(key, value)
   const data = await group4Request('/api/v1/ai/anti-spoof', { ...options, method: 'POST', form })
   const result = data?.result
+  // Nhóm 4 trả 200 { success: false, has_face: false } khi không dò được mặt (thường do khẩu trang, kính râm, tay che).
+  if (data?.success === false && data?.has_face === false) {
+    const failure = new Error('Không tìm thấy khuôn mặt. Hãy bỏ khẩu trang, kính râm, nhìn thẳng camera và thử lại.')
+    failure.code = 'NO_FACE'
+    throw failure
+  }
   if (data?.success !== true || typeof result?.is_real !== 'boolean' || !score(result.real_score) || !score(result.spoof_score)) throw new Error('API liveness trả kết quả không hợp lệ. Chưa thể xác nhận liveness.')
   return Object.freeze({ kind: 'anti-spoof', status: 'success', result: result.is_real ? 'REAL' : 'FAKE', is_real: result.is_real,
     real_score: round(result.real_score), spoof_score: round(result.spoof_score), threshold_used: null,

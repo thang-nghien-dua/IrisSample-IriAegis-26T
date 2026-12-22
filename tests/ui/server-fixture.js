@@ -67,6 +67,7 @@ export async function fixture(page) {
       return reply(row, 201)
     }
     const photoPath = path.match(/^\/students\/[^/]+\/photo$/)
+    if (photoPath && method === 'GET' && state.photoError) return reply({ error: state.photoError.error }, state.photoError.status)
     if (photoPath) return method === 'GET' ? route.fulfill({ contentType: 'image/png', body: png }) : reply({ message: 'Đã lưu ảnh' })
     if (/^\/students\/[^/]+$/.test(path)) {
       const id = decodeURIComponent(path.split('/').at(-1)), row = state.students.find(row => row.student_id === id)
@@ -79,6 +80,7 @@ export async function fixture(page) {
       state.checkins.push(row); return reply({ checkin: row, created: true }, 201)
     }
     if (path === '/attendance' && method === 'POST') {
+      if (state.rejectAttendance) { const reject = state.rejectAttendance; state.rejectAttendance = null; return reply({ error: reject }, 422) }
       if (state.failAttendance) { state.failAttendance = false; return reply({ error: { message: 'Server đang bận. Vui lòng thử lại.', code: 'TEMPORARY' } }, 503) }
       const row = { ...body, checkin_id: state.checkins.length + 10 }; state.checkins.push(row); return reply(row, 201)
     }

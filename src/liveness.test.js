@@ -30,6 +30,17 @@ test('group 4 v1.2: FAKE là kết luận server; dữ liệu sai kiểu không 
   }
 })
 
+test('group 4: không dò được mặt (khẩu trang) báo Không tìm thấy khuôn mặt, không báo lỗi mạng', async () => {
+  const noFace = { success: false, has_face: false, message: '❌ Không tìm thấy khuôn mặt trong ảnh!' }
+  await assert.rejects(antiSpoof(blob, box, { fetcher: async () => Response.json(noFace) }), error => {
+    assert.equal(error.code, 'NO_FACE')
+    assert.match(error.message, /^Không tìm thấy khuôn mặt/)
+    // FullLivenessCamera đổi lỗi có chữ liveness/API/proxy thành "Kiểm tra kết nối mạng"; câu này không được trúng.
+    assert.doesNotMatch(error.message, /liveness|MiniVision|API|proxy|cổng 8000/i)
+    return true
+  })
+})
+
 test('group 4 v1.2: bbox là tỉ lệ 0..1 của khung gốc', () => {
   assert.deepEqual(normalizeBox({ originX: 216, originY: 256, width: 288, height: 512 }, 720, 1280), { x: 0.3, y: 0.2, w: 0.4, h: 0.4 })
   assert.throws(() => bboxFields({ x: 0.9, y: 0, w: 0.5, h: 0.5 }), /ngoài ảnh/)
