@@ -40,21 +40,23 @@ function readableError(error) {
   } catch { /* giữ nguyên thông báo gốc */ }
   return error
 }
-function StudentPhotoImage({ api, studentId, photoPath, alt, className }) {
-  const [attempt, setAttempt] = useState(0), [image, setImage] = useState({ src: '', error: '' })
+// Server trả 404 PHOTO_NOT_FOUND khi hồ sơ có photo_path nhưng file ảnh không còn: coi như chưa có ảnh.
+function useStudentPhoto(api, studentId, photoPath) {
+  const [attempt, setAttempt] = useState(0), [image, setImage] = useState({ src: '', error: '', missing: false })
   useEffect(() => {
-    if (!photoPath) { setImage({ src: '', error: '' }); return }
+    if (!photoPath) { setImage({ src: '', error: '', missing: false }); return }
     const controller = new AbortController()
     let active = true, objectUrl = ''
-    setImage({ src: '', error: '' })
+    setImage({ src: '', error: '', missing: false })
     api.request(`/students/${encodeURIComponent(studentId)}/photo`, { signal: controller.signal, blob: true })
       .then(blob => {
         objectUrl = URL.createObjectURL(blob)
-        if (active) setImage({ src: objectUrl, error: '' })
+        if (active) setImage({ src: objectUrl, error: '', missing: false })
         else URL.revokeObjectURL(objectUrl)
       })
       .catch(error => {
-        if (active && error.name !== 'AbortError') setImage({ src: '', error: error.message })
+        if (!active || error.name === 'AbortError') return
+        setImage(error.status === 404 && error.code === 'PHOTO_NOT_FOUND' ? { src: '', error: '', missing: true } : { src: '', error: error.message, missing: false })
       })
     return () => {
       active = false
@@ -62,13 +64,20 @@ function StudentPhotoImage({ api, studentId, photoPath, alt, className }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [api, attempt, photoPath, studentId])
-  if (!photoPath) return null
-  if (image.error) return <div className="server-photo-load-error" role="alert"><span>{image.error}</span><Button variant="quiet" onClick={() => setAttempt(value => value + 1)}>Thử lại</Button></div>
-  if (!image.src) return <span className="server-photo-loading" role="status">Đang tải ảnh…</span>
-  return <img className={className} src={image.src} alt={alt} />
+  return { ...image, hasPhoto: Boolean(photoPath) && !image.missing, retry: () => setAttempt(value => value + 1) }
+}
+function StudentPhotoImage({ photo, alt, className }) {
+  if (photo.error) return <div className="server-photo-load-error" role="alert"><span>{photo.error}</span><Button variant="quiet" onClick={photo.retry}>Thử lại</Button></div>
+  if (!photo.src) return <span className="server-photo-loading" role="status">Đang tải ảnh…</span>
+  return <img className={className} src={photo.src} alt={alt} />
+}
+function StudentProfilePhoto({ api, studentId, photoPath, alt }) {
+  const photo = useStudentPhoto(api, studentId, photoPath)
+  return <div className={`server-student-profile-photo${photo.hasPhoto ? ' has-photo' : ''}`}>{photo.hasPhoto ? <StudentPhotoImage photo={photo} alt={alt} className="server-student-profile-image" /> : <><UserCircle size={64} /><span>Chưa có ảnh</span></>}</div>
 }
 function StudentPhotoField({ api, file, onChange, onError, studentId, photoPath }) {
-  const existingPhoto = Boolean(photoPath)
+  const photo = useStudentPhoto(api, studentId, photoPath)
+  const existingPhoto = photo.hasPhoto
   const [capturing, setCapturing] = useState(false), [preview, setPreview] = useState('')
   useEffect(() => {
     if (!file) { setPreview(''); return }
@@ -79,7 +88,7 @@ function StudentPhotoField({ api, file, onChange, onError, studentId, photoPath 
   if (capturing) return <FaceCamera autoStart onCapture={({ blob }) => { onChange(blob); setCapturing(false) }} onCancel={() => setCapturing(false)} />
   return <div className="portal-form server-student-photo-field">
     <h3>Ảnh khuôn mặt</h3>
-    {!preview && <div className="server-student-photo-current">{existingPhoto ? <StudentPhotoImage api={api} studentId={studentId} photoPath={photoPath} alt={`Ảnh khuôn mặt của ${studentId}`} className="server-student-photo-image" /> : <span className="server-student-photo-placeholder"><UserCircle size={48} /></span>}<span>{existingPhoto ? 'Ảnh hiện tại' : 'Chưa có ảnh'}</span></div>}
+    {!preview && <div className="server-student-photo-current">{existingPhoto ? <StudentPhotoImage photo={photo} alt={`Ảnh khuôn mặt của ${studentId}`} className="server-student-photo-image" /> : <span className="server-student-photo-placeholder"><UserCircle size={48} /></span>}<span>{existingPhoto ? 'Ảnh hiện tại' : 'Chưa có ảnh'}</span></div>}
     {preview && <img className="server-photo" src={preview} alt="Ảnh khuôn mặt xem trước" />}
     <div className={`ui-actions${existingPhoto ? ' server-student-photo-controls' : ''}`}><Button type="button" variant="secondary" onClick={() => setCapturing(true)}>{file ? 'Chụp lại' : 'Chụp ảnh'}</Button>{file && <Button type="button" variant="quiet" onClick={() => onChange(null)}>Bỏ ảnh</Button>}</div>
     <Field label="Hoặc chọn ảnh JPEG / PNG" type="file" accept="image/jpeg,image/png" onChange={e => {
@@ -179,7 +188,7 @@ export function ServerDetail({ entity, id, params }) {
       {entity === 'students' ? <>
         <PageHeader title="Thông tin sinh viên" />
         <div className="server-student-profile">
-          <div className={`server-student-profile-photo${row.photo_path ? ' has-photo' : ''}`}>{row.photo_path ? <StudentPhotoImage api={api} studentId={row.student_id || id} photoPath={row.photo_path} alt={`Ảnh khuôn mặt của ${row.full_name || row.student_id || id}`} className="server-student-profile-image" /> : <><UserCircle size={64} /><span>Chưa có ảnh</span></>}</div>
+          <StudentProfilePhoto api={api} studentId={row.student_id || id} photoPath={row.photo_path} alt={`Ảnh khuôn mặt của ${row.full_name || row.student_id || id}`} />
           <dl className="server-student-profile-details">{[
             ['MSSV', row.student_id || id],
             ['Họ tên', row.full_name || 'Chưa cập nhật'],
