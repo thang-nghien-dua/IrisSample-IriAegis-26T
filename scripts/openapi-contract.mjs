@@ -54,7 +54,7 @@ export function requestErrors(method, pathname, { query = new URLSearchParams(),
   for (const [key, value] of query) {
     const parameter = known.find(parameter => parameter.name === key)
     if (!parameter) { errors.push(`Query ngoài đặc tả: ${key}`); continue }
-    const parsed = parameter.schema?.type === 'integer' || parameter.schema?.type === 'number' ? Number(value) : value
+    const parsed = parameter.schema?.type === 'integer' || parameter.schema?.type === 'number' ? Number(value) : parameter.schema?.type === 'boolean' && /^(true|false)$/.test(value) ? value === 'true' : value
     errors.push(...validate(parameter.schema, parsed).map(error => `query.${key}: ${error}`))
   }
   known.filter(parameter => parameter.required && !query.has(parameter.name)).forEach(parameter => errors.push(`Thiếu query ${parameter.name}`))

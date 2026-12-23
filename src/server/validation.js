@@ -81,7 +81,7 @@ export function normalizeTimeSlot(raw) {
   return { value: `${dayLabel} - ${pad(h1)}:${m1} đến ${pad(h2)}:${m2}` };
 }
 
-// Các trạng thái môn server Nhóm 1 đang dùng. Server chưa tự chặn giá trị lạ (BUG-SUB-025).
+// Ba trạng thái môn server Nhóm 1 chấp nhận, giá trị khác trả lỗi 422 (BUG-SUB-025).
 export const SUBJECT_STATUSES = {
   ASSIGNED: "Đã phân công",
   UNASSIGNED: "Chưa phân công",
@@ -115,7 +115,20 @@ export function validateEntity(entity, values) {
     errors.email = "Email không đúng định dạng, ví dụ: ten@truong.edu.vn.";
   if (filled(values.phone) && !PHONE.test(phoneValue(values.phone)))
     errors.phone = "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0 (hoặc +84).";
+  if (text("class_name").length > 100)
+    errors.class_name = "Tên lớp tối đa 100 ký tự.";
+  if (String(values.description ?? "").trim().length > 2000)
+    errors.description = "Mô tả tối đa 2000 ký tự.";
   if (entity === "courses" || entity === "subjects") {
+    if (
+      filled(values.credits) &&
+      !(
+        /^\d+$/.test(text("credits")) &&
+        values.credits >= 1 &&
+        values.credits <= 30
+      )
+    )
+      errors.credits = "Số tín chỉ là số nguyên từ 1 đến 30.";
     for (const key of ["semester_start_date", "semester_end_date"])
       if (filled(values[key])) {
         const error = semesterError(text(key));
@@ -153,6 +166,8 @@ const LABELS = {
   semester_end_date: "Kết thúc học kỳ",
   time_slot: "Lịch học",
   subject_status: "Trạng thái môn",
+  class_name: "Lớp",
+  description: "Mô tả",
 };
 export function validateImportRows(type, rows) {
   const seen = new Map();
@@ -208,4 +223,11 @@ export function photoErrorMessage(error) {
     }
   }
   return message;
+}
+
+// Lỗi khi đăng ký hoặc xác thực khuôn mặt quản trị viên.
+export function adminFaceErrorMessage(error) {
+  if (error?.code === "FACE_ALREADY_REGISTERED")
+    return `Khuôn mặt này đã đăng ký cho quản trị viên ${error.details?.admin_id || "khác"}.`;
+  return photoErrorMessage(error) || error.message;
 }

@@ -2,6 +2,25 @@
 
 Ngày cập nhật: **02/12/2026**. Nguồn chính: `openapi.yml` trong repository; đối chiếu bổ sung với `server/app/routes.py` và `docs/openapi.yml` của repo Nhóm 1. Phạm vi: chế độ **Server** của Web, không dùng các thao tác mock làm bằng chứng kết nối API.
 
+## 0. Cập nhật 23/12/2026: chức năng mới của Nhóm 1
+
+Đối chiếu với `trungkhanh253/Project_HKDN`, nhánh `main`, commit `9906173`. Mục này thay cho các chỗ bên dưới còn ghi 38 operation hoặc ghi chưa có API sao lưu, sửa/xóa/ảnh Admin.
+
+| Chức năng | API | Màn hình |
+|---|---|---|
+| Số tín chỉ (1–30), mô tả môn | `credits`, `description` trong POST/PUT `/subjects` | Form và chi tiết môn |
+| Lớp sinh viên | `class_name` trong POST/PUT `/students` | Form, danh sách, hồ sơ |
+| Sửa, khóa, xóa Admin | PUT, DELETE `/admins/{admin_id}` | Quản trị viên, Hồ sơ của tôi |
+| Khuôn mặt Admin | POST `/admins/{admin_id}/face`, POST `.../face/verify`, GET `.../photo` | Chi tiết quản trị viên, Hồ sơ của tôi |
+| Sao lưu, khôi phục | `/system/backups`, `/system/restore` | Sao lưu & khôi phục (Super Admin) |
+
+- `openapi.yml` được bổ sung các operation và trường trên từ `docs/openapi.yml` của Nhóm 1, thành 50 operation Web; phần cũ giữ nguyên. Không dùng `POST /auth/face-verify` vì `/admins/{admin_id}/face/verify` đã làm được cho chính mình.
+- File sao lưu phải tải về nguyên byte. Đọc rồi ghi lại JSON bằng JavaScript đổi `1.0` thành `1`, server sẽ báo sai `checksum_sha256`.
+- Khôi phục ghi đè bản ghi có trong bản sao lưu, không xóa bản ghi thêm sau đó.
+- Server giới hạn tải lên 16 MB (`MAX_CONTENT_LENGTH_MB`), nên file sao lưu lớn hơn chỉ khôi phục được từ bản lưu trên server.
+- Xác thực khuôn mặt Admin chỉ so khớp ảnh, chưa qua liveness.
+- `tests/ui/server-contract.spec.js` đang hỏng từ trước đợt này (còn theo giao diện cũ), nên không dùng làm bằng chứng cho 50 operation.
+
 ## 1. Kết quả
 
 - Có **38 operation dành cho Web**: một operation là một cặp HTTP method + URL, không phải một màn hình.

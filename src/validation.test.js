@@ -215,3 +215,16 @@ test("trạng thái môn: chỉ nhận giá trị server đang dùng (BUG-SUB-02
     /Dòng 2 – Trạng thái môn/,
   );
 });
+
+test("số tín chỉ, mô tả và lớp theo giới hạn server Nhóm 1", () => {
+  for (const credits of ["", null, 1, "30"])
+    assert.deepEqual(validateEntity("courses", { credits }), {}, credits);
+  for (const credits of ["0", "31", "2.5", "-1", "abc"])
+    assert.ok(validateEntity("courses", { credits }).credits, credits);
+  assert.ok(
+    validateEntity("courses", { description: "a".repeat(2001) }).description,
+  );
+  assert.ok(
+    validateEntity("students", { class_name: "a".repeat(101) }).class_name,
+  );
+});

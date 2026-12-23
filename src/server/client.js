@@ -12,13 +12,13 @@ export function normalizeBaseURL(value) {
 export function createApiClient({ baseURL, fetcher = globalThis.fetch, getTokens, setTokens, onExpired = () => {}, timeout = 20000 }) {
   const base = normalizeBaseURL(baseURL)
   let refreshing
-  async function send(path, { method = 'GET', body, signal, token, blob = false } = {}) {
+  async function send(path, { method = 'GET', body, signal, token, blob = false, file = false, timeout: limit = timeout } = {}) {
     const controller = new AbortController()
     let timedOut = false
     const abort = () => controller.abort(signal?.reason)
     if (signal?.aborted) abort()
     signal?.addEventListener('abort', abort, { once: true })
-    const timer = setTimeout(() => { timedOut = true; controller.abort() }, timeout)
+    const timer = setTimeout(() => { timedOut = true; controller.abort() }, limit)
     try {
       const form = body instanceof FormData
       const response = await fetcher(base + path, { method, signal: controller.signal,
@@ -29,12 +29,15 @@ export function createApiClient({ baseURL, fetcher = globalThis.fetch, getTokens
         if (!/^image\/(jpeg|png)(;|$)/i.test(response.headers.get('content-type') || '')) throw new ApiError('Server chưa trả ảnh JPEG hoặc PNG hợp lệ.', response.status, 'INVALID_RESPONSE')
         return response.blob()
       }
+      // Bản sao lưu phải giữ nguyên từng byte: đọc rồi ghi lại JSON làm đổi 1.0 thành 1 và sai checksum của server.
+      if (response.ok && file) return response.blob()
       const type = response.headers.get('content-type') || ''
       const data = type.includes('json') ? await response.json() : null
       if (!response.ok) {
         const error = data?.error
-        const fallback = response.status === 404 || response.status === 501 ? 'Chức năng này chưa khả dụng trên server đang kết nối.' : response.status === 403 ? 'Bạn không có quyền thực hiện thao tác này.' : `Server trả lỗi ${response.status}. Vui lòng thử lại.`
-        throw new ApiError(typeof error === 'string' ? error : error?.message || data?.message || fallback, response.status, error?.code, error?.details)
+        const missing = response.status === 405 || /^The requested URL was not found/.test(error?.message || '')
+        const fallback = missing || response.status === 404 || response.status === 501 ? 'Chức năng này chưa khả dụng trên server đang kết nối.' : response.status === 403 ? 'Bạn không có quyền thực hiện thao tác này.' : `Server trả lỗi ${response.status}. Vui lòng thử lại.`
+        throw new ApiError(missing ? fallback : typeof error === 'string' ? error : error?.message || data?.message || fallback, response.status, error?.code, error?.details)
       }
       if (!data) throw new ApiError('Server trả dữ liệu không đúng định dạng JSON.', response.status, 'INVALID_RESPONSE')
       return data

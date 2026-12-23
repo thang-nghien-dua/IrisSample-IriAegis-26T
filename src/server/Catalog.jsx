@@ -10,8 +10,7 @@ import {
   PageHeader,
   SearchField,
 } from "../ui";
-import { Edit2, Mail, Phone, Plus, Trash2, UserCircle } from "../ui/icons";
-import { FaceCamera } from "../camera";
+import { Edit2, Mail, Phone, Plus, Trash2 } from "../ui/icons";
 import { useTask } from "./use-task.js";
 import { useServer } from "./Session.jsx";
 import { queryString, unwrap } from "./client.js";
@@ -24,6 +23,8 @@ import {
   Unavailable,
 } from "./common.jsx";
 import { ImportJob } from "./Jobs.jsx";
+import { AdminEditForm, AdminFacePanel } from "./Admins.jsx";
+import { PhotoField, ProfilePhoto } from "./ProfilePhoto.jsx";
 import { entityBody, legacySource, sortValue } from "./contract.js";
 import { SubjectPicker } from "./SubjectPicker.jsx";
 import {
@@ -67,6 +68,7 @@ const fields = {
     ["full_name", "Họ tên", "text", true],
     ["email", "Email", "email"],
     ["phone", "Số điện thoại", "tel"],
+    ["class_name", "Lớp", "text"],
     ["checkin_password", "Mật khẩu điểm danh mới", "password"],
   ],
   courses: [
@@ -77,6 +79,8 @@ const fields = {
     ["subject_status", "Trạng thái môn", "select"],
     ["semester_start_date", "Bắt đầu học kỳ", "date"],
     ["semester_end_date", "Kết thúc học kỳ", "date"],
+    ["credits", "Số tín chỉ", "number"],
+    ["description", "Mô tả", "textarea"],
   ],
   admins: [
     ["full_name", "Họ tên", "text", true],
@@ -97,6 +101,7 @@ function subjectStatusOptions(current) {
     ? [{ value: current, label: `${current} (không hợp lệ)` }, ...options]
     : options;
 }
+const studentPhotoUrl = (id) => `/students/${encodeURIComponent(id)}/photo`;
 function dateInputValue(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
@@ -105,198 +110,6 @@ function dateInputValue(value) {
 function dateApiValue(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
-}
-// Server trả 404 PHOTO_NOT_FOUND khi hồ sơ có photo_path nhưng file ảnh không còn: coi như chưa có ảnh.
-function useStudentPhoto(api, studentId, photoPath) {
-  const [attempt, setAttempt] = useState(0),
-    [image, setImage] = useState({ src: "", error: "", missing: false });
-  useEffect(() => {
-    if (!photoPath) {
-      setImage({ src: "", error: "", missing: false });
-      return;
-    }
-    const controller = new AbortController();
-    let active = true,
-      objectUrl = "";
-    setImage({ src: "", error: "", missing: false });
-    api
-      .request(`/students/${encodeURIComponent(studentId)}/photo`, {
-        signal: controller.signal,
-        blob: true,
-      })
-      .then((blob) => {
-        objectUrl = URL.createObjectURL(blob);
-        if (active) setImage({ src: objectUrl, error: "", missing: false });
-        else URL.revokeObjectURL(objectUrl);
-      })
-      .catch((error) => {
-        if (!active || error.name === "AbortError") return;
-        setImage(
-          error.status === 404 && error.code === "PHOTO_NOT_FOUND"
-            ? { src: "", error: "", missing: true }
-            : { src: "", error: error.message, missing: false },
-        );
-      });
-    return () => {
-      active = false;
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [api, attempt, photoPath, studentId]);
-  return {
-    ...image,
-    hasPhoto: Boolean(photoPath) && !image.missing,
-    retry: () => setAttempt((value) => value + 1),
-  };
-}
-function StudentPhotoImage({ photo, alt, className }) {
-  if (photo.error)
-    return (
-      <div className="server-photo-load-error" role="alert">
-        <span>{photo.error}</span>
-        <Button variant="quiet" onClick={photo.retry}>
-          Thử lại
-        </Button>
-      </div>
-    );
-  if (!photo.src)
-    return (
-      <span className="server-photo-loading" role="status">
-        Đang tải ảnh…
-      </span>
-    );
-  return <img className={className} src={photo.src} alt={alt} />;
-}
-function StudentProfilePhoto({ api, studentId, photoPath, alt }) {
-  const photo = useStudentPhoto(api, studentId, photoPath);
-  return (
-    <div
-      className={`server-student-profile-photo${photo.hasPhoto ? " has-photo" : ""}`}
-    >
-      {photo.hasPhoto ? (
-        <StudentPhotoImage
-          photo={photo}
-          alt={alt}
-          className="server-student-profile-image"
-        />
-      ) : (
-        <>
-          <UserCircle size={64} />
-          <span>Chưa có ảnh</span>
-        </>
-      )}
-    </div>
-  );
-}
-function StudentPhotoField({
-  api,
-  file,
-  onChange,
-  error,
-  onError,
-  studentId,
-  photoPath,
-}) {
-  const photo = useStudentPhoto(api, studentId, photoPath);
-  const existingPhoto = photo.hasPhoto;
-  const [capturing, setCapturing] = useState(false),
-    [preview, setPreview] = useState("");
-  useEffect(() => {
-    if (!file) {
-      setPreview("");
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  const errorRef = useRef(null);
-  useEffect(() => {
-    if (error && !capturing) {
-      errorRef.current?.focus({ preventScroll: true });
-      errorRef.current?.scrollIntoView({ block: "center" });
-    }
-  }, [error, capturing]);
-  if (capturing)
-    return (
-      <FaceCamera
-        autoStart
-        onCapture={({ blob }) => {
-          onChange(blob);
-          setCapturing(false);
-        }}
-        onCancel={() => setCapturing(false)}
-      />
-    );
-  return (
-    <div className="portal-form server-student-photo-field">
-      <h3>Ảnh khuôn mặt</h3>
-      {error && (
-        <div ref={errorRef} tabIndex={-1}>
-          <Notice tone="danger">{error}</Notice>
-        </div>
-      )}
-      {!preview && (
-        <div className="server-student-photo-current">
-          {existingPhoto ? (
-            <StudentPhotoImage
-              photo={photo}
-              alt={`Ảnh khuôn mặt của ${studentId}`}
-              className="server-student-photo-image"
-            />
-          ) : (
-            <span className="server-student-photo-placeholder">
-              <UserCircle size={48} />
-            </span>
-          )}
-          <span>{existingPhoto ? "Ảnh hiện tại" : "Chưa có ảnh"}</span>
-        </div>
-      )}
-      {preview && (
-        <img
-          className="server-photo"
-          src={preview}
-          alt="Ảnh khuôn mặt xem trước"
-        />
-      )}
-      <div
-        className={`ui-actions${existingPhoto ? " server-student-photo-controls" : ""}`}
-      >
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setCapturing(true)}
-        >
-          {file ? "Chụp lại" : "Chụp ảnh"}
-        </Button>
-        {file && (
-          <Button type="button" variant="quiet" onClick={() => onChange(null)}>
-            Bỏ ảnh
-          </Button>
-        )}
-      </div>
-      <Field
-        label="Hoặc chọn ảnh JPEG / PNG"
-        type="file"
-        accept="image/jpeg,image/png"
-        onChange={(e) => {
-          const next = e.target.files?.[0];
-          if (!next) return;
-          if (
-            !["image/jpeg", "image/png"].includes(next.type) ||
-            next.size > 5 * 1024 * 1024
-          ) {
-            onError("Chọn ảnh JPEG/PNG tối đa 5 MB.");
-            return;
-          }
-          onChange(next);
-        }}
-      />
-      {existingPhoto && (
-        <p className="ui-hint">Chọn ảnh mới nếu muốn thay ảnh cũ.</p>
-      )}
-    </div>
-  );
 }
 export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   const { api, actor } = useServer(),
@@ -516,7 +329,11 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                     as: "select",
                     options: subjectStatusOptions(row?.subject_status),
                   }
-                : { type })}
+                : type === "textarea"
+                  ? { as: "textarea", rows: 4, maxLength: 2000 }
+                  : type === "number"
+                    ? { type, min: 1, max: 30, step: 1, inputMode: "numeric" }
+                    : { type })}
               required={required}
               disabled={editing && key === config.key}
               autoFocus={index === 0}
@@ -524,11 +341,9 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
               minLength={
                 type === "password" && entity === "admins" ? 6 : undefined
               }
-              min={
-                key === "semester_end_date"
-                  ? dateInputValue(values.semester_start_date)
-                  : undefined
-              }
+              {...(key === "semester_end_date"
+                ? { min: dateInputValue(values.semester_start_date) }
+                : {})}
               value={
                 type === "date" ? dateInputValue(values[key]) : values[key]
               }
@@ -579,7 +394,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
         )}
       </form>
       {entity === "students" && (
-        <StudentPhotoField
+        <PhotoField
           api={api}
           file={photo}
           onChange={(next) => {
@@ -592,8 +407,9 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
             setPhotoError(message);
             setSavedMessage("");
           }}
-          studentId={row?.student_id}
+          url={studentPhotoUrl(row?.student_id)}
           photoPath={row?.photo_path}
+          alt={`Ảnh khuôn mặt của ${row?.student_id}`}
         />
       )}
     </Dialog>
@@ -779,7 +595,12 @@ export function ServerCatalog({ entity, params }) {
                         {row[config.name] || row[config.key]}
                       </a>
                       <small className="portal-block-muted">
-                        {row[config.key]}
+                        {[
+                          row[config.key],
+                          entity === "students" && row.class_name,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </small>
                     </span>
                   ),
@@ -807,40 +628,49 @@ export function ServerCatalog({ entity, params }) {
                         key: "role",
                         label: "Vai trò",
                         render: (row) => (
-                          <Badge>
-                            {row.role === "SUPER_ADMIN"
-                              ? "Super Admin"
-                              : "Giảng viên"}
-                          </Badge>
+                          <span className="server-admin-badges">
+                            <Badge>
+                              {row.role === "SUPER_ADMIN"
+                                ? "Super Admin"
+                                : "Giảng viên"}
+                            </Badge>
+                            {row.is_active === false && (
+                              <Badge tone="danger">Đã khóa</Badge>
+                            )}
+                          </span>
                         ),
                       },
                     ]
-                  : [
-                      {
-                        key: "actions",
-                        label: "Thao tác",
-                        render: (row) => (
-                          <div className="ui-actions">
-                            <Button
-                              variant="quiet"
-                              icon={Edit2}
-                              aria-label={`Sửa ${row[config.key]}`}
-                              onClick={() => setForm(row)}
-                            >
-                              Sửa
-                            </Button>
-                            <Button
-                              variant="quiet"
-                              icon={Trash2}
-                              aria-label={`Xóa ${row[config.key]}`}
-                              onClick={() => setRemoving(row)}
-                            >
-                              Xóa
-                            </Button>
-                          </div>
-                        ),
-                      },
-                    ]),
+                  : []),
+                {
+                  key: "actions",
+                  label: "Thao tác",
+                  render: (row) => (
+                    <div className="ui-actions">
+                      <Button
+                        variant="quiet"
+                        icon={Edit2}
+                        aria-label={`Sửa ${row[config.key]}`}
+                        onClick={() => setForm(row)}
+                      >
+                        Sửa
+                      </Button>
+                      {/* Server không cho tự xóa tài khoản đang đăng nhập. */}
+                      {!(
+                        entity === "admins" && row.admin_id === actor.admin_id
+                      ) && (
+                        <Button
+                          variant="quiet"
+                          icon={Trash2}
+                          aria-label={`Xóa ${row[config.key]}`}
+                          onClick={() => setRemoving(row)}
+                        >
+                          Xóa
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
               ]}
               empty={
                 <EmptyState
@@ -872,7 +702,18 @@ export function ServerCatalog({ entity, params }) {
           </>
         )}
       </ResourceState>
-      {form && (
+      {form && entity === "admins" && form.admin_id && (
+        <AdminEditForm
+          row={form}
+          onClose={() => setForm(null)}
+          onSaved={() => {
+            setForm(null);
+            setMessage("Đã cập nhật quản trị viên.");
+            resource.reload();
+          }}
+        />
+      )}
+      {form && !(entity === "admins" && form.admin_id) && (
         <ServerEntityForm
           entity={entity}
           row={form[config.key] ? form : null}
@@ -898,7 +739,11 @@ export function ServerCatalog({ entity, params }) {
       {removing && (
         <ServerConfirm
           title={`Xóa ${removing[config.name]}?`}
-          description="Bản ghi sẽ được xóa mềm trên server. Thao tác này khác với bỏ sinh viên khỏi một môn học."
+          description={
+            entity === "admins"
+              ? "Tài khoản này sẽ không đăng nhập được nữa và email không dùng lại được cho tài khoản mới. Các môn đang phụ trách không tự chuyển sang người khác."
+              : "Bản ghi sẽ được xóa mềm trên server. Thao tác này khác với bỏ sinh viên khỏi một môn học."
+          }
           onClose={() => setRemoving(null)}
           onConfirm={async (signal) => {
             await api.request(
@@ -965,9 +810,9 @@ export function ServerDetail({ entity, id, params }) {
                 <>
                   <PageHeader title="Thông tin sinh viên" />
                   <div className="server-student-profile">
-                    <StudentProfilePhoto
+                    <ProfilePhoto
                       api={api}
-                      studentId={row.student_id || id}
+                      url={studentPhotoUrl(row.student_id || id)}
                       photoPath={row.photo_path}
                       alt={`Ảnh khuôn mặt của ${row.full_name || row.student_id || id}`}
                     />
@@ -977,6 +822,7 @@ export function ServerDetail({ entity, id, params }) {
                         ["Họ tên", row.full_name || "Chưa cập nhật"],
                         ["Email", row.email || "Chưa cập nhật"],
                         ["Điện thoại", row.phone || "Chưa cập nhật"],
+                        ["Lớp", row.class_name || "Chưa cập nhật"],
                       ].map(([label, value]) => (
                         <div key={label}>
                           <dt>{label}:</dt>
@@ -992,7 +838,7 @@ export function ServerDetail({ entity, id, params }) {
                     title={row[config.name] || id}
                     description={id}
                     actions={
-                      entity === "courses" && (
+                      entity !== "students" && (
                         <Button
                           icon={Edit2}
                           variant="secondary"
@@ -1011,6 +857,8 @@ export function ServerDetail({ entity, id, params }) {
                           ["instructor_id", "Giảng viên"],
                           ["semester_start_date", "Bắt đầu học kỳ"],
                           ["semester_end_date", "Kết thúc học kỳ"],
+                          ["credits", "Số tín chỉ"],
+                          ["description", "Mô tả"],
                         ]
                       : [
                           ["email", "Email"],
@@ -1031,21 +879,32 @@ export function ServerDetail({ entity, id, params }) {
                           ) : null}
                           {label}
                         </dt>
-                        <dd>{row[key] || "Chưa cập nhật"}</dd>
+                        <dd>
+                          {(key === "date_of_birth"
+                            ? String(row[key] || "").replace(
+                                /^(\d{4})-(\d{2})-(\d{2})$/,
+                                "$3/$2/$1",
+                              )
+                            : row[key]) || "Chưa cập nhật"}
+                        </dd>
                       </div>
                     ))}
                   </dl>
                   {entity === "courses" && <SubjectStudents id={id} />}
                   {entity === "admins" && (
-                    <Unavailable title="Cập nhật hồ sơ">
-                      Đặc tả hiện chưa có API sửa/xóa quản trị viên hoặc ảnh
-                      quản trị viên.
-                      {actor.admin_id === id
-                        ? " Bạn có thể đổi mật khẩu trong Hồ sơ của tôi."
-                        : ""}
-                    </Unavailable>
+                    <AdminFacePanel admin={row} onChanged={resource.reload} />
                   )}
-                  {editing && (
+                  {editing && entity === "admins" && (
+                    <AdminEditForm
+                      row={row}
+                      onClose={() => setEditing(false)}
+                      onSaved={() => {
+                        setEditing(false);
+                        resource.reload();
+                      }}
+                    />
+                  )}
+                  {editing && entity === "courses" && (
                     <ServerEntityForm
                       entity={entity}
                       row={row}
