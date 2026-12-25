@@ -6,14 +6,15 @@ import { useServer } from './Session.jsx'
 import { RequestError } from './common.jsx'
 import { resetBody } from './contract.js'
 
-export function ConnectionForm() {
+export function ConnectionForm({ onChecked }) {
   const { baseURL, configure, api } = useServer(), task = useTask()
   const [url, setURL] = useState(baseURL), [healthy, setHealthy] = useState(false)
   return <form className="portal-form" onSubmit={event => { event.preventDefault(); task.run(async () => configure(url)) }}>
-    <Field label="Địa chỉ API" type="url" required value={url} onChange={event => { setURL(event.target.value); setHealthy(false) }} hint="URL gồm tiền tố /api/v1. Đổi server sẽ kết thúc phiên hiện tại." />
+    <Field label="Địa chỉ API" type="url" required value={url} onChange={event => { setURL(event.target.value); setHealthy(false) }} hint="Nhập địa chỉ API kết thúc bằng /api/v1. Đổi địa chỉ sẽ đăng xuất khỏi phiên hiện tại. Ví dụ server trên máy này: http://localhost:5000/api/v1" />
     <RequestError error={task.error} />
     {healthy && <Notice tone="success">Server hiện tại đã phản hồi kiểm tra kết nối.</Notice>}
-    <div className="ui-actions"><Button type="submit" busy={task.busy}>Lưu địa chỉ</Button><Button variant="secondary" disabled={url !== baseURL} busy={task.busy} onClick={() => task.run(async signal => { await api.request('/health', { public: true, signal }); setHealthy(true) })}>Kiểm tra kết nối</Button></div>
+    <div className="ui-actions"><Button type="submit" busy={task.busy}>Lưu địa chỉ</Button><Button variant="secondary" disabled={url !== baseURL} busy={task.busy} onClick={() => task.run(async signal => { await api.request('/health', { public: true, signal }); setHealthy(true) }).finally(() => onChecked?.())}>Kiểm tra kết nối hiện tại</Button></div>
+    {url !== baseURL && <p className="ui-hint" role="status">Lưu địa chỉ trước khi kiểm tra.</p>}
   </form>
 }
 export default function ServerAuth({ page = 'login' }) {
@@ -33,13 +34,14 @@ export default function ServerAuth({ page = 'login' }) {
   }
   return <div className="aegis-ui portal-auth"><main className="portal-auth-main"><div className="portal-auth-form">
     <a className="portal-auth-brand" href="#/app/login"><img src={logo} alt="" />IriAegis</a>
+    <p className="portal-auth-tagline">Hệ thống quản lý lớp học và điểm danh</p>
     <h1>{forgot ? 'Quên mật khẩu' : reset ? 'Đặt lại mật khẩu' : 'Đăng nhập'}</h1>
     <RequestError error={task.error || sessionError} />
     {sent && <Notice tone="success">{forgot ? `Nếu email tồn tại, mã đặt lại đã được gửi. Mã có hiệu lực ${expires} giây.` : 'Đã cập nhật mật khẩu. Bạn có thể đăng nhập lại.'}</Notice>}
     <form className="portal-form" onSubmit={submit}>
       <Field label={forgot || reset ? 'Email' : 'Email hoặc mã tài khoản'} type={forgot || reset ? 'email' : 'text'} autoComplete="username" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} required />
       {reset && <Field label="Mã đặt lại từ email" value={token} onChange={e => setToken(e.target.value)} required />}
-      {!forgot && <Field label={reset ? 'Mật khẩu mới' : 'Mật khẩu'} type="password" autoComplete={reset ? 'new-password' : 'current-password'} minLength={reset ? 6 : undefined} value={password} onChange={e => setPassword(e.target.value)} required />}
+      {!forgot && <Field label={reset ? 'Mật khẩu mới' : 'Mật khẩu'} type="password" autoComplete={reset ? 'new-password' : 'current-password'} minLength={reset ? 6 : undefined} hint={reset ? 'Tối thiểu 6 ký tự' : undefined} value={password} onChange={e => setPassword(e.target.value)} required />}
       {reset && <Field label="Nhập lại mật khẩu" type="password" autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required />}
       <Button type="submit" busy={task.busy}>{forgot ? 'Gửi yêu cầu đặt lại' : reset ? 'Lưu mật khẩu mới' : 'Đăng nhập'}</Button>
     </form>

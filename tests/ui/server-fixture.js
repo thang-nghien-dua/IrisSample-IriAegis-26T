@@ -142,6 +142,10 @@ export async function fixture(page) {
   })
   return state
 }
+export async function pickSubject(scope, label, id) {
+  await scope.getByLabel(label, { exact: false }).fill(id)
+  await scope.getByRole('option').filter({ hasText: id }).click()
+}
 export async function login(page, identifier = 'hoang@test.local') {
   await page.goto('/#/app/login'); await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible()
   await page.getByLabel(/^Email/).fill(identifier); await page.getByLabel(/^Mật khẩu/).fill('test-password')

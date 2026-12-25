@@ -1,5 +1,5 @@
-import { useEffect, useId, useImperativeHandle, useRef } from 'react'
-import { AlertCircle, CalendarDays, CheckCircle2, Info, LoaderCircle, Search, X } from './icons'
+import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import { AlertCircle, CalendarDays, CheckCircle2, Eye, EyeOff, Info, LoaderCircle, Search, X } from './icons'
 import { animateOverlay, cancelOverlayMotion } from './motion.js'
 import './motion.css'
 
@@ -19,18 +19,21 @@ export function IconButton({ label, icon: Icon, ...props }) {
   return <Button {...props} variant={props.variant || 'quiet'} icon={Icon} aria-label={label} title={label} className="ui-icon-button" />
 }
 
+// Ô mật khẩu luôn ẩn khi mở, mỗi ô có nút hiện/ẩn riêng.
 export function Field({ label, hint, error, as = 'input', options = [], id: providedId, required, className = '', ...props }) {
   const generatedId = useId()
   const id = providedId || generatedId
   const Control = as
   const description = error || hint
   const dateControl = as === 'input' && props.type === 'date'
-  const control = <Control {...props} id={id} required={required} data-ui-autofocus={props.autoFocus || undefined} className="ui-input" aria-invalid={error ? true : undefined} aria-describedby={description ? `${id}-description` : undefined}>
+  const passwordControl = as === 'input' && props.type === 'password'
+  const [revealed, setRevealed] = useState(false)
+  const control = <Control {...props} type={passwordControl && revealed ? 'text' : props.type} {...(passwordControl ? { autoCapitalize: 'none', spellCheck: false } : {})} id={id} required={required} data-ui-autofocus={props.autoFocus || undefined} className="ui-input" aria-invalid={error ? true : undefined} aria-describedby={description ? `${id}-description` : undefined}>
     {as === 'select' ? options.map(option => <option key={option.value} value={option.value}>{option.label}</option>) : undefined}
   </Control>
   return <div className={`ui-field ${className}`}>
     <label htmlFor={id}>{label}{required && <span className="ui-required"> *</span>}</label>
-    {dateControl ? <div className="ui-date-control">{control}<span aria-hidden="true">{props.value ? props.value.split('-').reverse().join('/') : 'dd/mm/yyyy'}<CalendarDays size={18} /></span></div> : control}
+    {dateControl ? <div className="ui-date-control">{control}<span aria-hidden="true">{props.value ? props.value.split('-').reverse().join('/') : 'dd/mm/yyyy'}<CalendarDays size={18} /></span></div> : passwordControl ? <div className="ui-password-control">{control}<button type="button" aria-controls={id} aria-label={revealed ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} title={revealed ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setRevealed(value => !value)}>{revealed ? <EyeOff size={20} /> : <Eye size={20} />}</button></div> : control}
     {description && <p id={`${id}-description`} className={error ? 'ui-field-error' : 'ui-hint'}>{description}</p>}
   </div>
 }

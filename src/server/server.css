@@ -672,3 +672,361 @@
 .portal-layout .server-details dd {
   white-space: pre-line;
 }
+/* Ô chọn môn gộp tìm kiếm và danh sách. */
+.portal-layout .server-subject-picker {
+  position: relative;
+}
+.portal-layout .subject-combobox {
+  position: relative;
+}
+.portal-layout .subject-combobox > .ui-input {
+  padding-right: 40px;
+  text-overflow: ellipsis;
+}
+.portal-layout .subject-combobox > svg {
+  position: absolute;
+  top: 13px;
+  right: 12px;
+  color: var(--ui-muted);
+  transform: rotate(90deg);
+  pointer-events: none;
+}
+.portal-layout .subject-combobox-panel {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-control-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: 0 12px 28px rgb(33 76 69 / 18%);
+}
+/* Trong hộp thoại, danh sách đẩy nội dung xuống thay vì bị cắt ở mép. */
+.portal-layout .ui-dialog .subject-combobox-panel {
+  position: static;
+  margin-top: 4px;
+  box-shadow: none;
+}
+.portal-layout .subject-combobox-panel ul {
+  max-height: 264px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.portal-layout .subject-combobox-panel li {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ui-border);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.portal-layout .subject-combobox-panel li small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.portal-layout .subject-combobox-panel li:hover,
+.portal-layout .subject-combobox-panel li[data-active="true"] {
+  background: var(--ui-accent-bg);
+}
+.portal-layout .subject-combobox-panel li[aria-selected="true"] {
+  font-weight: 650;
+  color: var(--ui-action);
+}
+.portal-layout .subject-combobox-panel p {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.portal-layout .subject-combobox-panel p button {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-action);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.portal-layout .session-schedule {
+  margin: -8px 0 0;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.portal-layout .report-filters {
+  display: grid;
+  gap: 12px 16px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface);
+}
+.portal-layout .report-filters .server-subject-picker {
+  max-width: none;
+}
+.portal-layout .report-filters .portal-filter-grid {
+  margin: 0;
+  gap: 12px;
+}
+.portal-layout .report-filters > .ui-button {
+  justify-self: start;
+}
+@media (min-width: 1024px) {
+  .portal-layout .report-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr) auto;
+    align-items: end;
+  }
+  .portal-layout .report-filters--day {
+    grid-template-columns: minmax(0, 1fr) 220px auto;
+  }
+}
+/* Trang Lớp học. */
+.portal-layout .server-today {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-left: 3px solid var(--ui-action);
+  border-radius: 10px;
+  background: var(--ui-surface);
+}
+.portal-layout .server-today h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.portal-layout .server-today h2 small {
+  margin-left: 6px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.portal-layout .server-today .ui-loading {
+  padding: 16px;
+}
+.portal-layout .server-today ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-layout .server-today li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--ui-border);
+}
+.portal-layout .server-today li:first-child {
+  border-top: 0;
+}
+.portal-layout .server-today time {
+  grid-column: 1;
+  color: var(--ui-action);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.portal-layout .server-today li > div {
+  grid-column: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portal-layout .server-today li small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.portal-layout .server-today li > .ui-button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: #fff;
+}
+.portal-layout .server-course-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.portal-layout .server-course-list article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  overflow-wrap: anywhere;
+}
+.portal-layout .server-course-list article > a:first-child {
+  margin-bottom: 6px;
+}
+.portal-layout .server-course-list h2 {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.portal-layout .server-course-list p {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.portal-layout .server-course-list .ui-button {
+  margin-top: auto;
+}
+.portal-layout .server-course-list p + .ui-button {
+  transform: translateY(6px);
+  margin-bottom: 6px;
+}
+@media (min-width: 640px) {
+  .portal-layout .server-today li {
+    grid-template-columns: 110px minmax(0, 1fr) auto;
+  }
+  .portal-layout .server-today li > div {
+    grid-column: 2;
+  }
+  .portal-layout .server-today li > .ui-button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .portal-layout .server-course-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .portal-layout .server-course-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Danh sách trên máy tính: cố định tỷ lệ cột để tên dài không ép cột email và nút (UX-034, UX-035). */
+@media (min-width: 640px) {
+  .portal-layout .server-directory .ui-table {
+    table-layout: fixed;
+  }
+  .portal-layout .server-directory .ui-table th {
+    white-space: normal;
+  }
+  .portal-layout .server-directory .ui-table th:last-child {
+    width: 116px;
+  }
+  .portal-layout .server-directory .ui-table th:first-child {
+    width: 30%;
+  }
+  .portal-layout .server-directory td[data-column="actions"] .ui-actions {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .portal-layout .server-directory .ui-badge {
+    white-space: normal;
+  }
+}
+@media (min-width: 640px) and (max-width: 1199px) {
+  .portal-layout .server-directory td[data-column="actions"] .ui-button {
+    width: 44px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+}
+@media (min-width: 1200px) {
+  .portal-layout .server-directory .ui-table th:last-child {
+    width: 190px;
+  }
+  .portal-layout .server-directory--students .ui-table th:nth-child(3) {
+    width: 170px;
+  }
+  .portal-layout .server-directory--courses .ui-table th:nth-child(3) {
+    width: 160px;
+  }
+  .portal-layout .server-directory--admins .ui-table th:nth-child(3) {
+    width: 120px;
+  }
+  .portal-layout .server-directory--admins .ui-table th:nth-child(4) {
+    width: 170px;
+  }
+}
+@media (max-width: 639px) {
+  .portal-layout .server-directory .ui-table td[data-column="actions"] {
+    grid-row: 1 / span 4;
+  }
+  .portal-layout .server-directory .ui-table td[data-column="photo"],
+  .portal-layout .server-directory .ui-table td[data-column="subject_status"] {
+    grid-column: 1;
+  }
+  .portal-layout .server-directory .ui-table td[data-column="admin_code"] {
+    grid-column: 1;
+    font-size: 13px;
+    color: var(--ui-muted);
+  }
+}
+.portal-layout .server-text-danger {
+  color: var(--ui-danger);
+}
+.portal-layout .server-photo-hint {
+  margin-top: 24px;
+}
+.portal-layout .server-profile-heading {
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+}
+.aegis-ui .connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.aegis-ui .connection-status::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ui-control-border);
+}
+.aegis-ui .connection-status--online::before {
+  background: var(--ui-success);
+}
+.aegis-ui .connection-status--offline::before {
+  background: var(--ui-danger);
+}
+.portal-layout .portal-env-tag .connection-status {
+  color: var(--ui-text);
+}
+.portal-layout .server-connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+.portal-layout .server-connection small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+@media (min-width: 640px) {
+  .portal-layout .server-job-search {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .portal-layout .server-job-search .ui-field {
+    flex: 1;
+  }
+  .portal-layout .server-job-search > .ui-button {
+    margin-top: 26px;
+  }
+}
+.aegis-ui.portal-auth .portal-auth-brand {
+  margin-bottom: 6px;
+}
+.aegis-ui.portal-auth .portal-auth-tagline {
+  margin-bottom: 32px;
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+.portal-layout .server-profile-heading .server-person-avatar {
+  color: var(--ui-action);
+  font-size: 24px;
+}

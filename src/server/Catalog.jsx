@@ -25,6 +25,14 @@ import {
 import { ImportJob } from "./Jobs.jsx";
 import { AdminEditForm, AdminFacePanel } from "./Admins.jsx";
 import { PhotoField, ProfilePhoto } from "./ProfilePhoto.jsx";
+import EnrollDialog from "./EnrollDialog.jsx";
+import {
+  roleLabel,
+  ROLE_OPTIONS,
+  statusLabel,
+  timeSlotLabel,
+} from "./labels.js";
+import { SubjectCount } from "./SubjectCount.jsx";
 import { entityBody, legacySource, sortValue } from "./contract.js";
 import { SubjectPicker } from "./SubjectPicker.jsx";
 import {
@@ -57,8 +65,8 @@ export const entities = {
     path: "/admins",
     key: "admin_id",
     name: "full_name",
-    label: "Quản trị viên",
-    single: "quản trị viên",
+    label: "Tài khoản & phân quyền",
+    single: "tài khoản",
     detail: "admin",
   },
 };
@@ -101,6 +109,22 @@ function subjectStatusOptions(current) {
     ? [{ value: current, label: `${current} (không hợp lệ)` }, ...options]
     : options;
 }
+// photo_path chỉ cho biết hồ sơ có lưu ảnh, không có nghĩa ảnh đạt kiểm tra khuôn mặt.
+const photoColumn = (rows = []) =>
+  rows.some((row) => "photo_path" in row)
+    ? [
+        {
+          key: "photo",
+          label: "Ảnh",
+          render: (row) =>
+            row.photo_path ? (
+              <Badge tone="success">Có thông tin ảnh</Badge>
+            ) : (
+              <Badge tone="warning">Chưa đăng ký ảnh</Badge>
+            ),
+        },
+      ]
+    : [];
 const studentPhotoUrl = (id) => `/students/${encodeURIComponent(id)}/photo`;
 function dateInputValue(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
@@ -366,7 +390,9 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                     ? `Ví dụ: ${TIME_SLOT_EXAMPLE}. Báo cáo tổng hợp học kỳ dùng lịch này để tính số buổi.`
                     : key === "admin_id"
                       ? "Để trống để server tự sinh mã."
-                      : undefined
+                      : key === "password"
+                        ? "Tối thiểu 6 ký tự"
+                        : undefined
               }
             />
           ))}
@@ -376,10 +402,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
             as="select"
             value={values.role}
             onChange={(e) => setValues({ ...values, role: e.target.value })}
-            options={[
-              { value: "ADMIN", label: "Giảng viên / Admin" },
-              { value: "SUPER_ADMIN", label: "Super Admin" },
-            ]}
+            options={ROLE_OPTIONS}
           />
         )}
         {entity === "admins" && (
@@ -568,8 +591,7 @@ export function ServerCatalog({ entity, params }) {
               }}
               options={[
                 { value: "", label: "Tất cả vai trò" },
-                { value: "ADMIN", label: "Giảng viên / Admin" },
-                { value: "SUPER_ADMIN", label: "Super Admin" },
+                ...ROLE_OPTIONS,
               ]}
             />
           )}
@@ -579,7 +601,7 @@ export function ServerCatalog({ entity, params }) {
         {(data) => (
           <>
             <DataTable
-              variant="server-directory"
+              variant={`server-directory server-directory--${entity}`}
               caption={config.label}
               rowKey={config.key}
               rows={data.items || []}
@@ -596,7 +618,9 @@ export function ServerCatalog({ entity, params }) {
                       </a>
                       <small className="portal-block-muted">
                         {[
-                          row[config.key],
+                          entity === "students"
+                            ? `MSSV: ${row.student_id}`
+                            : row[config.key],
                           entity === "students" && row.class_name,
                         ]
                           .filter(Boolean)
@@ -611,7 +635,7 @@ export function ServerCatalog({ entity, params }) {
                   render: (row) =>
                     entity === "courses" ? (
                       <span>
-                        {row.time_slot || "Chưa cập nhật"}
+                        {timeSlotLabel(row.time_slot)}
                         <small className="portal-block-muted">
                           {row.semester_start_date || row.semester_end_date
                             ? `${row.semester_start_date || "—"} — ${row.semester_end_date || "—"}`
@@ -622,18 +646,34 @@ export function ServerCatalog({ entity, params }) {
                       row.email
                     ),
                 },
+                ...(entity === "courses"
+                  ? [
+                      {
+                        key: "subject_status",
+                        label: "Trạng thái",
+                        render: (row) => (
+                          <Badge>{statusLabel(row.subject_status)}</Badge>
+                        ),
+                      },
+                    ]
+                  : []),
+                ...(entity === "students" ? photoColumn(data.items) : []),
                 ...(entity === "admins"
                   ? [
+                      {
+                        key: "admin_code",
+                        label: "Mã giảng viên",
+                        render: (row) => row.admin_code || "—",
+                      },
                       {
                         key: "role",
                         label: "Vai trò",
                         render: (row) => (
                           <span className="server-admin-badges">
-                            <Badge>
-                              {row.role === "SUPER_ADMIN"
-                                ? "Super Admin"
-                                : "Giảng viên"}
-                            </Badge>
+                            <Badge>{roleLabel(row.role)}</Badge>
+                            {row.is_active === true && (
+                              <Badge tone="success">Hoạt động</Badge>
+                            )}
                             {row.is_active === false && (
                               <Badge tone="danger">Đã khóa</Badge>
                             )}
@@ -660,7 +700,7 @@ export function ServerCatalog({ entity, params }) {
                         entity === "admins" && row.admin_id === actor.admin_id
                       ) && (
                         <Button
-                          variant="quiet"
+                          variant="quiet-danger"
                           icon={Trash2}
                           aria-label={`Xóa ${row[config.key]}`}
                           onClick={() => setRemoving(row)}
@@ -708,7 +748,7 @@ export function ServerCatalog({ entity, params }) {
           onClose={() => setForm(null)}
           onSaved={() => {
             setForm(null);
-            setMessage("Đã cập nhật quản trị viên.");
+            setMessage("Đã cập nhật tài khoản.");
             resource.reload();
           }}
         />
@@ -784,14 +824,15 @@ export function ServerDetail({ entity, id, params }) {
   const resource = useResource(
     forbidden ? null : `${config.path}/${encodeURIComponent(id)}`,
   );
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(false),
+    [rosterVersion, setRosterVersion] = useState(0);
   const back = params.get("return")?.startsWith(`#/app/${entity}`)
     ? params.get("return")
     : `#/app/${entity}`;
   if (forbidden)
     return (
       <Unavailable title="Không có quyền">
-        Bạn không có quyền xem hồ sơ quản trị viên này.
+        Bạn không có quyền xem tài khoản này.
       </Unavailable>
     );
   return (
@@ -831,6 +872,12 @@ export function ServerDetail({ entity, id, params }) {
                       ))}
                     </dl>
                   </div>
+                  {!row.photo_path && (
+                    <p className="ui-hint server-photo-hint">
+                      Chưa đăng ký ảnh. Về danh sách Sinh viên, bấm Sửa rồi chụp
+                      hoặc chọn ảnh khuôn mặt.
+                    </p>
+                  )}
                 </>
               ) : (
                 <>
@@ -850,6 +897,18 @@ export function ServerDetail({ entity, id, params }) {
                     }
                   />
                   <dl className="server-details">
+                    {entity === "courses" && (
+                      <div>
+                        <dt>Sĩ số</dt>
+                        <dd>
+                          <SubjectCount
+                            key={rosterVersion}
+                            id={id}
+                            fallback="Chưa đếm được"
+                          />
+                        </dd>
+                      </div>
+                    )}
                     {(entity === "courses"
                       ? [
                           ["time_slot", "Lịch học"],
@@ -885,12 +944,24 @@ export function ServerDetail({ entity, id, params }) {
                                 /^(\d{4})-(\d{2})-(\d{2})$/,
                                 "$3/$2/$1",
                               )
-                            : row[key]) || "Chưa cập nhật"}
+                            : key === "time_slot"
+                              ? timeSlotLabel(row.time_slot)
+                              : key === "subject_status"
+                                ? statusLabel(row.subject_status)
+                                : key === "role"
+                                  ? roleLabel(row.role)
+                                  : row[key]) || "Chưa cập nhật"}
                         </dd>
                       </div>
                     ))}
                   </dl>
-                  {entity === "courses" && <SubjectStudents id={id} />}
+                  {entity === "courses" && (
+                    <SubjectStudents
+                      id={id}
+                      name={row.subject_name}
+                      onChanged={() => setRosterVersion((value) => value + 1)}
+                    />
+                  )}
                   {entity === "admins" && (
                     <AdminFacePanel admin={row} onChanged={resource.reload} />
                   )}
@@ -925,18 +996,15 @@ export function ServerDetail({ entity, id, params }) {
   );
 }
 
-function SubjectStudents({ id }) {
-  const { api } = useServer(),
-    task = useTask();
+function SubjectStudents({ id, name, onChanged }) {
+  const { api } = useServer();
   const [offset, setOffset] = useState(0),
     [query, setQuery] = useState(""),
     [search, setSearch] = useState(""),
     [enrolling, setEnrolling] = useState(false),
-    [studentId, setStudentId] = useState(""),
     [removing, setRemoving] = useState(null),
     [adding, setAdding] = useState(false),
     [sort, setSort] = useState(""),
-    [status, setStatus] = useState("Enrolled"),
     [importing, setImporting] = useState(false);
   const path = `/subjects/${encodeURIComponent(id)}/students`,
     resource = useResource(
@@ -948,18 +1016,16 @@ function SubjectStudents({ id }) {
           ...(!legacySource ? { sort: sortValue(sort) } : {}),
         }),
     );
+  // Tải lại cả danh sách lẫn sĩ số ở phần tóm tắt môn.
+  const reload = () => {
+    resource.reload();
+    onChanged();
+  };
   return (
     <section className="server-section">
       <div className="portal-section-heading">
         <h2>Sinh viên trong môn</h2>
-        <Button
-          onClick={() => {
-            task.setError("");
-            setEnrolling(true);
-          }}
-        >
-          Ghi danh sinh viên
-        </Button>
+        <Button onClick={() => setEnrolling(true)}>Ghi danh sinh viên</Button>
       </div>
       <div className="ui-actions server-context-actions">
         <a href={`#/app/attendance?course=${encodeURIComponent(id)}`}>
@@ -1027,18 +1093,22 @@ function SubjectStudents({ id }) {
                     <span>
                       {row.full_name}
                       <small className="portal-block-muted">
-                        {row.student_id}
+                        MSSV: {row.student_id}
                       </small>
                     </span>
                   ),
                 },
+                ...photoColumn(data.items),
                 { key: "enrollment_status", label: "Trạng thái ghi danh" },
                 {
                   key: "actions",
                   label: "Ghi danh",
                   render: (row) => (
-                    <Button variant="quiet" onClick={() => setRemoving(row)}>
-                      Bỏ khỏi môn
+                    <Button
+                      variant="quiet-danger"
+                      onClick={() => setRemoving(row)}
+                    >
+                      Hủy ghi danh
                     </Button>
                   ),
                 },
@@ -1049,64 +1119,12 @@ function SubjectStudents({ id }) {
         )}
       </ResourceState>
       {enrolling && (
-        <Dialog
-          open
-          title="Ghi danh vào môn"
-          description={id}
-          onClose={() => {
-            if (!task.busy) setEnrolling(false);
-          }}
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => setEnrolling(false)}
-                disabled={task.busy}
-              >
-                Hủy
-              </Button>
-              <Button type="submit" form="enrollment" busy={task.busy}>
-                Ghi danh
-              </Button>
-            </>
-          }
-        >
-          <form
-            id="enrollment"
-            className="portal-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              task.run(async (signal) => {
-                await api.request(path, {
-                  method: "POST",
-                  body: {
-                    student_id: studentId.trim(),
-                    enrollment_status: status || null,
-                  },
-                  signal,
-                });
-                setEnrolling(false);
-                setStudentId("");
-                resource.reload();
-              });
-            }}
-          >
-            <RequestError error={task.error} />
-            <Field
-              label="Mã sinh viên đã có"
-              autoFocus
-              required
-              value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-            />
-            <Field
-              label="Trạng thái ghi danh"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              hint="Mặc định Enrolled; dùng giá trị thống nhất với server."
-            />
-          </form>
-        </Dialog>
+        <EnrollDialog
+          id={id}
+          path={path}
+          onChanged={reload}
+          onClose={() => setEnrolling(false)}
+        />
       )}
       {adding && (
         <ServerEntityForm
@@ -1115,7 +1133,7 @@ function SubjectStudents({ id }) {
           onClose={() => setAdding(false)}
           onSaved={() => {
             setAdding(false);
-            resource.reload();
+            reload();
           }}
         />
       )}
@@ -1125,22 +1143,23 @@ function SubjectStudents({ id }) {
           initialSubjectId={id}
           onClose={() => {
             setImporting(false);
-            resource.reload();
+            reload();
           }}
         />
       )}
       {removing && (
         <ServerConfirm
-          title={`Bỏ ${removing.full_name || removing.student_id} khỏi môn?`}
-          description="Chỉ hủy ghi danh vào môn này. Hồ sơ sinh viên được giữ lại."
-          actionLabel="Bỏ khỏi môn"
+          title={`Hủy ghi danh ${removing.full_name || removing.student_id}?`}
+          description={`MSSV ${removing.student_id} sẽ không còn trong môn ${name || id} (${id}). Hồ sơ sinh viên được giữ lại.`}
+          actionLabel="Hủy ghi danh"
+          cancelLabel="Quay lại"
           onClose={() => setRemoving(null)}
           onConfirm={async (signal) => {
             await api.request(
               `${path}/${encodeURIComponent(removing.student_id)}`,
               { method: "DELETE", signal },
             );
-            resource.reload();
+            reload();
           }}
         />
       )}

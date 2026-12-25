@@ -3,7 +3,8 @@ import { Button, Dialog, Field, Notice } from "../ui";
 import { FaceCamera } from "../camera";
 import { useServer } from "./Session.jsx";
 import { useTask } from "./use-task.js";
-import { RequestError, Unavailable } from "./common.jsx";
+import { RequestError, ServerConfirm, Unavailable } from "./common.jsx";
+import { roleLabel, ROLE_OPTIONS } from "./labels.js";
 import { adminUpdateBody } from "./contract.js";
 import { PhotoField, ProfilePhoto } from "./ProfilePhoto.jsx";
 import {
@@ -40,7 +41,8 @@ export function AdminEditForm({ row, onSaved, onClose }) {
     password: "",
   }));
   const [repeat, setRepeat] = useState(""),
-    [invalid, setInvalid] = useState({});
+    [invalid, setInvalid] = useState({}),
+    [roleChange, setRoleChange] = useState(null);
   const field = (key) => ({
     value: values[key],
     error: invalid[key] || undefined,
@@ -69,21 +71,26 @@ export function AdminEditForm({ row, onSaved, onClose }) {
       task.setError("Bạn chưa thay đổi thông tin nào.");
       return;
     }
-    task.run(async (signal) => {
-      await api.request(adminUrl(row.admin_id), {
-        method: "PUT",
-        body,
-        signal,
-      });
-      // Đã lưu xong: lỗi khi đọc lại phiên không được báo thành lỗi lưu.
-      if (self) await refreshActor().catch(() => {});
-      onSaved();
+    if (body.role) {
+      setRoleChange(body);
+      return;
+    }
+    task.run((signal) => send(body, signal));
+  }
+  async function send(body, signal) {
+    await api.request(adminUrl(row.admin_id), {
+      method: "PUT",
+      body,
+      signal,
     });
+    // Đã lưu xong: lỗi khi đọc lại phiên không được báo thành lỗi lưu.
+    if (self) await refreshActor().catch(() => {});
+    onSaved();
   }
   return (
     <Dialog
       open
-      title={self ? "Sửa hồ sơ của tôi" : "Sửa quản trị viên"}
+      title={self ? "Sửa hồ sơ của tôi" : "Sửa tài khoản"}
       description={row.admin_id}
       onClose={() => {
         if (!task.busy) onClose();
@@ -138,10 +145,7 @@ export function AdminEditForm({ row, onSaved, onClose }) {
                 ? "Đổi vai trò của chính bạn sẽ kết thúc phiên đăng nhập này."
                 : undefined
             }
-            options={[
-              { value: "ADMIN", label: "Giảng viên / Admin" },
-              { value: "SUPER_ADMIN", label: "Super Admin" },
-            ]}
+            options={ROLE_OPTIONS}
             {...field("role")}
           />
         )}
@@ -165,7 +169,7 @@ export function AdminEditForm({ row, onSaved, onClose }) {
               autoComplete="new-password"
               minLength={6}
               maxLength={128}
-              hint="Để trống nếu giữ mật khẩu cũ."
+              hint="Tối thiểu 6 ký tự. Để trống nếu giữ mật khẩu cũ."
               {...field("password")}
             />
             {values.password && (
@@ -182,6 +186,15 @@ export function AdminEditForm({ row, onSaved, onClose }) {
           </>
         )}
       </form>
+      {roleChange && (
+        <ServerConfirm
+          title={`Đổi vai trò của ${row.full_name || row.admin_id}?`}
+          description={`${row.email}: ${roleLabel(row.role)} → ${roleLabel(roleChange.role)}. ${roleChange.role === "SUPER_ADMIN" ? "Người này sẽ quản lý được mọi tài khoản và khôi phục dữ liệu." : "Người này sẽ không còn quyền quản lý tài khoản và sao lưu."}`}
+          actionLabel="Đổi vai trò"
+          onConfirm={(signal) => send(roleChange, signal)}
+          onClose={() => setRoleChange(null)}
+        />
+      )}
     </Dialog>
   );
 }
@@ -194,7 +207,7 @@ export function AdminFacePanel({ admin, onChanged }) {
   if (registered === undefined)
     return (
       <Unavailable title="Khuôn mặt">
-        Server đang kết nối chưa hỗ trợ khuôn mặt quản trị viên.
+        Server đang kết nối chưa hỗ trợ khuôn mặt của tài khoản.
       </Unavailable>
     );
   return (

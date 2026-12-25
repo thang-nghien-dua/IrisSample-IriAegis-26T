@@ -39,6 +39,8 @@
 .aegis-ui .ui-button--secondary:hover:not(:disabled) { background: var(--ui-canvas); }
 .aegis-ui .ui-button--quiet { background: transparent; color: var(--ui-muted); padding-inline: 8px; }
 .aegis-ui .ui-button--quiet:hover:not(:disabled) { background: var(--ui-accent-bg); color: var(--ui-action); }
+.aegis-ui .ui-button--quiet-danger { background: transparent; color: var(--ui-danger); padding-inline: 8px; }
+.aegis-ui .ui-button--quiet-danger:hover:not(:disabled) { background: var(--ui-danger-bg); }
 .aegis-ui .ui-button--danger { background: var(--ui-danger); }
 .aegis-ui .ui-button--danger:hover:not(:disabled) { background: #872421; }
 .aegis-ui .ui-button:disabled { opacity: .55; cursor: not-allowed; }
@@ -57,6 +59,11 @@
 .aegis-ui .ui-input[aria-invalid='true'] { border-color: var(--ui-danger); }
 .aegis-ui .ui-input:disabled { background: var(--ui-canvas); color: var(--ui-muted); cursor: not-allowed; }
 .aegis-ui textarea.ui-input { resize: vertical; }
+.aegis-ui .ui-password-control { position: relative; }
+.aegis-ui .ui-password-control .ui-input { padding-right: 48px; }
+.aegis-ui .ui-password-control .ui-input::-ms-reveal { display: none; }
+.aegis-ui .ui-password-control button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 100%; min-height: 44px; padding: 0; border: 0; border-radius: var(--ui-radius-md); background: transparent; color: var(--ui-muted); cursor: pointer; }
+.aegis-ui .ui-password-control button:hover { color: var(--ui-action); }
 .aegis-ui .ui-field-error { color: var(--ui-danger); font-size: 12px; }
 .aegis-ui .ui-hint { color: var(--ui-muted); font-size: 12px; line-height: 1.6; }
 .aegis-ui .ui-search { position: relative; min-width: 0; }

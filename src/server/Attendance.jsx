@@ -1,5 +1,7 @@
 import { cameraDiagnosticsEnabled } from "../ui/development.js";
 import { attendanceBody } from "./contract.js";
+import { timeSlotLabel } from "./labels.js";
+import { SubjectCount } from "./SubjectCount.jsx";
 import { SubjectPicker } from "./SubjectPicker.jsx";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -9,6 +11,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  LoadingState,
   PageHeader,
   SearchField,
 } from "../ui";
@@ -23,11 +26,26 @@ import { Pager, RequestError, ResourceState } from "./common.jsx";
 import SessionContext from "../ui/SessionContext.jsx";
 import { Camera, Info, Pencil } from "../ui/icons";
 
+// Tìm không phân biệt hoa thường và dấu tiếng Việt.
+const searchText = (value) =>
+  String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .trim();
+
 export function ServerAttendance({ params }) {
   const [course, setCourse] = useState(params.get("course") || ""),
-    [date, setDate] = useState(today()),
+    [date, setDate] = useState(
+      // Liên kết từ báo cáo mang theo ngày đang xem.
+      /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "")
+        ? params.get("date")
+        : today(),
+    ),
     [query, setQuery] = useState(""),
     [search, setSearch] = useState(""),
+    [filter, setFilter] = useState("all"),
     [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(null),
     [sessionOpen, setSessionOpen] = useState(false);
@@ -35,11 +53,12 @@ export function ServerAttendance({ params }) {
     workflowHash = useRef(""),
     restoreFocus = useRef(false),
     listHeading = useRef(null);
-  const students = useResource(
+  // Tải cả lớp để số đã/chưa ghi nhận và bộ lọc đúng cho mọi trang (UX-019).
+  const students = useAllPages(
     course && !sessionOpen
-      ? `/subjects/${encodeURIComponent(course)}/students` +
-          queryString({ q: search, limit: 25, offset })
+      ? `/subjects/${encodeURIComponent(course)}/students`
       : null,
+    "student_id",
   );
   const subject = useResource(
     course ? `/subjects/${encodeURIComponent(course)}` : null,
@@ -50,12 +69,26 @@ export function ServerAttendance({ params }) {
       : null,
     "checkin_id",
   );
-  const subjectName = subject.data
-    ? unwrap(subject.data, "subject")?.subject_name
-    : "";
+  const subjectRow = subject.data ? unwrap(subject.data, "subject") : null;
+  const subjectName = subjectRow?.subject_name || "";
   const checked = new Map(
     (receipts.data?.items || []).map((row) => [row.student_id, row]),
   );
+  const known = !!receipts.data;
+  const roster = students.data?.items || [];
+  const recorded = roster.filter((row) => checked.has(row.student_id)).length;
+  const keyword = searchText(search);
+  const matches = roster.filter(
+    (row) =>
+      (filter === "all" ||
+        checked.has(row.student_id) === (filter === "recorded")) &&
+      (!keyword ||
+        [row.student_id, row.full_name, row.email].some((value) =>
+          searchText(value).includes(keyword),
+        )),
+  );
+  // Lọc "Chưa ghi nhận" rồi điểm danh xong có thể làm trang cuối trống.
+  const start = offset < matches.length ? offset : 0;
   function restoreList() {
     restoreFocus.current = "waiting";
     setSelected(null);
@@ -120,6 +153,9 @@ export function ServerAttendance({ params }) {
           subtitle={
             course ? `${course} · ${date.split("-").reverse().join("/")}` : ""
           }
+          label={course ? "Đổi buổi học" : "Chọn buổi học"}
+          actionLabel={course ? "Đổi buổi học" : "Chọn"}
+          confirmDisabled={!course || !date}
           onOpenChange={setSessionOpen}
         >
           <SubjectPicker
@@ -129,13 +165,26 @@ export function ServerAttendance({ params }) {
               setOffset(0);
               setSearch("");
               setQuery("");
+              setFilter("all");
             }}
           />
+          {course && (
+            <p className="session-schedule">
+              {subject.loading
+                ? "Đang tải lịch học…"
+                : subject.error || timeSlotLabel(subjectRow?.time_slot)}
+              {" · "}
+              <SubjectCount id={course} fallback="Chưa có sĩ số" />
+            </p>
+          )}
           <Field
             type="date"
             label="Ngày điểm danh"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setOffset(0);
+            }}
           />
         </SessionContext>
         {!sessionOpen && course ? (
@@ -166,77 +215,108 @@ export function ServerAttendance({ params }) {
             <ResourceState resource={students}>
               {(data) => (
                 <>
-                  <p className="attendance-count">
-                    {data.total ?? data.items?.length ?? 0} sinh viên trong môn
-                    {receipts.loading
-                      ? " · Đang tải lượt đã ghi nhận…"
-                      : receipts.data
-                        ? ` · ${checked.size} đã ghi nhận`
-                        : ""}
-                  </p>
-                  <DataTable
-                    rowKey="student_id"
-                    caption="Danh sách điểm danh"
-                    variant="attendance-list attendance-roster"
-                    rows={data.items || []}
-                    columns={[
-                      {
-                        key: "full_name",
-                        label: "Sinh viên",
-                        render: (row) => (
-                          <span>
-                            <strong>{row.full_name || row.student_id}</strong>
-                            <small className="portal-block-muted">
-                              {row.student_id}
-                            </small>
-                          </span>
-                        ),
-                      },
-                      {
-                        key: "actions",
-                        label: "Thao tác",
-                        render: (row) =>
-                          checked.has(row.student_id) ? (
-                            <span className="attendance-receipt">
-                              <span>
-                                Đã ghi nhận
-                                <time>
-                                  {checked.get(row.student_id).checkin_time ||
-                                    "—"}
-                                </time>
-                              </span>
+                  <div
+                    className="attendance-status-filters"
+                    role="group"
+                    aria-label="Lọc theo trạng thái ghi nhận"
+                  >
+                    {[
+                      ["all", "Tất cả", data.total],
+                      ["recorded", "Đã ghi nhận", recorded],
+                      ["missing", "Chưa ghi nhận", data.total - recorded],
+                    ].map(([value, label, count]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={filter === value}
+                        disabled={value !== "all" && !known}
+                        onClick={() => {
+                          setFilter(value);
+                          setOffset(0);
+                        }}
+                      >
+                        {label} ({value === "all" || known ? count : "…"})
+                      </button>
+                    ))}
+                  </div>
+                  {filter !== "all" && receipts.loading && (
+                    <LoadingState label="Đang tải lượt đã ghi nhận…" />
+                  )}
+                  {(filter === "all" || known) && (
+                    <DataTable
+                      rowKey="student_id"
+                      caption="Danh sách điểm danh"
+                      variant="attendance-list attendance-roster"
+                      rows={matches.slice(start, start + 25)}
+                      columns={[
+                        {
+                          key: "full_name",
+                          label: "Sinh viên",
+                          render: (row) => (
+                            <span>
+                              <strong>{row.full_name || row.student_id}</strong>
+                              <small className="portal-block-muted">
+                                MSSV: {row.student_id}
+                              </small>
                             </span>
-                          ) : (
-                            <Button
-                              variant="secondary"
-                              disabled={
-                                !date || receipts.loading || !!receipts.error
-                              }
-                              onClick={(event) => choose(row, event)}
-                            >
-                              Điểm danh
-                            </Button>
                           ),
-                      },
-                    ]}
-                    empty={
-                      <EmptyState
-                        title="Chưa có sinh viên phù hợp"
-                        action={
-                          <a
-                            href={`#/app/courses/${encodeURIComponent(course)}`}
-                          >
-                            Mở danh sách ghi danh
-                          </a>
-                        }
-                      />
-                    }
-                  />
-                  <Pager
-                    total={data.total}
-                    offset={offset}
-                    onChange={setOffset}
-                  />
+                        },
+                        {
+                          key: "actions",
+                          label: "Thao tác",
+                          render: (row) =>
+                            checked.has(row.student_id) ? (
+                              <span className="attendance-receipt">
+                                <span>
+                                  Đã ghi nhận
+                                  <time>
+                                    {checked.get(row.student_id).checkin_time ||
+                                      "—"}
+                                  </time>
+                                </span>
+                              </span>
+                            ) : (
+                              <Button
+                                variant="secondary"
+                                disabled={
+                                  !date || receipts.loading || !!receipts.error
+                                }
+                                onClick={(event) => choose(row, event)}
+                              >
+                                Điểm danh
+                              </Button>
+                            ),
+                        },
+                      ]}
+                      empty={
+                        <EmptyState
+                          title={
+                            filter === "missing" && !keyword && data.total
+                              ? "Cả lớp đã được ghi nhận"
+                              : filter === "recorded" && !keyword && data.total
+                                ? "Chưa có sinh viên nào được ghi nhận"
+                                : "Chưa có sinh viên phù hợp"
+                          }
+                          action={
+                            data.total ? null : (
+                              <a
+                                href={`#/app/courses/${encodeURIComponent(course)}`}
+                              >
+                                Mở danh sách ghi danh
+                              </a>
+                            )
+                          }
+                        />
+                      }
+                    />
+                  )}
+                  {(filter === "all" || known) && (
+                    <Pager
+                      total={matches.length}
+                      offset={start}
+                      onChange={setOffset}
+                    />
+                  )}
                 </>
               )}
             </ResourceState>
@@ -272,7 +352,11 @@ function AttendanceStep({ student, course, date, onBack }) {
   // Server từ chối rõ ràng (4xx) thì lần sau là lượt mới, lấy giờ mới.
   function forgetIfRejected(error) {
     const status = error?.status;
-    if (!(status >= 400 && status < 500) || [408, 409, 425, 429].includes(status)) return;
+    if (
+      !(status >= 400 && status < 500) ||
+      [408, 409, 425, 429].includes(status)
+    )
+      return;
     attempt.current = null;
     try {
       sessionStorage.removeItem(attemptKey);
@@ -566,11 +650,7 @@ function AttendanceStep({ student, course, date, onBack }) {
               >
                 Hủy
               </Button>
-              <Button
-                busy={task.busy}
-                data-ui-autofocus
-                onClick={recordManual}
-              >
+              <Button busy={task.busy} data-ui-autofocus onClick={recordManual}>
                 Xác nhận điểm danh
               </Button>
             </>

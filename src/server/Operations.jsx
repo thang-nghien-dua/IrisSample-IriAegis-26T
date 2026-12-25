@@ -3,9 +3,11 @@ import { Button, DataTable, Dialog, EmptyState, Field, Notice, PageHeader } from
 import { useTask } from './use-task.js'
 import { useServer } from './Session.jsx'
 import { useResource } from './hooks.js'
-import { queryString, unwrap } from './client.js'
+import { unwrap } from './client.js'
 import { ResourceState, RequestError, ServerConfirm } from './common.jsx'
 import { ConnectionForm } from './Auth.jsx'
+import { roleLabel } from './labels.js'
+import { CONNECTION_LABELS } from './use-connection.js'
 import { SubjectPicker } from './SubjectPicker.jsx'
 import { JobProgress } from './Jobs.jsx'
 import { changePasswordBody, reportBody } from './contract.js'
@@ -35,12 +37,13 @@ export function ServerEmail({ params }) {
       finally { resource.reload(); setJob('') }
     })
   }
-  return <>{returnPath?.startsWith('#/app/reports?') && <a className="server-return" href={returnPath}>← Quay lại báo cáo</a>}<PageHeader title="Email báo cáo" /><SubjectPicker value={course} onChange={value => { changeCourse(value); setImporting(false) }} />
+  return <>{returnPath?.startsWith('#/app/reports?') && <a className="server-return" href={returnPath}>← Quay lại báo cáo</a>}<PageHeader title="Gửi báo cáo qua email" /><SubjectPicker value={course} onChange={value => { changeCourse(value); setImporting(false) }} />
+    {!course && <EmptyState title="Chọn môn để gửi báo cáo">Sau khi chọn môn, bạn đặt khoảng ngày, chọn người nhận rồi xem lại trước khi gửi.</EmptyState>}
     {course && <><div className="portal-filter-grid server-date-range"><Field label="Từ ngày" type="date" value={from} onChange={e => { setFrom(e.target.value); setJob('') }} /><Field label="Đến ngày" type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setJob('') }} /></div>
       <div className="portal-section-heading"><h2>Người nhận</h2><div className="ui-actions"><Button variant="secondary" disabled={resource.loading || !!resource.error || task.busy} onClick={() => setImporting(true)}>Nhập CSV</Button><Button variant="secondary" disabled={task.busy} onClick={() => setForm({ email_address: '', recipient_name: '', is_selected: true })}>Thêm người nhận</Button></div></div>
       {recipients.length > 0 && <label className="portal-check"><input type="checkbox" aria-label="Chọn tất cả người nhận" checked={selected.length === recipients.length} ref={node => { if (node) node.indeterminate = selected.length > 0 && selected.length < recipients.length }} disabled={task.busy || resource.loading || !!resource.error} onChange={e => selectRecipients(recipients, e.target.checked)} />Chọn tất cả ({selected.length}/{recipients.length})</label>}
       {task.busy && <p role="status">Đang cập nhật người nhận…</p>}
-      <ResourceState resource={resource}>{data => <DataTable rowKey="email_id" caption="Người nhận báo cáo" rows={data.items || []} columns={[{ key: 'email_address', label: 'Email', render: row => <span><strong>{row.email_address}</strong><small className="portal-block-muted">{row.recipient_name}</small></span> }, { key: 'is_selected', label: 'Nhận báo cáo', render: row => <label className="portal-check"><input type="checkbox" aria-label={`Chọn ${row.email_address}`} checked={row.is_selected ?? true} disabled={task.busy} onChange={e => selectRecipients([row], e.target.checked)} />{(row.is_selected ?? true) ? 'Được chọn' : 'Không chọn'}</label> }, { key: 'actions', label: 'Thao tác', render: row => <div className="ui-actions"><Button variant="quiet" disabled={task.busy} onClick={() => setForm(row)}>Sửa</Button><Button variant="quiet" disabled={task.busy} onClick={() => setRemoving(row)}>Xóa</Button></div> }]} empty={<EmptyState title="Chưa có người nhận" />} />}</ResourceState>
+      <ResourceState resource={resource}>{data => <DataTable rowKey="email_id" caption="Người nhận báo cáo" rows={data.items || []} columns={[{ key: 'email_address', label: 'Email', render: row => <span><strong>{row.email_address}</strong><small className="portal-block-muted">{row.recipient_name}</small></span> }, { key: 'is_selected', label: 'Nhận báo cáo', render: row => <label className="portal-check"><input type="checkbox" aria-label={`Chọn ${row.email_address}`} checked={row.is_selected ?? true} disabled={task.busy} onChange={e => selectRecipients([row], e.target.checked)} />{(row.is_selected ?? true) ? 'Được chọn' : 'Không chọn'}</label> }, { key: 'actions', label: 'Thao tác', render: row => <div className="ui-actions"><Button variant="quiet" disabled={task.busy} onClick={() => setForm(row)}>Sửa</Button><Button variant="quiet-danger" disabled={task.busy} onClick={() => setRemoving(row)}>Xóa</Button></div> }]} empty={<EmptyState title="Chưa có người nhận" />} />}</ResourceState>
       <RequestError error={task.error} />
       <div className="server-section"><p>{selected.length} người nhận được chọn</p><Button disabled={task.busy || resource.loading || !!resource.error || !selected.length || (from && to && from > to) || !!job} onClick={() => { task.setError(''); setPreview(true) }}>Kiểm tra và gửi báo cáo</Button></div>
       {job && <JobProgress id={job} kind="email" />}
@@ -59,34 +62,25 @@ function RecipientForm({ path, row, onSaved, onClose }) {
 }
 export function ServerProfile({ required = false }) {
   const { actor, api, clearSession } = useServer(), task = useTask()
-  const resource = useResource(required ? null : `/admins/${encodeURIComponent(actor.admin_id)}`), [editing, setEditing] = useState(false)
+  const resource = useResource(required ? null : `/admins/${encodeURIComponent(actor.admin_id)}`), [editing, setEditing] = useState(false), [message, setMessage] = useState('')
   // Phản hồi đăng nhập chỉ có vài trường, hồ sơ đầy đủ lấy từ /admins/{id}.
   const profile = resource.data ? unwrap(resource.data, 'admin') : null, row = profile || actor
   const [current, setCurrent] = useState(''), [next, setNext] = useState(''), [repeat, setRepeat] = useState('')
-  return <><PageHeader title={required ? 'Đổi mật khẩu lần đầu' : 'Hồ sơ của tôi'} actions={profile && <Button variant="secondary" onClick={() => setEditing(true)}>Sửa thông tin</Button>} />
-    <dl className="server-details"><div><dt>Họ tên</dt><dd>{row.full_name}</dd></div><div><dt>Email</dt><dd>{row.email}</dd></div>{profile && <div><dt>Điện thoại</dt><dd>{profile.phone || 'Chưa cập nhật'}</dd></div>}<div><dt>Vai trò</dt><dd>{actor.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Giảng viên'}</dd></div></dl>
+  return <><PageHeader title={required ? 'Đổi mật khẩu lần đầu' : 'Hồ sơ của tôi'} actions={profile && <Button variant="secondary" onClick={() => { setMessage(''); setEditing(true) }}>Sửa thông tin</Button>} />
+    {message && <Notice tone="success">{message}</Notice>}
+    <div className="server-person-context server-profile-heading"><span className="server-person-avatar" aria-hidden="true">{(row.full_name || row.email || '?').trim().charAt(0).toUpperCase()}</span><div className="server-person-copy"><strong>{row.full_name}</strong><span>{roleLabel(actor.role)}</span></div></div>
+    <dl className="server-details"><div><dt>Họ tên</dt><dd>{row.full_name}</dd></div><div><dt>Email</dt><dd>{row.email}</dd></div>{profile && <div><dt>Điện thoại</dt><dd>{profile.phone || 'Chưa cập nhật'}</dd></div>}<div><dt>Mã giảng viên</dt><dd>{row.admin_code || 'Chưa cập nhật'}</dd></div><div><dt>Vai trò</dt><dd>{roleLabel(actor.role)}</dd></div></dl>
     <section className="server-section"><h2>Đổi mật khẩu</h2><form className="portal-form server-narrow" onSubmit={e => { e.preventDefault(); task.run(async signal => { if (next !== repeat) throw new Error('Hai mật khẩu mới không khớp.'); await api.request('/auth/change-password', { method: 'POST', signal, body: changePasswordBody(current, next, repeat) }); clearSession() }) }}>
-      <RequestError error={task.error} /><Field label="Mật khẩu hiện tại" type="password" autoComplete="current-password" required value={current} onChange={e => setCurrent(e.target.value)} /><Field label="Mật khẩu mới" type="password" autoComplete="new-password" minLength={6} required value={next} onChange={e => setNext(e.target.value)} /><Field label="Nhập lại mật khẩu mới" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} /><Button type="submit" busy={task.busy}>Đổi mật khẩu và đăng nhập lại</Button>
+      <RequestError error={task.error} /><Field label="Mật khẩu hiện tại" type="password" autoComplete="current-password" required value={current} onChange={e => setCurrent(e.target.value)} /><Field label="Mật khẩu mới" type="password" autoComplete="new-password" minLength={6} hint="Tối thiểu 6 ký tự" required value={next} onChange={e => setNext(e.target.value)} /><Field label="Nhập lại mật khẩu mới" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} /><Button type="submit" busy={task.busy}>Đổi mật khẩu và đăng nhập lại</Button>
     </form></section>
     <RequestError error={resource.error} />
     {profile && <AdminFacePanel admin={profile} onChanged={resource.reload} />}
-    {editing && <AdminEditForm row={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); resource.reload() }} />}
+    {editing && <AdminEditForm row={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setMessage('Đã lưu hồ sơ.'); resource.reload() }} />}
   </>
 }
-export function ServerSettings() {
+export function ServerSettings({ connection }) {
   const [jobId, setJobId] = useState(''), [watch, setWatch] = useState('')
-  return <><PageHeader title="Kết nối" /><div className="server-narrow"><ConnectionForm /><section className="server-section"><h2>Tra cứu tác vụ</h2><form className="portal-form" onSubmit={e => { e.preventDefault(); setWatch(jobId.trim()) }}><Field label="Mã tác vụ CSV / email" value={jobId} required onChange={e => setJobId(e.target.value)} /><Button variant="secondary" type="submit">Xem tiến độ</Button></form>{watch && <JobProgress id={watch} />}</section></div></>
-}
-export function ServerHome() {
-  const resource = useResource('/subjects' + queryString({ limit: 5, offset: 0 }))
-  return <><PageHeader title="Môn học phụ trách" actions={<a href="#/app/courses">Tất cả môn học →</a>} />
-    <ResourceState resource={resource}>{data => <>
-      <div className="server-course-list">{(data.items || []).map(row => <article key={row.subject_id}>
-        <a href={`#/app/courses/${encodeURIComponent(row.subject_id)}`}><h2>{row.subject_name}</h2></a>
-        <p>{row.subject_id} · {row.time_slot || 'Chưa có lịch học'}</p>
-        <a className="ui-button ui-button--secondary" href={`#/app/attendance?course=${encodeURIComponent(row.subject_id)}`}>Mở điểm danh →</a>
-      </article>)}</div>
-      {!data.items?.length && <EmptyState title="Chưa có môn học được phân công" action={<a href="#/app/courses">Xem môn học</a>} />}
-    </>}</ResourceState>
-  </>
+  return <><PageHeader title="Kết nối" /><div className="server-narrow">
+    <p className="server-connection" role="status"><span className={`connection-status connection-status--${connection.status}`}>{CONNECTION_LABELS[connection.status]}</span>{connection.checkedAt && <small>Kiểm tra gần nhất lúc {connection.checkedAt.toLocaleTimeString('vi-VN')}</small>}</p>
+    <ConnectionForm onChecked={connection.check} /><section className="server-section"><h2>Tra cứu tác vụ</h2><form className="portal-form server-job-search" onSubmit={e => { e.preventDefault(); setWatch(jobId.trim()) }}><Field label="Mã tác vụ" hint="Sao chép mã sau khi nhập CSV hoặc gửi báo cáo." value={jobId} required onChange={e => setJobId(e.target.value)} /><Button variant="secondary" type="submit">Xem tiến độ</Button></form>{watch && <JobProgress id={watch} />}</section></div></>
 }
