@@ -30,7 +30,7 @@ export default function PortalShell({ items, activeId, actor, onLogout, children
   }
   const groups = [
     ['Lớp học', ['home', 'courses', 'attendance', 'reports']],
-    ['Quản lý', ['students', 'admins', 'email']],
+    ['Quản lý', ['students', 'admins', 'email', 'backups']],
     ['Tài khoản', ['profile', 'settings']],
   ]
   const groupedLinks = list => groups.map(([label, ids]) => {

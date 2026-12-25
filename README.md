@@ -8,7 +8,7 @@
 
 **Tình huống iPhone người thật không đạt flash:** [báo cáo và hướng thu số đo](BAO-CAO-LIVENESS-IOS.md). Hiện chưa xác nhận bản mới khắc phục trên thiết bị thật. Sau lỗi ánh sáng, bấm **Lưu thông tin lỗi** để tải JSON, kể cả không bật debug. File chứa tối đa 5 lượt trong trang và profile nguồn nhóm 4, không chứa ảnh/video/tài khoản/token. Không tải lại trang giữa các lượt nếu cần đối chiếu. Kết quả cũ với flash toàn màn hình được giữ nguyên trong báo cáo lịch sử.
 
-**Đối chiếu API mới nhất:** [DOI-CHIEU-API-SERVER.md](DOI-CHIEU-API-SERVER.md) — ma trận 38 operation Web, các phần thiếu đã bổ sung, giới hạn và mâu thuẫn trong YAML. Chạy `npm.cmd run audit:api` để xem ma trận.
+**Đối chiếu API mới nhất:** [DOI-CHIEU-API-SERVER.md](DOI-CHIEU-API-SERVER.md) — ma trận operation Web, các phần thiếu đã bổ sung, giới hạn và mâu thuẫn trong YAML. Chạy `npm.cmd run audit:api` để xem ma trận.
 
 **Gửi Nhóm 1 trước khi kết nối thật:** [TRAO-DOI-TICH-HOP-API-NHOM-1.md](TRAO-DOI-TICH-HOP-API-NHOM-1.md) — môi trường, tài khoản/dữ liệu test, hợp đồng cần chốt và thứ tự kiểm thử tích hợp.
 

@@ -3,12 +3,13 @@ import { Button, DataTable, Dialog, EmptyState, Field, Notice, PageHeader } from
 import { useTask } from './use-task.js'
 import { useServer } from './Session.jsx'
 import { useResource } from './hooks.js'
-import { queryString } from './client.js'
-import { ResourceState, RequestError, ServerConfirm, Unavailable } from './common.jsx'
+import { queryString, unwrap } from './client.js'
+import { ResourceState, RequestError, ServerConfirm } from './common.jsx'
 import { ConnectionForm } from './Auth.jsx'
 import { SubjectPicker } from './SubjectPicker.jsx'
 import { JobProgress } from './Jobs.jsx'
 import { changePasswordBody, reportBody } from './contract.js'
+import { AdminEditForm, AdminFacePanel } from './Admins.jsx'
 import RecipientImport from './RecipientImport.jsx'
 
 export function ServerEmail({ params }) {
@@ -58,12 +59,18 @@ function RecipientForm({ path, row, onSaved, onClose }) {
 }
 export function ServerProfile({ required = false }) {
   const { actor, api, clearSession } = useServer(), task = useTask()
+  const resource = useResource(required ? null : `/admins/${encodeURIComponent(actor.admin_id)}`), [editing, setEditing] = useState(false)
+  // Phản hồi đăng nhập chỉ có vài trường, hồ sơ đầy đủ lấy từ /admins/{id}.
+  const profile = resource.data ? unwrap(resource.data, 'admin') : null, row = profile || actor
   const [current, setCurrent] = useState(''), [next, setNext] = useState(''), [repeat, setRepeat] = useState('')
-  return <><PageHeader title={required ? 'Đổi mật khẩu lần đầu' : 'Hồ sơ của tôi'} />
-    <dl className="server-details"><div><dt>Họ tên</dt><dd>{actor.full_name}</dd></div><div><dt>Email</dt><dd>{actor.email}</dd></div><div><dt>Vai trò</dt><dd>{actor.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Giảng viên'}</dd></div></dl>
+  return <><PageHeader title={required ? 'Đổi mật khẩu lần đầu' : 'Hồ sơ của tôi'} actions={profile && <Button variant="secondary" onClick={() => setEditing(true)}>Sửa thông tin</Button>} />
+    <dl className="server-details"><div><dt>Họ tên</dt><dd>{row.full_name}</dd></div><div><dt>Email</dt><dd>{row.email}</dd></div>{profile && <div><dt>Điện thoại</dt><dd>{profile.phone || 'Chưa cập nhật'}</dd></div>}<div><dt>Vai trò</dt><dd>{actor.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Giảng viên'}</dd></div></dl>
     <section className="server-section"><h2>Đổi mật khẩu</h2><form className="portal-form server-narrow" onSubmit={e => { e.preventDefault(); task.run(async signal => { if (next !== repeat) throw new Error('Hai mật khẩu mới không khớp.'); await api.request('/auth/change-password', { method: 'POST', signal, body: changePasswordBody(current, next, repeat) }); clearSession() }) }}>
       <RequestError error={task.error} /><Field label="Mật khẩu hiện tại" type="password" autoComplete="current-password" required value={current} onChange={e => setCurrent(e.target.value)} /><Field label="Mật khẩu mới" type="password" autoComplete="new-password" minLength={6} required value={next} onChange={e => setNext(e.target.value)} /><Field label="Nhập lại mật khẩu mới" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} /><Button type="submit" busy={task.busy}>Đổi mật khẩu và đăng nhập lại</Button>
-    </form></section><Unavailable title="Thông tin hồ sơ">API cập nhật thông tin và ảnh quản trị viên chưa được mô tả. Thông tin ở trên được đọc từ phiên server.</Unavailable>
+    </form></section>
+    <RequestError error={resource.error} />
+    {profile && <AdminFacePanel admin={profile} onChanged={resource.reload} />}
+    {editing && <AdminEditForm row={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); resource.reload() }} />}
   </>
 }
 export function ServerSettings() {

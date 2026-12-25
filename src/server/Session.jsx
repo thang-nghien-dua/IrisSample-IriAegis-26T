@@ -30,6 +30,7 @@ export function ServerProvider({ children }) {
     const account = result.admin || unwrap(await api.request('/auth/me', { signal }), 'admin')
     setActor(account); setSessionError('')
   }
+  async function refreshActor() { setActor(unwrap(await api.request('/auth/me'), 'admin')) }
   function clearSession() { setTokens(null); setActor(null); setSessionError(''); window.location.hash = '/app/login' }
   async function logout(signal) {
     await api.request('/auth/logout', { method: 'POST', signal, body: { refresh_token: tokens.current?.refresh_token } })
@@ -39,5 +40,5 @@ export function ServerProvider({ children }) {
     const next = normalizeBaseURL(value)
     localStorage.setItem('aegis.api-base', next); clearSession(); setBase(next)
   }
-  return <Context.Provider value={{ api, baseURL, configure, actor, restoring, sessionError, login, logout, clearSession }}>{children}</Context.Provider>
+  return <Context.Provider value={{ api, baseURL, configure, actor, restoring, sessionError, login, logout, clearSession, refreshActor }}>{children}</Context.Provider>
 }

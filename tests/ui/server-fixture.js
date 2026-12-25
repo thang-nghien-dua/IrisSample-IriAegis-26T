@@ -6,18 +6,20 @@ import { matchOperation, requestErrors, responseErrors } from '../../scripts/ope
 
 export const actor = { admin_id: 'ADM1', full_name: 'Lê Huy Hoàng', email: 'hoang@test.local', role: 'SUPER_ADMIN', is_first_login: 0 }
 export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgaPj/HwAEggJ/59habAAAAABJRU5ErkJggg==', 'base64')
+// Có số 1.0 và xuống dòng: chỉ giữ nguyên khi Web tải file mà không đọc rồi ghi lại JSON.
+export const BACKUP_FILE = '{\n  "format_version": "1.0",\n  "created_at": "2026-12-22T13:15:00Z",\n  "tables": { "students": [{ "face_embedding": [1.0] }] }\n}'
 export async function fixture(page) {
   await page.addInitScript(() => { localStorage.setItem('aegis.api-base', window.location.origin + '/api/v1') })
   const state = { actor: { ...actor }, writes: [], seen: new Set(), violations: [], checkins: [], failAttendance: false, finishJobs: true, jobResult: null, expireNext: false,
     students: Array.from({ length: 30 }, (_, index) => ({ student_id: `SV${String(index + 1).padStart(3, '0')}`, full_name: `Sinh viên kiểm thử ${String(index + 1).padStart(2, '0')}`, email: `sv${index + 1}@test.local`, phone: '0901234567' })),
     subjects: [{ subject_id: 'WEB301', subject_name: 'Phát triển ứng dụng Web', time_slot: 'Thứ 2 (07:30 - 09:30)', instructor_id: 'ADM1', subject_status: 'ASSIGNED' }],
-    admins: [{ ...actor }], recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
+    admins: [{ ...actor }], backups: [], restored: [], faceVerify: null, recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
   state.memberships.set('WEB301', new Set(state.students.map(row => row.student_id)))
   await page.route('**/api/v1/**', async route => {
     // Group 4 uses the same version suffix under an independent proxy prefix.
     if (new URL(route.request().url()).pathname.startsWith('/liveness-api/')) return route.fallback()
     const request = route.request(), url = new URL(request.url()), path = url.pathname.replace('/api/v1', ''), method = request.method(), multipart = request.headers()['content-type']?.includes('multipart/form-data')
-    const raw = request.postData(), body = request.headers()['content-type']?.includes('json') ? request.postDataJSON() : multipart ? Object.fromEntries([...raw.matchAll(/name="([^"\r\n]+)"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)(?=\r\n--)/g)].map(match => [match[1], match[1] === 'file' ? 'binary' : match[2]])) : undefined
+    const raw = request.postData(), body = request.headers()['content-type']?.includes('json') ? request.postDataJSON() : multipart ? Object.fromEntries([...raw.matchAll(/name="([^"\r\n]+)"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)(?=\r\n--)/g)].map(match => [match[1], ['file', 'image'].includes(match[1]) || (match[1] === 'photo' && path.startsWith('/admins/')) ? 'binary' : match[2]])) : undefined
     const operation = matchOperation(method, path)
     if (operation) state.seen.add(`${method} ${operation.path}`)
     const errors = requestErrors(method, path, { query: url.searchParams, body, multipart })
@@ -91,6 +93,32 @@ export async function fixture(page) {
     if (/^\/checkins\/[^/]+$/.test(path)) { state.checkins = state.checkins.filter(row => String(row.checkin_id) !== path.split('/').at(-1)); return route.fulfill({ status: 204 }) }
     if (path.endsWith('/attendance-summary')) return reply({ subject_id: path.split('/')[2], total_sessions: 1, items: [{ student_id: 'SV001', full_name: 'Sinh viên kiểm thử 01', present_count: 1, absent_count: 0, attendance_rate: 1 }] })
     if (path === '/admins') return reply(pageData(state.admins.filter(row => (state.actor.role === 'SUPER_ADMIN' || row.admin_id === state.actor.admin_id) && (!url.searchParams.get('role') || row.role === url.searchParams.get('role')))))
+    const facePath = path.match(/^\/admins\/([^/]+)\/(photo|face|face\/verify)$/)
+    if (facePath) {
+      const row = state.admins.find(row => row.admin_id === facePath[1])
+      if (facePath[2] === 'photo') return route.fulfill({ contentType: 'image/png', body: png })
+      if (facePath[2] === 'face') { Object.assign(row, { has_face_embedding: true, photo_path: 'admin.png' }); return reply({ status: 'updated', admin: row }) }
+      if (state.faceVerify) return reply({ error: state.faceVerify }, 422)
+      return reply({ verified: true, matched: true, status: 'MATCHED', score: 0.91, threshold: 0.4, message: 'Khớp' })
+    }
+    if (path.startsWith('/admins/') && method !== 'GET') {
+      const row = state.admins.find(row => row.admin_id === path.split('/').at(-1))
+      if (method === 'DELETE') { state.admins = state.admins.filter(item => item !== row); return reply({ status: 'deleted', admin_id: row.admin_id }) }
+      if (body.role === 'ADMIN' && row.role === 'SUPER_ADMIN' && state.admins.filter(item => item.role === 'SUPER_ADMIN').length === 1) return reply({ error: { code: 'LAST_SUPER_ADMIN', message: 'Không thể hạ quyền tài khoản SUPER_ADMIN hoạt động cuối cùng của hệ thống.' } }, 409)
+      Object.assign(row, body); delete row.password; return reply({ status: 'updated', admin: row })
+    }
+    if (path === '/system/backups' && method === 'GET') return reply({ items: state.backups, backups: state.backups, total: state.backups.length })
+    if (path === '/system/backups') {
+      const backup = { backup_id: `bkp_20261222_13150${state.backups.length}_ab12cd`, created_at: '2026-12-22T13:15:00Z', created_by: 'ADM1', note: body.note ?? null, size_bytes: 20480, counts: { students: 30, subjects: 1, admin: 1, checkin_history: 0 } }
+      state.backups.unshift(backup); return reply({ status: 'created', backup }, 201)
+    }
+    const backupPath = path.match(/^\/system\/backups\/([^/]+)(\/restore)?$/)
+    if (backupPath || path === '/system/restore') {
+      if (backupPath && method === 'GET') return route.fulfill({ contentType: 'application/json', body: BACKUP_FILE })
+      if (method === 'DELETE') { state.backups = state.backups.filter(row => row.backup_id !== backupPath[1]); return reply({ status: 'deleted', backup_id: backupPath[1] }) }
+      state.restored.push(backupPath?.[1] || 'file')
+      return reply({ status: 'restored', result: { total_restored: 32, restored_counts: { students: 30, subjects: 1, admin: 1, checkin_history: 0 } } })
+    }
     if (path.startsWith('/admins/')) return reply(state.admins.find(row => row.admin_id === path.split('/').at(-1)) || state.actor)
     const recipientPath = path.match(/^\/subjects\/([^/]+)\/email-recipients(?:\/([^/]+))?$/)
     if (recipientPath) {

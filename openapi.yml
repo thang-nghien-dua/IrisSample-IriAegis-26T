@@ -218,6 +218,18 @@ components:
           type: string
           nullable: true
           example: 30/11/2026
+        credits: &subject_credits
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 30
+          description: Số tín chỉ của môn học
+          example: 3
+        description: &subject_description
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Mô tả chi tiết môn học
         uuid:
           type: string
           format: uuid
@@ -255,6 +267,12 @@ components:
           type: string
           nullable: true
           example: 0912345678
+        class_name:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Lớp sinh hoạt của sinh viên
+          example: 22DTHD1
         photo_path:
           type: string
           nullable: true
@@ -453,6 +471,12 @@ components:
         has_iris:
           type: integer
           default: 0
+        is_active:
+          type: boolean
+          description: Trạng thái hoạt động của tài khoản quản trị viên
+        has_face_embedding:
+          type: boolean
+          description: Cho biết quản trị viên đã đăng ký dữ liệu khuôn mặt 512 chiều hay chưa
         uuid:
           type: string
           format: uuid
@@ -492,6 +516,12 @@ components:
           type: string
           nullable: true
           example: 0912345678
+        class_name: &student_class_name
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Lớp sinh hoạt của sinh viên
+          example: 22DTHD1
         photo_path:
           type: string
           nullable: true
@@ -600,6 +630,7 @@ components:
           type: string
           nullable: true
           example: 0912345678
+        class_name: *student_class_name
         checkin_password: &id004
           type: string
           nullable: true
@@ -616,6 +647,7 @@ components:
         full_name: *id001
         email: *id002
         phone: *id003
+        class_name: *student_class_name
         checkin_password: *id004
     SubjectInput:
       type: object
@@ -630,6 +662,8 @@ components:
         subject_status: *id009
         semester_start_date: *id010
         semester_end_date: *id011
+        credits: *subject_credits
+        description: *subject_description
     SubjectUpdate:
       type: object
       description: Chỉ cập nhật các trường được gửi.
@@ -640,6 +674,8 @@ components:
         subject_status: *id009
         semester_start_date: *id010
         semester_end_date: *id011
+        credits: *subject_credits
+        description: *subject_description
     EnrolledStudent:
       allOf:
       - $ref: '#/components/schemas/StudentPublic'
@@ -1843,6 +1879,755 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Admins
+      summary: Cập nhật thông tin tài khoản Admin / Giảng viên
+      description: >
+        SUPER_ADMIN được cập nhật mọi tài khoản (bao gồm `role`, `is_active`, `password`).
+        ADMIN chỉ được tự cập nhật thông tin cá nhân của chính mình (không được sửa `role`/`is_active`).
+        Không cho phép hạ quyền hoặc vô hiệu hóa tài khoản `SUPER_ADMIN` hoạt động cuối cùng.
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name:
+                  type: string
+                  example: Nguyễn Văn Giảng
+                email:
+                  type: string
+                  format: email
+                  example: lecturer.new@hkdn.edu.vn
+                phone:
+                  type: string
+                  nullable: true
+                  example: '0909876543'
+                date_of_birth:
+                  type: string
+                  nullable: true
+                  example: '1988-05-15'
+                gender:
+                  type: string
+                  nullable: true
+                  example: Nam
+                description:
+                  type: string
+                  nullable: true
+                admin_code:
+                  type: string
+                  nullable: true
+                  example: GV001
+                role:
+                  type: string
+                  enum:
+                  - ADMIN
+                  - SUPER_ADMIN
+                is_active:
+                  type: boolean
+                  example: true
+                password:
+                  type: string
+                  minLength: 6
+                  maxLength: 128
+      responses:
+        '200':
+          description: Cập nhật thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  admin:
+                    $ref: '#/components/schemas/AdminPublic'
+        '400':
+          description: 'Mã lỗi: INVALID_JSON, INVALID_REQUEST.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, MISSING_TOKEN, ACCOUNT_DISABLED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Mã lỗi: ADMIN_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Mã lỗi: EMAIL_CONFLICT, LAST_SUPER_ADMIN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Mã lỗi: VALIDATION_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Admins
+      summary: Xóa mềm tài khoản Admin / Giảng viên
+      description: >
+        Chỉ `SUPER_ADMIN` được quyền xóa mềm tài khoản quản trị viên.
+        Chặn tự xóa tài khoản đang đăng nhập (`400 CANNOT_DELETE_SELF`) và chặn xóa `SUPER_ADMIN`
+        hoạt động cuối cùng (`409 LAST_SUPER_ADMIN`).
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Xóa mềm thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: deleted
+                  message:
+                    type: string
+                  admin_id:
+                    type: string
+                    example: ADM_001
+        '400':
+          description: 'Mã lỗi: CANNOT_DELETE_SELF.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, MISSING_TOKEN, ACCOUNT_DISABLED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Mã lỗi: ADMIN_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Mã lỗi: LAST_SUPER_ADMIN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admins/{admin_id}/face:
+    parameters:
+    - name: admin_id
+      in: path
+      required: true
+      description: Mã tài khoản quản trị viên
+      schema:
+        type: string
+        example: ADM_001
+    post:
+      tags:
+      - Admins
+      summary: Đăng ký hoặc cập nhật ảnh khuôn mặt 512 chiều cho Admin
+      description: >
+        Tải lên ảnh JPEG/PNG (tối đa 5MB) qua `multipart/form-data` (trường `photo` hoặc `image`).
+        Server gọi Face Service trích xuất vector 192D & 512D (model `mbf`), kiểm tra trùng file ảnh (SHA-256)
+        và trùng khuôn mặt trên các tài khoản Admin khác. SUPER_ADMIN được thao tác cho mọi Admin;
+        ADMIN chỉ được đăng ký cho chính mình.
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: Ảnh khuôn mặt JPEG/PNG (tối đa 5MB). Có thể gửi dưới key `image`.
+              required:
+              - photo
+      responses:
+        '200':
+          description: Đăng ký/cập nhật khuôn mặt quản trị viên thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  model:
+                    type: string
+                    example: mbf
+                  admin:
+                    $ref: '#/components/schemas/AdminPublic'
+        '400':
+          description: 'Mã lỗi: INVALID_PHOTO.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, UNAUTHORIZED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Mã lỗi: ADMIN_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Mã lỗi: FACE_ALREADY_REGISTERED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Mã lỗi: INVALID_FACE_IMAGE, VALIDATION_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 'Mã lỗi: FACE_SERVICE_ERROR, FACE_SERVICE_AUTH_ERROR, FACE_SERVICE_MODEL_MISMATCH.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'Mã lỗi: FACE_SERVICE_UNAVAILABLE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'Mã lỗi: FACE_SERVICE_TIMEOUT.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admins/{admin_id}/photo:
+    parameters:
+    - name: admin_id
+      in: path
+      required: true
+      description: Mã tài khoản quản trị viên
+      schema:
+        type: string
+        example: ADM_001
+    get:
+      tags:
+      - Admins
+      summary: Lấy ảnh khuôn mặt đã đăng ký của Admin
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Tệp ảnh JPEG hoặc PNG của quản trị viên.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, UNAUTHORIZED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Mã lỗi: ADMIN_NOT_FOUND, PHOTO_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admins/{admin_id}/face/verify:
+    parameters:
+    - name: admin_id
+      in: path
+      required: true
+      description: Mã tài khoản quản trị viên
+      schema:
+        type: string
+        example: ADM_001
+    post:
+      tags:
+      - Admins
+      summary: Xác thực khuôn mặt 1:1 (512 chiều) cho Admin
+      description: >
+        Gửi ảnh chụp qua `multipart/form-data` (trường `image` hoặc `photo`) để so khớp 1:1 với vector 512 chiều
+        đã đăng ký của quản trị viên (cùng không gian model `mbf`/`r50`, ngưỡng Cosine Similarity 0.40).
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Ảnh khuôn mặt cần xác thực (JPEG/PNG/WebP). Có thể gửi dưới key `photo`.
+              required:
+              - image
+      responses:
+        '200':
+          description: Xác thực khuôn mặt thành công (khớp).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verified:
+                    type: boolean
+                    example: true
+                  matched:
+                    type: boolean
+                    example: true
+                  status:
+                    type: string
+                    example: MATCHED
+                  admin_id:
+                    type: string
+                    example: ADM_001
+                  score:
+                    type: number
+                    format: float
+                    example: 0.8921
+                  threshold:
+                    type: number
+                    format: float
+                    example: 0.4
+                  threshold_provisional:
+                    type: boolean
+                    example: true
+                  model:
+                    type: string
+                    example: mbf
+                  message:
+                    type: string
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, UNAUTHORIZED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Mã lỗi: ADMIN_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Mã lỗi: MISSING_IMAGE, MISSING_VECTOR_512, MISSING_MODEL_512, FACE_VERIFICATION_FAILED, FACE_NOT_DETECTED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'Mã lỗi: FACE_SERVICE_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'Mã lỗi: FACE_SERVICE_TIMEOUT.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /system/backups:
+    post:
+      tags:
+      - System Backup
+      summary: Tạo bản sao lưu dữ liệu hệ thống (JSON snapshot + SHA-256)
+      description: Chỉ `SUPER_ADMIN` được phép thực hiện. Sao lưu toàn bộ các bảng dữ liệu chính kèm mã kiểm tra toàn vẹn `checksum_sha256`.
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  maxLength: 500
+                  nullable: true
+                  example: Sao lưu định kỳ trước kỳ thi
+      responses:
+        '201':
+          description: Tạo bản sao lưu thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  backup:
+                    type: object
+                    properties:
+                      backup_id:
+                        type: string
+                        example: bkp_20261222_131500_ab12cd
+                      filename:
+                        type: string
+                      format_version:
+                        type: string
+                        example: '1.0'
+                      created_at:
+                        type: string
+                        format: date-time
+                      created_by:
+                        type: string
+                      note:
+                        type: string
+                        nullable: true
+                      size_bytes:
+                        type: integer
+                      checksum_sha256:
+                        type: string
+                      counts:
+                        type: object
+                        additionalProperties:
+                          type: integer
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, MISSING_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Mã lỗi: VALIDATION_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+      - System Backup
+      summary: Liệt kê các bản sao lưu trên máy chủ
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Danh sách metadata các bản sao lưu (mới nhất trước).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                  backups:
+                    type: array
+                    items:
+                      type: object
+                  total:
+                    type: integer
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, MISSING_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /system/backups/{backup_id}:
+    parameters:
+    - name: backup_id
+      in: path
+      required: true
+      description: Mã bản sao lưu (vd bkp_20261222_131500_ab12cd)
+      schema:
+        type: string
+    get:
+      tags:
+      - System Backup
+      summary: Xem hoặc tải về tệp JSON bản sao lưu
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: download
+        in: query
+        required: false
+        description: Truyền `true` hoặc `1` để tải xuống dạng attachment file `.json`.
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: Nội dung JSON bản sao lưu.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, MISSING_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Mã lỗi: BACKUP_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Mã lỗi: INVALID_BACKUP_ID.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - System Backup
+      summary: Xóa một bản sao lưu đã lưu trên máy chủ
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Xóa thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: deleted
+                  message:
+                    type: string
+                  backup_id:
+                    type: string
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, MISSING_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Mã lỗi: BACKUP_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /system/backups/{backup_id}/restore:
+    parameters:
+    - name: backup_id
+      in: path
+      required: true
+      description: Mã bản sao lưu cần khôi phục
+      schema:
+        type: string
+    post:
+      tags:
+      - System Backup
+      summary: Khôi phục dữ liệu từ bản sao lưu đã lưu trên máy chủ
+      description: Chỉ `SUPER_ADMIN`. Xác minh `checksum_sha256` và thực hiện khôi phục nguyên tử trong 1 transaction (rollback toàn bộ nếu lỗi).
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Khôi phục dữ liệu thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: restored
+                  message:
+                    type: string
+                  result:
+                    type: object
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, MISSING_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Mã lỗi: BACKUP_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Mã lỗi: INVALID_BACKUP_FILE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /system/restore:
+    post:
+      tags:
+      - System Backup
+      summary: Khôi phục dữ liệu từ tệp sao lưu JSON tải lên
+      description: Chỉ `SUPER_ADMIN`. Hỗ trợ cả `multipart/form-data` (trường `file`) và `application/json` (truyền trực tiếp JSON snapshot).
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Tệp JSON bản sao lưu tải về từ GET /system/backups/{backup_id}
+              required:
+              - file
+          application/json:
+            schema:
+              type: object
+              description: Nội dung JSON snapshot bản sao lưu.
+      responses:
+        '200':
+          description: Khôi phục thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: restored
+                  message:
+                    type: string
+                  result:
+                    type: object
+        '400':
+          description: 'Mã lỗi: MISSING_FILE, EMPTY_FILE, INVALID_JSON.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'Mã lỗi: INVALID_TOKEN, MISSING_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Mã lỗi: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Mã lỗi: INVALID_BACKUP_FILE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /subjects/{subject_id}/email-recipients:
     parameters:
     - *id019
@@ -2279,6 +3064,10 @@ paths:
                   type: string
                 phone:
                   type: string
+                class_name:
+                  type: string
+                  nullable: true
+                  maxLength: 100
           multipart/form-data:
             schema:
               type: object
@@ -2293,6 +3082,10 @@ paths:
                   type: string
                 phone:
                   type: string
+                class_name:
+                  type: string
+                  nullable: true
+                  maxLength: 100
       responses:
         '200':
           description: Cập nhật thành công

@@ -16,10 +16,10 @@ export function changePasswordBody(current, password, repeat, profile = API_PROF
 }
 export function entityBody(entity, values, { editing = false, role = 'ADMIN', subjectId, repeat, profile = API_PROFILE } = {}) {
   const keys = entity === 'courses'
-    ? ['subject_id', 'subject_name', 'time_slot', 'instructor_id', 'subject_status', 'semester_start_date', 'semester_end_date']
+    ? ['subject_id', 'subject_name', 'time_slot', 'instructor_id', 'subject_status', 'semester_start_date', 'semester_end_date', 'credits', 'description']
     : entity === 'admins'
       ? ['email', 'password', 'full_name', 'admin_id', 'admin_code', 'phone', 'role']
-      : ['student_id', 'full_name', 'email', 'phone', ...(editing ? [] : ['checkin_password', 'subject_id'])]
+      : ['student_id', 'full_name', 'email', 'phone', 'class_name', ...(editing ? [] : ['checkin_password', 'subject_id'])]
   const body = pick(values, keys)
   if (editing) delete body[entity === 'courses' ? 'subject_id' : 'student_id']
   for (const key of ['admin_id', 'admin_code', 'checkin_password', 'subject_id']) if (!nonempty(body[key])) delete body[key]
@@ -27,11 +27,30 @@ export function entityBody(entity, values, { editing = false, role = 'ADMIN', su
     if (role !== 'SUPER_ADMIN') delete body.instructor_id
     else if (!nonempty(body.instructor_id)) delete body.instructor_id
   }
+  // Trường tùy chọn mới của server Nhóm 1: thêm mới thì bỏ ô trống, khi sửa thì gửi null để xóa giá trị cũ.
+  for (const key of ['credits', 'class_name', ...(entity === 'courses' ? ['description'] : [])]) {
+    if (!(key in body)) continue
+    const value = String(body[key] ?? '').trim()
+    if (value) body[key] = key === 'credits' ? Number(value) : value
+    else if (editing) body[key] = null
+    else delete body[key]
+  }
   if (entity === 'admins') {
     body.role ||= 'ADMIN'
     if (profile === 'legacy-source') { body.role = 'ADMIN'; body.confirm_password = repeat; delete body.admin_id }
   }
   if (entity === 'students' && subjectId && !editing) body.subject_id = subjectId
+  return body
+}
+// PUT /admins/{id}: chỉ gửi trường đã đổi; ADMIN gửi role hoặc is_active sẽ bị server từ chối cả yêu cầu.
+export function adminUpdateBody(row, values, role) {
+  const keys = ['full_name', 'email', 'admin_code', 'phone', 'date_of_birth', 'gender', 'description', ...(role === 'SUPER_ADMIN' ? ['role', 'is_active'] : [])]
+  const body = {}
+  for (const key of keys) {
+    const value = typeof values[key] === 'string' ? values[key].trim() || null : values[key]
+    if (value !== undefined && value !== (row[key] ?? null)) body[key] = value
+  }
+  if (values.password) body.password = values.password
   return body
 }
 export function reportBody(from, to) { return Object.fromEntries(Object.entries({ date_from: from, date_to: to }).filter(([, value]) => nonempty(value))) }
