@@ -195,6 +195,15 @@ export function validateImportRows(type, rows) {
   });
 }
 
+// Tổng số dòng hợp lệ và dòng lỗi để hiện trước khi gửi. Một dòng có nhiều lỗi chỉ tính một lần.
+export function importSummary(type, rows) {
+  const problems = validateImportRows(type, rows);
+  const invalid = new Set(
+    problems.map((problem) => problem.slice(0, problem.indexOf(" – "))),
+  ).size;
+  return { total: rows.length, valid: rows.length - invalid, invalid, problems };
+}
+
 // Lỗi liên quan tới ảnh khi thêm/sửa sinh viên. Trả '' nếu lỗi không thuộc phần ảnh.
 export function photoErrorMessage(error) {
   if (error?.code === "FACE_ALREADY_REGISTERED") {
@@ -225,9 +234,9 @@ export function photoErrorMessage(error) {
   return message;
 }
 
-// Lỗi khi đăng ký hoặc xác thực khuôn mặt quản trị viên.
+// Lỗi khi đăng ký hoặc xác thực khuôn mặt của tài khoản.
 export function adminFaceErrorMessage(error) {
   if (error?.code === "FACE_ALREADY_REGISTERED")
-    return `Khuôn mặt này đã đăng ký cho quản trị viên ${error.details?.admin_id || "khác"}.`;
+    return `Khuôn mặt này đã đăng ký cho tài khoản ${error.details?.admin_id || "khác"}.`;
   return photoErrorMessage(error) || error.message;
 }

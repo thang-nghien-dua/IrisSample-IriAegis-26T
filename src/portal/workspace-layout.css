@@ -118,3 +118,19 @@
   .portal-layout .portal-report-summary > div { margin: 0 16px 8px 0; }
   .portal-layout .portal-report-summary dd { margin-left: 8px; }
 }
+
+/* Desktop: tên màn hình, nút thu gọn menu. Điện thoại vẫn dùng menu trượt. */
+.portal-layout .portal-appbar-title { display: none; }
+@media (min-width: 768px) {
+  .portal-layout .portal-appbar { justify-content: space-between; padding-left: 12px; }
+  .portal-layout .portal-appbar-title { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ui-text); font-size: 14px; font-weight: 600; }
+  .portal-layout .portal-appbar-title button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+  .portal-layout .portal-rail-account button b { font-weight: inherit; }
+  .aegis-ui.portal-layout.is-rail-collapsed { grid-template-columns: 76px minmax(0, 1fr); }
+  .is-rail-collapsed .portal-rail > .portal-logo { margin-inline: auto; }
+  .is-rail-collapsed .portal-rail nav a { justify-content: center; padding-inline: 0; }
+  .is-rail-collapsed .portal-rail .portal-logo span, .is-rail-collapsed .portal-rail nav a span, .is-rail-collapsed .portal-rail-account b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .is-rail-collapsed .portal-nav-group > p, .is-rail-collapsed .portal-rail-account > span, .is-rail-collapsed .portal-rail-account > small { display: none; }
+  .is-rail-collapsed .portal-rail-account { align-items: center; padding-inline: 0; }
+  .is-rail-collapsed .portal-rail-account button { justify-content: center; width: 44px; }
+}

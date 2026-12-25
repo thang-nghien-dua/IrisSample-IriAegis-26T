@@ -24,14 +24,14 @@ test('Issue #9 - phát hiện lệch OpenAPI Web và payload tạo tài khoản 
   page.on('request', request => {
     if (new URL(request.url()).pathname === '/api/v1/auth/register') registerBody = request.postDataJSON()
   })
-  await page.getByRole('button', { name: 'Thêm quản trị viên', exact: true }).click()
+  await page.getByRole('button', { name: 'Thêm tài khoản', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Họ tên', { exact: false }).fill('Giảng viên Kiểm Thử')
   await dialog.getByLabel('Email', { exact: false }).fill('issue9.teacher@test.local')
   await dialog.getByLabel('Mã giảng viên', { exact: false }).fill('GV_ISSUE9')
   await dialog.getByLabel('Mật khẩu ban đầu', { exact: false }).fill('Issue9123!')
   await dialog.getByLabel('Nhập lại mật khẩu', { exact: false }).fill('Issue9123!')
-  await dialog.getByRole('button', { name: 'Lưu quản trị viên', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Lưu tài khoản', exact: true }).click()
 
   await expect(page.getByRole('alert')).toContainText('confirm_password')
   await capture(page, test.info(), 'account-register-error')
@@ -102,8 +102,8 @@ test('Issue #9 - ghi danh và bỏ sinh viên khỏi môn học', async ({ page 
   await expect(enrolled).toBeVisible()
   await capture(page, test.info(), 'enrollment-added')
 
-  await enrolled.getByRole('button', { name: 'Bỏ khỏi môn', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Bỏ khỏi môn', exact: true }).click()
+  await enrolled.getByRole('button', { name: 'Hủy ghi danh', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy ghi danh', exact: true }).click()
   await expect(roster.getByRole('row').filter({ hasText: 'Sinh viên kiểm thử 30' })).toHaveCount(0)
   expect(state.memberships.get('WEB301').has('SV030')).toBe(false)
   await capture(page, test.info(), 'enrollment-removed')

@@ -11,7 +11,7 @@ export const isRestoreConfirmed = (value) =>
 const TABLES = {
   students: "sinh viên",
   subjects: "môn học",
-  admin: "quản trị viên",
+  admin: "tài khoản",
   checkin_history: "lượt điểm danh",
 };
 export function backupCounts(counts = {}) {

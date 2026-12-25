@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { URL } from 'node:url'
 
-import { actor, fixture, login, png } from './server-fixture.js'
+import { actor, fixture, login, pickSubject, png } from './server-fixture.js'
 
 test('server: login/restore, CRUD đúng payload, 204, giữ tìm kiếm khi quay lại', async ({ page }, info) => {
   const state = await fixture(page); await login(page)
@@ -136,7 +136,7 @@ test('server: giảng viên phải chọn môn khi tạo sinh viên từ danh s�
   await page.getByRole('button', { name: 'Lưu sinh viên' }).click()
   await expect(page.getByText('Chọn môn học để ghi danh sinh viên.')).toBeVisible()
   expect(state.writes.filter(row => row.path === '/students')).toHaveLength(0)
-  await page.getByLabel('Môn ghi danh', { exact: false }).selectOption('WEB301')
+  await pickSubject(page, 'Môn ghi danh', 'WEB301')
   await page.getByRole('button', { name: 'Lưu sinh viên' }).click()
   await expect(page.getByText('Đã tạo sinh viên và ghi danh vào môn.', { exact: true })).toBeVisible()
   expect(state.writes.find(row => row.path === '/students').body.subject_id).toBe('WEB301')
@@ -299,20 +299,20 @@ test('server: màn hình mobile/desktop không tràn, không lỗi runtime và �
 test('server: đăng nhập lỗi không dùng dữ liệu mẫu, ADMIN chỉ có thao tác đọc tài khoản', async ({ page }, info) => {
   const state = await fixture(page)
   await page.route('**/api/v1/auth/login', route => route.fulfill({ status: 401, json: { error: { code: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không chính xác.' } } }))
-  await page.goto('/#/app/login'); await page.getByLabel('Email', { exact: false }).fill('sai@test.local'); await page.getByLabel('Mật khẩu', { exact: false }).fill('wrong')
+  await page.goto('/#/app/login'); await page.getByLabel('Email', { exact: false }).fill('sai@test.local'); await page.getByLabel(/^Mật khẩu/).fill('wrong')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click(); await expect(page.getByText('Email hoặc mật khẩu không chính xác.', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Lịch dạy hôm nay' })).toHaveCount(0)
   await page.unroute('**/api/v1/auth/login')
   await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { access_token: 'teacher', refresh_token: 'refresh', admin: { ...actor, role: 'ADMIN' } } }))
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Môn học phụ trách' })).toBeVisible()
   state.actor.role = 'ADMIN'
-  await expect(page.getByRole('link', { name: /Quản trị viên|Tài khoản quản trị/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Tài khoản & phân quyền/ })).toHaveCount(0)
   await page.goto('/#/app/admins')
   await expect(page.getByRole('heading', { name: 'Không có quyền truy cập', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Thêm quản trị viên', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Thêm tài khoản', exact: true })).toHaveCount(0)
   const menuButton = page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
   if (await menuButton.isVisible()) await menuButton.click()
-  await expect(page.getByRole('link', { name: 'Tài khoản quản trị', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Tài khoản & phân quyền', exact: true })).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('admin-menu-role.png'), fullPage: true })
   expect(state.writes.some(row => row.path === '/auth/refresh')).toBe(false)
 })
@@ -321,7 +321,7 @@ test('trình duyệt còn lưu chế độ dữ liệu mẫu cũ vẫn mở đă
   await fixture(page)
   await page.addInitScript(() => localStorage.setItem('aegis.data-mode', 'demo'))
   await login(page)
-  await expect(page.getByRole('link', { name: 'Cấu hình kết nối server', exact: true })).toHaveText('Server')
+  await expect(page.getByRole('link', { name: 'Kết nối server: Đã kết nối', exact: true })).toBeVisible()
   await page.goto('/#/app/settings')
   await expect(page.getByRole('heading', { name: 'Tra cứu tác vụ' })).toBeVisible()
   await expect(page.getByText(/dữ liệu mẫu/i)).toHaveCount(0)

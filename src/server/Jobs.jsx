@@ -3,7 +3,7 @@ import { Button, DataTable, Dialog, Field, Notice } from "../ui";
 import { useServer } from "./Session.jsx";
 import { useTask } from "./use-task.js";
 import { RequestError } from "./common.jsx";
-import { validateImportRows } from "./validation.js";
+import { importSummary } from "./validation.js";
 import { csvText, download, parseCSV } from "../portal/csv.js";
 
 const terminal = ["finished", "failed", "stopped", "canceled"];
@@ -192,17 +192,24 @@ const headers = {
     "description",
   ],
 };
+const REQUIRED = {
+  students: ["student_id", "full_name"],
+  subjects: ["subject_id", "subject_name"],
+  admin: ["email", "full_name"],
+};
 export function ImportJob({ type, initialSubjectId = "", onClose }) {
   const { api } = useServer(),
     task = useTask();
   const [file, setFile] = useState(null),
     [preview, setPreview] = useState([]),
     [jobId, setJobId] = useState(""),
+    [summary, setSummary] = useState(null),
     [ignored, setIgnored] = useState([]);
   const [subjectId, setSubjectId] = useState(initialSubjectId);
   async function choose(next) {
     setFile(null);
     setPreview([]);
+    setSummary(null);
     setIgnored([]);
     task.setError("");
     if (!next) return;
@@ -213,12 +220,7 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
         );
       const rows = parseCSV(await next.text());
       if (!rows.length) throw new Error("File chưa có dòng dữ liệu.");
-      const required =
-        type === "students"
-          ? ["student_id", "full_name"]
-          : type === "subjects"
-            ? ["subject_id", "subject_name"]
-            : ["email", "full_name"];
+      const required = REQUIRED[type];
       const columns = Object.keys(rows[0]),
         missing = required.filter((key) => !columns.includes(key));
       if (missing.length)
@@ -230,7 +232,8 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
         throw new Error(
           "Hãy xóa cột photo_path: cột này có thể làm mất ảnh sinh viên đã lưu. Thêm ảnh trong form Sửa sinh viên.",
         );
-      const problems = validateImportRows(type, rows);
+      const { problems, ...counts } = importSummary(type, rows);
+      setSummary(counts);
       if (problems.length)
         throw new Error(
           `File có ${problems.length} lỗi, sửa rồi chọn lại: ${problems
@@ -330,12 +333,26 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
               hint="Áp dụng cho file nhập sinh viên khi muốn ghi danh vào một môn."
             />
           )}
+          <p className="ui-hint">
+            Cột bắt buộc: {REQUIRED[type].join(", ")}. Giữ đúng tên cột như file
+            mẫu. Trong Excel, lưu dạng “CSV UTF-8 (Comma delimited)” để không
+            lỗi dấu tiếng Việt.
+          </p>
           <Field
             label="File CSV UTF-8"
             type="file"
             accept=".csv,text/csv"
             onChange={(e) => choose(e.target.files?.[0])}
           />
+          {summary && (
+            <p role="status">
+              {summary.total} dòng · {summary.valid} hợp lệ · {summary.invalid}{" "}
+              lỗi
+              {summary.invalid > 0
+                ? ". Sửa các dòng lỗi rồi chọn lại file."
+                : ""}
+            </p>
+          )}
           {ignored.length > 0 && (
             <Notice tone="warning" title="Có cột sẽ bị bỏ qua">
               {ignored.join(", ")}. Đối chiếu tên cột với file mẫu.

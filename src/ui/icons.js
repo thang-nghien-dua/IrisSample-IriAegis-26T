@@ -28,6 +28,8 @@ const glyphs = {
   RefreshCcw: ['M20 9a8 8 0 0 0-14-4L3 8m0-5v5h5m-4 7a8 8 0 0 0 14 4l3-3m0 5v-5h-5'],
   RotateCcw: ['M4 8a8 8 0 1 1 0 8M4 3v5h5'],
   X: ['m6 6 12 12M6 18 18 6'],
+  Eye: ['M2 12c4-8 16-8 20 0-4 8-16 8-20 0Zm7 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z'],
+  EyeOff: ['m3 3 18 18M6 7c-2 1-3 3-4 5 3 6 10 7.5 15 5M10 6c5-1 10 2 12 6l-2 3m-10-5a3 3 0 0 0 4 4'],
   Download: ['M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'],
   FileUp: ['M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5'],
   Edit2: ['m4 16 12-12 4 4L8 20H4v-4Zm9-9 4 4'],
@@ -57,4 +59,5 @@ export const Database = makeIcon('Database'), Home = makeIcon('Home'), LogOut = 
 export const ShieldCheck = makeIcon('ShieldCheck'), UserCircle = makeIcon('UserCircle'), Users = makeIcon('Users'), UserCheck = makeIcon('UserCheck'), MoreHorizontal = makeIcon('MoreHorizontal')
 export const Camera = makeIcon('Camera'), CameraOff = makeIcon('CameraOff'), Check = makeIcon('Check'), RefreshCcw = makeIcon('RefreshCcw'), RotateCcw = makeIcon('RotateCcw'), X = makeIcon('X')
 export const Download = makeIcon('Download'), FileUp = makeIcon('FileUp'), Edit2 = makeIcon('Edit2'), Pencil = Edit2, Plus = makeIcon('Plus'), Search = makeIcon('Search'), Trash2 = makeIcon('Trash2')
+export const Eye = makeIcon('Eye'), EyeOff = makeIcon('EyeOff')
 export const Save = makeIcon('Save'), Send = makeIcon('Send'), AlertCircle = makeIcon('AlertCircle'), CheckCircle2 = makeIcon('CheckCircle2'), Info = makeIcon('Info'), LoaderCircle = makeIcon('LoaderCircle'), Layers = makeIcon('Layers'), Palette = makeIcon('Palette')

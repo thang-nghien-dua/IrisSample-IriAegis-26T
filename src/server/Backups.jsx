@@ -139,7 +139,7 @@ export default function ServerBackups() {
                       Tải về
                     </Button>
                     <Button
-                      variant="quiet"
+                      variant="quiet-danger"
                       icon={Trash2}
                       aria-label={`Xóa ${row.backup_id}`}
                       onClick={() => setRemoving(row)}
@@ -320,7 +320,7 @@ function RestoreBackup({ backup, onRestored, onClose }) {
         </p>
         <Notice tone="warning" title="Không hoàn tác được">
           Dữ liệu hiện tại bị ghi đè theo bản này, kể cả mật khẩu và quyền của
-          quản trị viên. Mục đã xóa sau lúc sao lưu sẽ hiện lại, mục thêm sau đó
+          tài khoản. Mục đã xóa sau lúc sao lưu sẽ hiện lại, mục thêm sau đó
           vẫn còn. Nên tạo một bản sao lưu mới trước khi làm.
         </Notice>
         <Field

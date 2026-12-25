@@ -47,8 +47,8 @@ test('menu phân nhóm giữ đủ đường dẫn và trả focus khi đóng', 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('navigation', { name: 'Điều hướng trên điện thoại' })).toBeVisible()
   await expect(dialog.getByRole('link', { name: 'Sinh viên', exact: true })).toBeVisible()
-  await expect(dialog.getByRole('link', { name: 'Quản trị viên', exact: true })).toBeVisible()
-  await expect(dialog.getByRole('link', { name: 'Email báo cáo', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('link', { name: 'Tài khoản & phân quyền', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('link', { name: 'Gửi báo cáo', exact: true })).toBeVisible()
   await expect(dialog.locator('summary')).toHaveText(['Lớp học', 'Quản lý', 'Tài khoản'])
   await page.screenshot({ path: info.outputPath('iphone-menu.png') })
   await page.getByRole('button', { name: 'Đóng hộp thoại' }).click()
@@ -75,9 +75,9 @@ test('form trên iPhone giữ nút lưu trong vùng nhìn khi bàn phím thu nh�
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('chế độ API ghi đúng Server trên thanh ứng dụng', async ({ page }) => {
+test('thanh ứng dụng ghi trạng thái kết nối server', async ({ page }) => {
   await fixture(page); await serverLogin(page)
-  await expect(page.getByRole('link', { name: 'Cấu hình kết nối server', exact: true })).toHaveText('Server')
+  await expect(page.getByRole('link', { name: 'Kết nối server: Đã kết nối', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Thiết lập demo', exact: true })).toHaveCount(0)
 })
 
