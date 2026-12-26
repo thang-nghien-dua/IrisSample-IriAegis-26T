@@ -103,7 +103,7 @@ function StudentPhotoField({ api, file, onChange, onError, studentId, photoPath 
 }
 export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   const { api, actor } = useServer(), task = useTask(), config = entities[entity]
-  const [values, setValues] = useState(() => ({ ...Object.fromEntries(fields[entity].map(([key]) => [key, key.includes('password') ? '' : row?.[key] || (key === 'subject_status' ? 'ASSIGNED' : '')])), subject_id: subjectId || '', role: 'ADMIN' }))
+  const [values, setValues] = useState(() => ({ ...Object.fromEntries(fields[entity].map(([key]) => [key, key.includes('password') ? '' : row?.[key] || (key === 'subject_status' ? 'ASSIGNED' : '')])), ...(entity === 'courses' ? {} : { subject_id: subjectId || '' }), role: row?.role || 'ADMIN' }))
   const [repeat, setRepeat] = useState(''), [photo, setPhoto] = useState(null), [invalid, setInvalid] = useState({}), [savedMessage, setSavedMessage] = useState('')
   const editing = !!row
   async function save(event) {

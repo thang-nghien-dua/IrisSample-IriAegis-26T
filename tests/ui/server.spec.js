@@ -167,6 +167,8 @@ test('server: chọn ngày học kỳ bằng date picker, hiển thị và gửi
   expect(created.body.semester_end_date).toBe('15/12/2026')
 
   await page.getByRole('button', { name: 'Sửa DATE101' }).click()
+  await expect(page.getByLabel('Mã môn học')).toHaveValue('DATE101')
+  await expect(page.getByLabel('Mã môn học')).toBeDisabled()
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(start).toHaveValue('2026-09-01')
   await expect(start.locator('..').locator('span')).toContainText('01/09/2026')
@@ -232,6 +234,23 @@ test('server: CSV multipart, 202 vẫn chờ job, xem kết quả thật từ ph
   state.finishJobs = true
   await expect(page.getByText('2 đã nhập · 0 cập nhật · 0 bỏ qua', { exact: true })).toBeVisible()
   expect(state.writes.find(row => row.path === '/import/csv').body).toContain('name="type"')
+})
+
+test('server: trang Quản trị viên chặn file CSV sinh viên, cảnh báo tài khoản thiếu mật khẩu', async ({ page }, testInfo) => {
+  const state = await fixture(page); await login(page); await page.goto('/#/app/admins')
+  await page.getByRole('button', { name: 'Nhập CSV', exact: true }).click()
+  const file = page.getByLabel('File CSV UTF-8'), send = page.getByRole('button', { name: 'Gửi file để xử lý' })
+  await file.setInputFiles({ name: 'sinh-vien.csv', mimeType: 'text/csv', buffer: Buffer.from('student_id,full_name,email,phone,checkin_password,subject_id\nSV2001,Hoang Quoc Dat,sv005@example.com,0900000005,DiemDanh005,PRF192') })
+  await expect(page.getByText(/Hãy nhập ở trang Sinh viên/)).toBeVisible()
+  await expect(send).toBeDisabled()
+  await page.screenshot({ path: testInfo.outputPath('admin-import-chan-file-sinh-vien.png') })
+  await file.setInputFiles({ name: 'giang-vien.csv', mimeType: 'text/csv', buffer: Buffer.from('email,full_name,password\ngv1@truong.edu.vn,Nguyen Van Minh,Admin@123\ngv2@truong.edu.vn,Tran Thi Huong,') })
+  await expect(page.getByText(/Hãy nhập ở trang/)).toHaveCount(0)
+  await expect(page.getByText('1 tài khoản chưa có mật khẩu')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('admin-import-canh-bao-mat-khau.png') })
+  await send.click()
+  await expect(page.getByText(/đã nhập · /)).toBeVisible()
+  expect(state.writes.find(row => row.path === '/import/csv').body).toContain('admin')
 })
 
 test('server: lịch sử mặc định mới nhất trước và vẫn cho đổi thứ tự', async ({ page }) => {

@@ -40,3 +40,12 @@ export function attendanceFaceBody(values, image = 'face.jpg') { return { image,
 export function sortValue(value, profile = API_PROFILE) {
   return profile === 'legacy-source' && value ? `${value.replace(/^-/, '')}:${value.startsWith('-') ? 'desc' : 'asc'}` : value
 }
+// Group 1 sends Face-service quality rejections (mask, sunglasses, blur...) as FACE_NOT_DETECTED
+// with the specific Vietnamese reason in message; FACE_QUALITY_FAILED is the code proposed to Group 1.
+export const NO_FACE_MESSAGE = 'Không phát hiện được khuôn mặt trong ảnh. Vui lòng chụp lại.'
+export function faceRejectionMessage(error) {
+  const reason = String(error?.message || '').replace(/^\s*face[\s-]*service\s*:\s*/i, '').trim()
+  const generic = !reason || !/[\u00C0-\u1EF9]/.test(reason)
+    || /server|face[\s-]*service|no face|align|không (phát hiện|tìm thấy)( được)? khuôn mặt/i.test(reason)
+  return generic ? NO_FACE_MESSAGE : reason
+}

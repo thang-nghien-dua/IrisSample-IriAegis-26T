@@ -72,3 +72,30 @@ const LABELS = { full_name: 'Họ tên', email: 'Email', phone: 'Số điện th
 export function validateImportRows(type, rows) {
   return rows.flatMap((row, index) => Object.entries(validateEntity(type, row)).map(([key, message]) => `Dòng ${index + 2} – ${LABELS[key] || key}: ${message}`))
 }
+
+// Nhận diện file nhập nhầm trang dựa vào cột đặc trưng. Server Nhóm 1 xử lý theo `type` web gửi,
+// nên file sinh viên đưa vào trang Quản trị viên sẽ thành tài khoản giảng viên với mật khẩu mặc định.
+const IMPORT_PAGES = { students: 'Sinh viên', subjects: 'Môn học', admin: 'Quản trị viên' }
+export function importFileMismatch(type, headers) {
+  const has = key => headers.includes(key)
+  const detected = has('student_id') || has('checkin_password') ? 'students' : has('subject_name') ? 'subjects' : has('admin_id') || has('role') || has('password') ? 'admin' : ''
+  if (!detected || detected === type) return ''
+  return `File này có cột của danh sách ${IMPORT_PAGES[detected].toLowerCase()}, không phải ${IMPORT_PAGES[type].toLowerCase()}. Hãy nhập ở trang ${IMPORT_PAGES[detected]}.`
+}
+
+// Dòng tài khoản quản trị không có mật khẩu: server đặt mật khẩu mặc định cho tài khoản mới.
+export function adminRowsWithoutPassword(rows) {
+  return rows.flatMap((row, index) => filled(row.password) ? [] : [index + 2])
+}
+
+// Server bỏ qua dòng trùng email/admin_id trong cùng file; báo sớm để người dùng sửa trước khi gửi.
+export function duplicateAdminRows(rows) {
+  const seen = new Map(), problems = []
+  rows.forEach((row, index) => ['email', 'admin_id'].forEach(key => {
+    const value = String(row[key] ?? '').trim().toLowerCase()
+    if (!value) return
+    if (seen.has(key + ':' + value)) problems.push(`Dòng ${index + 2} trùng ${key} với dòng ${seen.get(key + ':' + value)}`)
+    else seen.set(key + ':' + value, index + 2)
+  }))
+  return problems
+}
