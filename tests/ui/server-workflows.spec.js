@@ -45,7 +45,7 @@ test('server workflow: roster reads all receipts; successful recording returns t
 test('server workflow: full CSV includes every page and student statistics use existing endpoints', async ({ page }, info) => {
   const state = await fixture(page)
   state.checkins = Array.from({ length: 128 }, (_, i) => receipt(i + 1))
-  await login(page); await page.goto(`/#/app/reports?course=WEB301&date=${day}`)
+  await login(page); await page.goto(`/#/app/reports?course=WEB301&tab=history&date_from=${day}&date_to=${day}`)
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Xuất toàn bộ CSV', exact: true }).click()
   const file = await downloading
@@ -65,9 +65,9 @@ test('server workflow: full CSV includes every page and student statistics use e
 
 test('server workflow: CSV failure and cancellation never download partial data', async ({ page }) => {
   const state = await fixture(page); state.checkins = Array.from({ length: 125 }, (_, i) => receipt(i + 1))
-  await login(page); await page.goto(`/#/app/reports?course=WEB301&date=${day}`)
+  await login(page); await page.goto(`/#/app/reports?course=WEB301&tab=history&date_from=${day}&date_to=${day}`)
   const downloads = []; page.on('download', file => downloads.push(file))
-  await page.route('**/api/v1/attendance?**', route => {
+  await page.route('**/api/v1/checkins?**', route => {
     const query = new URL(route.request().url()).searchParams
     return query.get('offset') === '100' ? route.fulfill({ status: 503, json: { error: { code: 'TEMPORARY', message: 'Trang tiếp theo chưa tải được.' } } }) : route.fallback()
   })
@@ -76,7 +76,7 @@ test('server workflow: CSV failure and cancellation never download partial data'
   expect(downloads).toHaveLength(0)
   let release
   const held = new Promise(resolve => { release = resolve })
-  await page.route('**/api/v1/attendance?**', async route => {
+  await page.route('**/api/v1/checkins?**', async route => {
     if (new URL(route.request().url()).searchParams.get('limit') !== '100') return route.fallback()
     await held; await route.fallback().catch(() => {})
   })
@@ -148,4 +148,23 @@ test('server workflow: report date range and recipient import fit narrow screens
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
     await page.screenshot({ path: info.outputPath(`server-email-${width}.png`), fullPage: true })
   }
+})
+
+test('server workflow: daily CSV matches the full roster without duplicate check-ins', async ({ page }) => {
+  const state = await fixture(page)
+  state.checkins = Array.from({ length: 128 }, (_, i) => receipt(i + 1))
+  await login(page)
+  await page.goto('/#/app/reports?course=WEB301&date=' + day)
+  const summary = page.getByLabel('Tổng quan theo ngày')
+  await expect(summary).toContainText('Chưa điểm danh')
+  await expect(summary).toContainText('30')
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Xuất toàn bộ CSV', exact: true }).click()
+  const csv = await readFile(await (await downloading).path(), 'utf8')
+  expect(csv.trim().split(/\r?\n/)).toHaveLength(31)
+  expect(csv.match(/SV001/g)).toHaveLength(1)
+  expect(csv).toContain('SV030')
+  expect(csv).toContain('Có mặt')
+  expect(csv).toContain('Chưa điểm danh')
+  expect(state.violations).toEqual([])
 })

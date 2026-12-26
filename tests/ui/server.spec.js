@@ -391,3 +391,45 @@ test('server: thêm mới bị trùng khuôn mặt thì giữ form, đổi ảnh
   await dialog.getByRole('button', { name: 'Lưu sinh viên' }).click()
   await expect(dialog).toHaveCount(0)
 })
+
+test('server: báo cáo theo ngày hiện cả lớp và xuất trạng thái', async ({ page }, info) => {
+  const state = await fixture(page)
+  state.memberships.set('WEB301', new Set(['SV001', 'SV002']))
+  state.checkins.push({ checkin_id: 1, student_id: 'SV001', subject_id: 'WEB301', checkin_date: '2026-11-14', checkin_time: '07:30:00' })
+  await page.addInitScript(() => sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'access-test', refresh_token: 'refresh-test' })))
+  await page.goto('/#/app/reports?course=WEB301&date=2026-11-14')
+  const table = page.getByRole('table', { name: 'Báo cáo server' })
+  await expect(table.getByRole('row').filter({ hasText: 'SV001' })).toContainText('Có mặt')
+  await expect(table.getByRole('row').filter({ hasText: 'SV001' })).toContainText('07:30:00')
+  await expect(table.getByRole('row').filter({ hasText: 'SV002' })).toContainText('Chưa điểm danh')
+  await expect(page.getByLabel('Tổng quan theo ngày')).toContainText('2')
+  await page.screenshot({ path: info.outputPath('bao-cao-theo-ngay.png'), fullPage: false })
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Xuất toàn bộ CSV' }).click()
+  expect((await download).suggestedFilename()).toContain('day-toan-bo.csv')
+})
+
+test('server: báo cáo tự cập nhật lượt và dừng khi rời tab', async ({ page }) => {
+  const state = await fixture(page)
+  state.memberships.set('WEB301', new Set(['SV001', 'SV002']))
+  state.checkins.push({ checkin_id: 1, student_id: 'SV001', subject_id: 'WEB301', checkin_date: '2026-11-14', checkin_time: '07:30:00' })
+  await page.addInitScript(() => sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'access-test', refresh_token: 'refresh-test' })))
+  await page.clock.install()
+  let requests = 0
+  page.on('request', request => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname.endsWith('/api/v1/attendance')) requests++
+  })
+  await page.goto('/#/app/reports?course=WEB301&date=2026-11-14')
+  const table = page.getByRole('table', { name: 'Báo cáo server' })
+  const second = table.getByRole('row').filter({ hasText: 'SV002' })
+  await expect(second).toContainText('Chưa điểm danh', { timeout: 15000 })
+  state.checkins.push({ checkin_id: 2, student_id: 'SV002', subject_id: 'WEB301', checkin_date: '2026-11-14', checkin_time: '08:10:00' })
+  await page.clock.fastForward(5500)
+  await expect(second).toContainText('Có mặt', { timeout: 15000 })
+  await expect(second).toContainText('08:10:00')
+  await page.getByRole('tab', { name: 'Lịch sử' }).click()
+  await expect(page.getByRole('tab', { name: 'Lịch sử' })).toHaveAttribute('aria-selected', 'true')
+  const before = requests
+  await page.clock.fastForward(11000)
+  expect(requests).toBe(before)
+})
