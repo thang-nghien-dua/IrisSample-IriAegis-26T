@@ -3,6 +3,7 @@ import { attendanceBody, faceRejectionMessage } from "./contract.js";
 import { timeSlotLabel } from "./labels.js";
 import { SubjectCount } from "./SubjectCount.jsx";
 import { SubjectPicker } from "./SubjectPicker.jsx";
+import { LiveAttendance } from "./LiveAttendance.jsx";
 import { useEffect, useRef, useState } from "react";
 import {
   Badge,
@@ -48,6 +49,7 @@ export function ServerAttendance({ params }) {
     [filter, setFilter] = useState("all"),
     [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(null),
+    [live, setLive] = useState(false),
     [sessionOpen, setSessionOpen] = useState(false);
   const opener = useRef(null),
     workflowHash = useRef(""),
@@ -92,10 +94,11 @@ export function ServerAttendance({ params }) {
   function restoreList() {
     restoreFocus.current = "waiting";
     setSelected(null);
+    setLive(false);
     receipts.reload();
   }
   useEffect(() => {
-    if (!restoreFocus.current || selected) return;
+    if (!restoreFocus.current || selected || live) return;
     if (receipts.loading) {
       restoreFocus.current = "ready";
       return;
@@ -112,12 +115,13 @@ export function ServerAttendance({ params }) {
       target?.scrollIntoView({ block: "center" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [selected, receipts.loading]);
+  }, [selected, live, receipts.loading]);
   useEffect(() => {
     const onPop = () => {
       if (window.location.hash !== workflowHash.current) return;
       const entry = window.history.state?.aegisAttendance;
       if (entry) setSelected(entry);
+      else if (window.history.state?.aegisLive) setLive(true);
       else restoreList();
     };
     window.addEventListener("popstate", onPop);
@@ -138,13 +142,23 @@ export function ServerAttendance({ params }) {
     );
     setSelected(row);
   }
+  function openLive(event) {
+    opener.current = event.currentTarget;
+    workflowHash.current = window.location.hash;
+    window.history.pushState({ aegisLive: true }, "", window.location.href);
+    setLive(true);
+  }
   function leave() {
-    if (window.history.state?.aegisAttendance) window.history.back();
+    if (
+      window.history.state?.aegisAttendance ||
+      window.history.state?.aegisLive
+    )
+      window.history.back();
     else restoreList();
   }
   return (
     <>
-      <div className="attendance-workspace" hidden={!!selected}>
+      <div className="attendance-workspace" hidden={!!selected || live}>
         <div ref={listHeading} tabIndex={-1}>
           <PageHeader title="Điểm danh" />
         </div>
@@ -189,6 +203,19 @@ export function ServerAttendance({ params }) {
         </SessionContext>
         {!sessionOpen && course ? (
           <>
+            <Button
+              className="attendance-live-button"
+              icon={Camera}
+              disabled={
+                !date ||
+                receipts.loading ||
+                !!receipts.error ||
+                !roster.length
+              }
+              onClick={openLive}
+            >
+              Điểm danh trực tiếp
+            </Button>
             <form
               className="server-search"
               onSubmit={(e) => {
@@ -325,6 +352,20 @@ export function ServerAttendance({ params }) {
           <EmptyState title="Chọn môn để điểm danh" />
         ) : null}
       </div>
+      {live && (
+        <LiveAttendance
+          course={course}
+          date={date}
+          subjectName={subjectName}
+          roster={roster}
+          recorded={
+            new Map(
+              [...checked].map(([id, row]) => [id, row.checkin_time || "—"]),
+            )
+          }
+          onBack={leave}
+        />
+      )}
       {selected && (
         <AttendanceStep
           student={selected}
