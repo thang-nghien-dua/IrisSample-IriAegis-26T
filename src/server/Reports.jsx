@@ -40,7 +40,7 @@ export function ServerReports({ params }) {
       ? '/checkins' + queryString({ subject_id: course, student_id: studentFilter, date_from: from, date_to: to, sort, limit: 25, offset })
       : `/subjects/${encodeURIComponent(course)}/attendance-summary` + queryString({ date_from: from, date_to: to })
   const otherResource = useResource(tab === 'day' ? null : path), summary = tab === 'summary'
-  const receipts = useAllPages(tab === 'day' ? path : null, 'checkin_id')
+  const receipts = useAllPages(tab === 'day' ? path : null, 'checkin_id', 5000)
   const roster = useAllPages(tab === 'day' && course && date ? `/subjects/${encodeURIComponent(course)}/students` : null, 'student_id')
   const resource = tab === 'day' ? {
     data: receipts.data && roster.data ? receipts.data : null,
@@ -59,6 +59,7 @@ export function ServerReports({ params }) {
       {filtered && <Button variant="quiet" onClick={clearFilters}>Xóa lọc</Button>}</div>
     {tab === 'history' && <details className="server-filters"><summary>Lọc sinh viên và sắp xếp</summary><form className="portal-form" onSubmit={e => { e.preventDefault(); setStudentFilter(student.trim()); setOffset(0) }}><Field label="Mã sinh viên cần lọc" value={student} onChange={e => setStudent(e.target.value)} /><Field label="Sắp xếp lịch sử" as="select" value={sort} onChange={e => { setSort(e.target.value); setOffset(0) }} options={['checkin_date', 'checkin_time', 'updated_at'].flatMap((key, index) => [{ value: key, label: ['Ngày', 'Giờ', 'Ngày cập nhật'][index] + ' tăng dần' }, { value: `-${key}`, label: ['Ngày', 'Giờ', 'Ngày cập nhật'][index] + ' giảm dần' }])} /><Button type="submit" variant="secondary">Áp dụng mã sinh viên</Button></form></details>}
     {invalid && <RequestError error="Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." />}
+    {tab === 'day' && receipts.refreshError && <Notice tone="warning" title="Chưa cập nhật được báo cáo">Đang hiển thị dữ liệu lần tải trước. Hệ thống sẽ thử lại tự động.</Notice>}
     {summary && SCHEDULE_ERROR.test(String(resource.error || '')) && <Notice tone="warning" title="Môn chưa có lịch học hoặc ngày học kỳ hợp lệ">Báo cáo tổng hợp tính số buổi theo lịch học. Vào Môn học → chọn môn {course} → Sửa, nhập Lịch học dạng “{TIME_SLOT_EXAMPLE}” và ngày bắt đầu/kết thúc học kỳ, lưu rồi bấm Thử tải lại.</Notice>}
     {!canLoad && !invalid ? <EmptyState title={tab === 'day' && !date ? 'Chọn ngày điểm danh' : 'Chọn môn để xem báo cáo'} /> : !invalid && <ResourceState resource={resource}>{data => {
       const allDayRows = tab === 'day' ? dailyReportRows(roster.data.items, data.items, course, date) : []
