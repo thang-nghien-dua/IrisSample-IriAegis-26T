@@ -930,6 +930,22 @@
     font-size: 0;
   }
 }
+/* Máy tính bảng: bảng Môn học có 5 cột nên bỏ nền nhãn trạng thái để chữ không bị bẻ giữa từ. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .portal-layout .server-directory--courses .ui-table th:first-child {
+    width: 26%;
+  }
+  .portal-layout .server-directory--courses .ui-table :is(th, td) {
+    padding-inline: 6px;
+  }
+  .portal-layout .server-directory--courses .ui-badge {
+    padding: 0;
+    background: none;
+    border: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
 @media (min-width: 1200px) {
   .portal-layout .server-directory .ui-table th:last-child {
     width: 190px;
@@ -939,6 +955,9 @@
   }
   .portal-layout .server-directory--courses .ui-table th:nth-child(3) {
     width: 160px;
+  }
+  .portal-layout .server-directory--courses .ui-table th:nth-child(4) {
+    width: 120px;
   }
   .portal-layout .server-directory--admins .ui-table th:nth-child(3) {
     width: 120px;
@@ -955,6 +974,7 @@
   .portal-layout .server-directory .ui-table td[data-column="subject_status"] {
     grid-column: 1;
   }
+  .portal-layout .server-directory .ui-table td[data-column="student_count"],
   .portal-layout .server-directory .ui-table td[data-column="admin_code"] {
     grid-column: 1;
     font-size: 13px;

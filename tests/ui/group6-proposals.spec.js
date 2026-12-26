@@ -131,6 +131,24 @@ test('UX-016, 017, 034, 035: nhãn ảnh, cột không vỡ khi tên dài, đế
   await expect(dialog.getByRole('button', { name: 'Gửi file để xử lý' })).toBeDisabled()
 })
 
+test('UX-009: bảng môn hiện sĩ số khi server trả student_count, ẩn cột khi chưa có', async ({ page }, info) => {
+  const state = await fixture(page), rosterCalls = []
+  page.on('request', request => { if (/\/subjects\/[^/]+\/students/.test(request.url())) rosterCalls.push(request.url()) })
+  await login(page); await page.goto('/#/app/courses')
+  await expect(page.getByRole('row').filter({ hasText: 'WEB301' })).toBeVisible()
+  await expect(page.locator('[data-column="student_count"]')).toHaveCount(0)
+  state.subjects.push(...subjects(2, 'Thứ 6 - 13:00 đến 15:00')); state.subjects.forEach((row, index) => { row.student_count = index ? 0 : 30 })
+  rosterCalls.length = 0; await page.reload()
+  await expect(page.getByRole('row').filter({ hasText: 'WEB301' })).toContainText('30 sinh viên')
+  await expect(page.getByRole('row').filter({ hasText: 'MON01' })).toContainText('0 sinh viên')
+  expect(rosterCalls).toEqual([])
+  for (const width of [360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 }); expect(await noOverflow(page)).toBe(true)
+    await page.screenshot({ path: info.outputPath(`courses-${width}.png`) })
+  }
+  expect(state.violations).toEqual([])
+})
+
 test('UX-002, 004, 028, 040, 041, 043: hiện mật khẩu, thu gọn menu, trạng thái và kiểm tra kết nối', async ({ page }, info) => {
   await fixture(page); await page.goto('/#/app/login')
   await expect(page.getByText('Hệ thống quản lý lớp học và điểm danh')).toBeVisible()
