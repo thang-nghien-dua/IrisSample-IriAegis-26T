@@ -149,7 +149,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       ]),
     ),
     subject_id: row?.subject_id || subjectId || "",
-    role: "ADMIN",
+    role: row?.role || "ADMIN",
   }));
   const [repeat, setRepeat] = useState(""),
     [photo, setPhoto] = useState(null),

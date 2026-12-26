@@ -1,5 +1,5 @@
 import { cameraDiagnosticsEnabled } from "../ui/development.js";
-import { attendanceBody } from "./contract.js";
+import { attendanceBody, faceRejectionMessage } from "./contract.js";
 import { timeSlotLabel } from "./labels.js";
 import { SubjectCount } from "./SubjectCount.jsx";
 import { SubjectPicker } from "./SubjectPicker.jsx";
@@ -345,6 +345,7 @@ function AttendanceStep({ student, course, date, onBack }) {
     [photo, setPhoto] = useState(null);
   const [manualConfirmOpen, setManualConfirmOpen] = useState(false);
   const [livenessEvidence, setLivenessEvidence] = useState(null);
+  const [retakeOnly, setRetakeOnly] = useState(false);
   const focus = useStepFocus(step),
     attempt = useRef(null);
   const attemptKey = `aegis.pending-checkin:${api.baseURL}:${actor.admin_id}:${course}:${student.student_id}:${date}`;
@@ -365,6 +366,7 @@ function AttendanceStep({ student, course, date, onBack }) {
     }
   }
   function record(image = photo) {
+    setRetakeOnly(false);
     task.run(async (signal) => {
       if (!image) throw new Error("Chưa có ảnh khuôn mặt để gửi lên server.");
       // Freeze the payload as well as UUID. Timeout/retry must not create another check-in.
@@ -432,11 +434,11 @@ function AttendanceStep({ student, course, date, onBack }) {
           throw new Error("Face-service đang gặp lỗi. Vui lòng thử lại sau.", {
             cause: error,
           });
-        if (error.code === "FACE_NOT_DETECTED")
-          throw new Error(
-            "Không phát hiện được khuôn mặt trong ảnh. Vui lòng chụp lại.",
-            { cause: error },
-          );
+        if (["FACE_NOT_DETECTED", "FACE_QUALITY_FAILED"].includes(error.code)) {
+          // Sending the same rejected photo again cannot pass; only a retake helps.
+          setRetakeOnly(true);
+          throw new Error(faceRejectionMessage(error), { cause: error });
+        }
         throw error;
       }
       const checkin = unwrap(response, "checkin");
@@ -618,7 +620,7 @@ function AttendanceStep({ student, course, date, onBack }) {
                 </p>
               </details>
             )}
-            {task.error && photo && (
+            {task.error && photo && !retakeOnly && (
               <Button
                 className="server-retry-button"
                 busy={task.busy}

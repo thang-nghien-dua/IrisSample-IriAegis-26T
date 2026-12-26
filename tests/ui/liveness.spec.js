@@ -42,6 +42,21 @@ test('full: blink, turns, measured flash, group4 multipart, use image; server fa
   expect(face[0].fields).toMatchObject({ subject_id: 'WEB301' }); expect(face[0].body).toContain('name="image"; filename="face.jpg"')
   expect(state.writes.filter(row => row.path === '/attendance')).toHaveLength(0)
 })
+test('full: server từ chối ảnh đeo khẩu trang thì hiện đúng lý do, không ghi điểm danh', async ({ page }, info) => {
+  await fullCameraFixture(page)
+  await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => route.fulfill({ json: real }))
+  const mask = 'Phát hiện đeo khẩu trang. Vui lòng bỏ khẩu trang để lộ rõ mũi và miệng rồi chụp lại.'
+  const state = await attendance(page)
+  await page.route('**/api/v1/attendance/face', route => route.fulfill({ status: 422, json: { error: { code: 'FACE_NOT_DETECTED', message: `Face Service: ${mask}` } } }))
+  await startFull(page); await completeActive(page, expect)
+  await page.getByRole('button', { name: 'Sử dụng ảnh này', exact: true }).click()
+  await expect(page.getByText(mask, { exact: true })).toBeVisible()
+  await expect(page.getByText('Không phát hiện được khuôn mặt', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Chụp lại và kiểm tra liveness', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Thử gửi lại cùng ảnh', exact: true })).toHaveCount(0)
+  expect(state.checkins).toHaveLength(0)
+  await page.screenshot({ path: info.outputPath('face-mask-rejected.png'), fullPage: true })
+})
 test('full: no measured reflection fails before API despite potential REAL', async ({ page }, info) => {
   await fullCameraFixture(page, { reflected: false }); let requests = 0
   await page.route('**/liveness-api/**', route => { requests++; return route.fulfill({ json: real }) })
