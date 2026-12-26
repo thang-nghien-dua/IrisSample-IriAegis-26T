@@ -1,9 +1,32 @@
+import { normalizeTimeSlot, parseSemesterDate } from './validation.js'
+
+export const reportStatusLabel = {
+  present: 'Có mặt',
+  pending: 'Chưa điểm danh',
+  absent: 'Vắng',
+}
+
+// Chỉ kết luận vắng khi lịch hợp lệ và buổi học đã kết thúc theo giờ Việt Nam.
+export function sessionFinished(subject, date, now = Date.now()) {
+  if (!subject || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return false
+  const day = parseSemesterDate(date)
+  const start = parseSemesterDate(subject.semester_start_date)
+  const end = parseSemesterDate(subject.semester_end_date)
+  const slot = normalizeTimeSlot(subject.time_slot).value?.match(/^(Thứ [2-7]|Chủ nhật) - (\d{2}:\d{2}) đến (\d{2}:\d{2})$/)
+  if (!day || !start || !end || !slot || day < start || day > end) return false
+  const weekday = day.getUTCDay() === 0 ? 'Chủ nhật' : 'Thứ ' + (day.getUTCDay() + 1)
+  if (weekday !== slot[1]) return false
+  const endsAt = Date.parse(date + 'T' + slot[3] + ':00+07:00')
+  return Number.isFinite(endsAt) && now >= endsAt
+}
+
 // Ghép danh sách ghi danh với lượt điểm danh của cùng môn và ngày.
-export function dailyReportRows(students, receipts, subjectId, date) {
+export function dailyReportRows(students, receipts, subjectId, date, subject, now = Date.now()) {
   const byStudent = new Map()
   for (const receipt of receipts) {
     if (!byStudent.has(String(receipt.student_id))) byStudent.set(String(receipt.student_id), receipt)
   }
+  const finished = sessionFinished(subject, date, now)
   return students.map(student => {
     const receipt = byStudent.get(String(student.student_id))
     return {
@@ -13,6 +36,7 @@ export function dailyReportRows(students, receipts, subjectId, date) {
       checkin_date: date,
       checkin_id: receipt?.checkin_id,
       checkin_time: receipt?.checkin_time,
+      status: receipt ? 'present' : finished ? 'absent' : 'pending',
     }
   })
 }

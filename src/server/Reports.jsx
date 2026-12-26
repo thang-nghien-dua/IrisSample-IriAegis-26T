@@ -4,13 +4,13 @@ import { csvText, download } from '../portal/csv.js'
 import { displayDate, today } from './date.js'
 import { useServer } from './Session.jsx'
 import { useAllPages, useResource } from './hooks.js'
-import { queryString } from './client.js'
+import { queryString, unwrap } from './client.js'
 import { Pager, RequestError, ResourceState, ServerConfirm } from './common.jsx'
 import { SubjectPicker } from './SubjectPicker.jsx'
 import { TIME_SLOT_EXAMPLE } from './validation.js'
 import { readAllPages } from './pagination.js'
 import { useTask } from './use-task.js'
-import { dailyReportRows } from './report-day.js'
+import { dailyReportRows, reportStatusLabel } from './report-day.js'
 
 // Server Nhóm 1 (main 15/12) tính buổi học từ lịch + ngày học kỳ của môn; các lỗi 422 đó cần sửa ở trang Môn học.
 const SCHEDULE_ERROR = /Lịch học không hợp lệ|Ngày không được để trống|Ngày không hợp lệ|Ngày bắt đầu học kỳ lớn hơn|Giờ kết thúc phải lớn hơn/i
@@ -22,7 +22,7 @@ function reportCSV(rows, summary) {
 }
 
 function dailyCSV(rows) {
-  return csvText(['Mã SV', 'Họ tên', 'Môn', 'Ngày', 'Giờ', 'Trạng thái'], rows.map(row => [row.student_id, row.student_name, row.subject_id, row.checkin_date, row.checkin_time || '', row.checkin_id != null ? 'Có mặt' : 'Chưa điểm danh']))
+  return csvText(['Mã SV', 'Họ tên', 'Môn', 'Ngày', 'Giờ', 'Trạng thái'], rows.map(row => [row.student_id, row.student_name, row.subject_id, row.checkin_date, row.checkin_time || '', reportStatusLabel[row.status]]))
 }
 
 export function ServerReports({ params }) {
@@ -40,6 +40,7 @@ export function ServerReports({ params }) {
       ? '/checkins' + queryString({ subject_id: course, student_id: studentFilter, date_from: from, date_to: to, sort, limit: 25, offset })
       : `/subjects/${encodeURIComponent(course)}/attendance-summary` + queryString({ date_from: from, date_to: to })
   const otherResource = useResource(tab === 'day' ? null : path), summary = tab === 'summary'
+  const subject = useResource(tab === 'day' && course && date ? '/subjects/' + encodeURIComponent(course) : null)
   const receipts = useAllPages(tab === 'day' ? path : null, 'checkin_id', 5000)
   const roster = useAllPages(tab === 'day' && course && date ? `/subjects/${encodeURIComponent(course)}/students` : null, 'student_id')
   const resource = tab === 'day' ? {
@@ -62,7 +63,7 @@ export function ServerReports({ params }) {
     {tab === 'day' && receipts.refreshError && <Notice tone="warning" title="Chưa cập nhật được báo cáo">Đang hiển thị dữ liệu lần tải trước. Hệ thống sẽ thử lại tự động.</Notice>}
     {summary && SCHEDULE_ERROR.test(String(resource.error || '')) && <Notice tone="warning" title="Môn chưa có lịch học hoặc ngày học kỳ hợp lệ">Báo cáo tổng hợp tính số buổi theo lịch học. Vào Môn học → chọn môn {course} → Sửa, nhập Lịch học dạng “{TIME_SLOT_EXAMPLE}” và ngày bắt đầu/kết thúc học kỳ, lưu rồi bấm Thử tải lại.</Notice>}
     {!canLoad && !invalid ? <EmptyState title={tab === 'day' && !date ? 'Chọn ngày điểm danh' : 'Chọn môn để xem báo cáo'} /> : !invalid && <ResourceState resource={resource}>{data => {
-      const allDayRows = tab === 'day' ? dailyReportRows(roster.data.items, data.items, course, date) : []
+      const allDayRows = tab === 'day' ? dailyReportRows(roster.data.items, data.items, course, date, subject.data ? unwrap(subject.data, 'subject') : null) : []
       const rows = tab === 'day' ? allDayRows.slice(offset, offset + 25) : (data.items || [])
       return <>
         <div className="ui-actions server-context-actions"><Button variant="secondary" disabled={!rows.length || exporting.busy || (tab === 'day' && roster.loading)} onClick={() => download(tab === 'day' ? dailyCSV(rows) : reportCSV(rows, summary), `diem-danh-${course || 'tat-ca'}-${tab}-trang-${offset / 25 + 1}.csv`)}>{summary ? 'Xuất CSV tổng hợp' : 'Xuất CSV trang đang xem'}</Button>{!summary && <Button variant="secondary" disabled={!rows.length || (tab === 'day' && roster.loading)} busy={exporting.busy} onClick={() => exporting.run(async signal => {
@@ -70,11 +71,11 @@ export function ServerReports({ params }) {
           if (!signal.aborted) download(tab === 'day' ? dailyCSV(allRows) : reportCSV(allRows, false), `diem-danh-${course || 'tat-ca'}-${tab}-toan-bo.csv`)
         })}>Xuất toàn bộ CSV</Button>}{exporting.busy && <Button variant="quiet" onClick={exporting.cancel}>Hủy xuất</Button>}{course && <a href={`#/app/email?course=${encodeURIComponent(course)}&date_from=${tab === 'day' ? date : from}&date_to=${tab === 'day' ? date : to}&return=${encodeURIComponent(returnPath)}`}>Chuẩn bị email →</a>}{course && tab === 'day' && <a href={`#/app/attendance?course=${encodeURIComponent(course)}&date=${date}`}>Mở điểm danh →</a>}</div>
         <RequestError error={exporting.error} />{exporting.busy && progress && <p role="status">Đã tải {progress.loaded}/{progress.total} bản ghi…</p>}
-        {summary && <><p>{data.total_sessions ?? 0} buổi học theo lịch đã diễn ra trong khoảng đã chọn.</p><dl className="portal-report-summary" aria-label="Tổng quan báo cáo"><div><dt>Sinh viên</dt><dd>{rows.length}</dd></div><div><dt>Lượt có mặt</dt><dd>{rows.reduce((sum, row) => sum + (row.present_count || 0), 0)}</dd></div><div><dt>Lượt vắng</dt><dd>{rows.reduce((sum, row) => sum + (row.absent_count || 0), 0)}</dd></div></dl></>}
-        {tab === 'day' && <dl className="portal-report-summary" aria-label="Tổng quan theo ngày"><div><dt>Sinh viên</dt><dd>{allDayRows.length}</dd></div><div><dt>Có mặt</dt><dd>{allDayRows.filter(row => row.checkin_id != null).length}</dd></div><div><dt>Chưa điểm danh</dt><dd>{allDayRows.filter(row => row.checkin_id == null).length}</dd></div></dl>}
+        {summary && <><p>{data.total_sessions ?? 0} buổi học theo lịch đã kết thúc trong khoảng đã chọn.</p><dl className="portal-report-summary" aria-label="Tổng quan báo cáo"><div><dt>Sinh viên</dt><dd>{rows.length}</dd></div><div><dt>Lượt có mặt</dt><dd>{rows.reduce((sum, row) => sum + (row.present_count || 0), 0)}</dd></div><div><dt>Lượt vắng</dt><dd>{rows.reduce((sum, row) => sum + (row.absent_count || 0), 0)}</dd></div></dl></>}
+        {tab === 'day' && <dl className="portal-report-summary" aria-label="Tổng quan theo ngày"><div><dt>Sinh viên</dt><dd>{allDayRows.length}</dd></div><div><dt>Có mặt</dt><dd>{allDayRows.filter(row => row.checkin_id != null).length}</dd></div><div><dt>Chưa điểm danh</dt><dd>{allDayRows.filter(row => row.status === 'pending').length}</dd></div><div><dt>Vắng</dt><dd>{allDayRows.filter(row => row.status === 'absent').length}</dd></div></dl>}
         <DataTable caption="Báo cáo server" rowKey={summary || tab === 'day' ? 'student_id' : 'checkin_id'} rows={rows} columns={tab === 'day' ? [
           { key: 'student_id', label: 'Sinh viên', render: row => <span>{row.student_name}<small className="portal-block-muted">{row.student_id}</small></span> },
-          { key: 'status', label: 'Trạng thái', render: row => row.checkin_id != null ? 'Có mặt' : 'Chưa điểm danh' },
+          { key: 'status', label: 'Trạng thái', render: row => reportStatusLabel[row.status] },
           { key: 'checkin_time', label: 'Giờ ghi nhận', render: row => row.checkin_time || '—' },
           { key: 'actions', label: 'Thao tác', render: row => <div className="ui-actions"><Button variant="quiet" onClick={() => setStats(row)}>Thống kê</Button>{row.checkin_id != null && <Button variant="quiet-danger" onClick={() => setRemoving(row)}>Xóa lượt</Button>}</div> },
         ] : summary ? [
