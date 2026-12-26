@@ -1150,7 +1150,7 @@ function SubjectStudents({ id, name, onChanged }) {
       {removing && (
         <ServerConfirm
           title={`Hủy ghi danh ${removing.full_name || removing.student_id}?`}
-          description={`MSSV ${removing.student_id} sẽ không còn trong môn ${name || id} (${id}). Hồ sơ sinh viên được giữ lại.`}
+          description={`MSSV ${removing.student_id} sẽ không còn trong môn ${name || id} (${id}) và không được tính trong Tổng hợp học kỳ. Hồ sơ sinh viên và lịch sử điểm danh được giữ lại. Có thể ghi danh lại khi cần.`}
           actionLabel="Hủy ghi danh"
           cancelLabel="Quay lại"
           onClose={() => setRemoving(null)}
