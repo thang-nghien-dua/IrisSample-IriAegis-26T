@@ -104,7 +104,8 @@ test('UX-014, 015: kiểm tra danh sách mã, chỉ ghi danh mã hợp lệ, th�
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
   await expect(page.locator('.server-details')).toContainText('30 sinh viên')
   await page.getByRole('row').filter({ hasText: 'SV001' }).getByRole('button', { name: 'Hủy ghi danh', exact: true }).click()
-  await expect(dialog).toContainText('MSSV SV001 sẽ không còn trong môn Phát triển ứng dụng Web (WEB301).')
+  await expect(dialog).toContainText('MSSV SV001 sẽ không còn trong môn Phát triển ứng dụng Web (WEB301) và không được tính trong Tổng hợp học kỳ.')
+  await expect(dialog).toContainText('lịch sử điểm danh được giữ lại')
   await dialog.getByRole('button', { name: 'Quay lại', exact: true }).click()
   expect(state.memberships.get('WEB301').has('SV001')).toBe(true)
   expect(state.violations).toEqual([])
@@ -128,6 +129,24 @@ test('UX-016, 017, 034, 035: nhãn ảnh, cột không vỡ khi tên dài, đế
   await dialog.getByLabel('File CSV UTF-8').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('student_id,full_name\nSV101,Nguyen A\n,Tran B\nSV103,Le C') })
   await expect(dialog.getByText(/3 dòng · 2 hợp lệ · 1 lỗi/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Gửi file để xử lý' })).toBeDisabled()
+})
+
+test('UX-009: bảng môn hiện sĩ số khi server trả student_count, ẩn cột khi chưa có', async ({ page }, info) => {
+  const state = await fixture(page), rosterCalls = []
+  page.on('request', request => { if (/\/subjects\/[^/]+\/students/.test(request.url())) rosterCalls.push(request.url()) })
+  await login(page); await page.goto('/#/app/courses')
+  await expect(page.getByRole('row').filter({ hasText: 'WEB301' })).toBeVisible()
+  await expect(page.locator('[data-column="student_count"]')).toHaveCount(0)
+  state.subjects.push(...subjects(2, 'Thứ 6 - 13:00 đến 15:00')); state.subjects.forEach((row, index) => { row.student_count = index ? 0 : 30 })
+  rosterCalls.length = 0; await page.reload()
+  await expect(page.getByRole('row').filter({ hasText: 'WEB301' })).toContainText('30 sinh viên')
+  await expect(page.getByRole('row').filter({ hasText: 'MON01' })).toContainText('0 sinh viên')
+  expect(rosterCalls).toEqual([])
+  for (const width of [360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 }); expect(await noOverflow(page)).toBe(true)
+    await page.screenshot({ path: info.outputPath(`courses-${width}.png`) })
+  }
+  expect(state.violations).toEqual([])
 })
 
 test('UX-002, 004, 028, 040, 041, 043: hiện mật khẩu, thu gọn menu, trạng thái và kiểm tra kết nối', async ({ page }, info) => {

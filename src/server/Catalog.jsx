@@ -125,6 +125,20 @@ const photoColumn = (rows = []) =>
         },
       ]
     : [];
+// Server bản cũ chưa trả student_count thì ẩn cột, không gọi thêm API cho từng môn.
+const studentCountColumn = (rows = []) =>
+  rows.some((row) => Number.isInteger(row.student_count))
+    ? [
+        {
+          key: "student_count",
+          label: "Sĩ số",
+          render: (row) =>
+            Number.isInteger(row.student_count)
+              ? `${row.student_count} sinh viên`
+              : "—",
+        },
+      ]
+    : [];
 const studentPhotoUrl = (id) => `/students/${encodeURIComponent(id)}/photo`;
 function dateInputValue(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
@@ -655,6 +669,7 @@ export function ServerCatalog({ entity, params }) {
                           <Badge>{statusLabel(row.subject_status)}</Badge>
                         ),
                       },
+                      ...studentCountColumn(data.items),
                     ]
                   : []),
                 ...(entity === "students" ? photoColumn(data.items) : []),
@@ -1150,7 +1165,7 @@ function SubjectStudents({ id, name, onChanged }) {
       {removing && (
         <ServerConfirm
           title={`Hủy ghi danh ${removing.full_name || removing.student_id}?`}
-          description={`MSSV ${removing.student_id} sẽ không còn trong môn ${name || id} (${id}). Hồ sơ sinh viên được giữ lại.`}
+          description={`MSSV ${removing.student_id} sẽ không còn trong môn ${name || id} (${id}) và không được tính trong Tổng hợp học kỳ. Hồ sơ sinh viên và lịch sử điểm danh được giữ lại. Có thể ghi danh lại khi cần.`}
           actionLabel="Hủy ghi danh"
           cancelLabel="Quay lại"
           onClose={() => setRemoving(null)}
