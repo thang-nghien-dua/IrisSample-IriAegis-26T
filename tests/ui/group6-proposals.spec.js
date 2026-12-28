@@ -131,6 +131,16 @@ test('UX-016, 017, 034, 035: nhãn ảnh, cột không vỡ khi tên dài, đế
   await expect(dialog.getByRole('button', { name: 'Gửi file để xử lý' })).toBeDisabled()
 })
 
+test('BUG-WEB-004: sinh viên chưa có email thì danh sách ghi Chưa cập nhật', async ({ page }, info) => {
+  const state = await fixture(page); state.students[0].email = null; state.students[1].email = ''
+  await login(page); await page.goto('/#/app/students')
+  const email = id => page.getByRole('row').filter({ hasText: `MSSV: ${id}` }).locator('[data-column="email"]')
+  await expect(email('SV001')).toHaveText('Chưa cập nhật')
+  await expect(email('SV002')).toHaveText('Chưa cập nhật')
+  await expect(email('SV003')).toContainText('@')
+  await page.screenshot({ path: info.outputPath('students.png') })
+})
+
 test('UX-009: bảng môn hiện sĩ số khi server trả student_count, ẩn cột khi chưa có', async ({ page }, info) => {
   const state = await fixture(page), rosterCalls = []
   page.on('request', request => { if (/\/subjects\/[^/]+\/students/.test(request.url())) rosterCalls.push(request.url()) })
