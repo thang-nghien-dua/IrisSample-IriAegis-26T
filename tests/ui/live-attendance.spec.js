@@ -73,6 +73,51 @@ test('trực tiếp: hai người lần lượt qua 3 bước được ghi nhậ
   await expect(page.locator('.attendance-receipt')).toHaveCount(2)
 })
 
+test('trực tiếp: gửi khung hình gốc của camera, không phải ảnh xem trước đã lật gương', async ({ page }) => {
+  test.setTimeout(60000)
+  // Ghi lại phép lật và cỡ của từng canvas được xuất thành Blob, rồi đối chiếu với ảnh gửi đi.
+  await page.addInitScript(() => {
+    window.exported = []; window.sentImage = null
+    const toBlob = window.HTMLCanvasElement.prototype.toBlob
+    window.HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+      const info = { width: this.width, height: this.height, scaleX: this.getContext('2d').getTransform().a }
+      return toBlob.call(this, blob => { window.exported.push({ ...info, blob }); callback(blob) }, ...args)
+    }
+    const send = window.fetch
+    window.fetch = function (url, options) {
+      if (String(url).endsWith('/attendance/face/identify')) window.sentImage = options.body.get('image')
+      return send.call(this, url, options)
+    }
+  })
+  await openLive(page, { diagnostics: false })
+  await passThreeSteps(page)
+  await expect(page.getByText('Đã ghi nhận: Sinh viên kiểm thử 01', { exact: true })).toBeVisible({ timeout: 10000 })
+  const sent = await page.evaluate(async () => {
+    const bytes = async blob => new Uint8Array(await blob.arrayBuffer()).join()
+    const target = await bytes(window.sentImage)
+    for (const { blob, ...info } of window.exported) if (await bytes(blob) === target) return { ...info, type: window.sentImage.type }
+    return null
+  })
+  expect(sent).toEqual({ width: 720, height: 1280, scaleX: 1, type: 'image/jpeg' })
+})
+
+for (const button of ['← Danh sách lớp', 'Tắt camera']) test(`trực tiếp: bấm "${button}" khi đang nhận diện thì hủy request`, async ({ page }) => {
+  test.setTimeout(60000)
+  await openLive(page, { diagnostics: false })
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  await page.route('**/attendance/face/identify', async route => { await held; await route.abort().catch(() => {}) })
+  const isIdentify = request => request.url().endsWith('/attendance/face/identify')
+  const started = page.waitForRequest(isIdentify), cancelled = page.waitForEvent('requestfailed', { predicate: isIdentify, timeout: 10000 })
+  await passThreeSteps(page)
+  await started
+  await page.getByRole('button', { name: button, exact: true }).click()
+  expect((await cancelled).failure().errorText).toContain('ERR_ABORTED')
+  release()
+  expect(await page.evaluate(() => window.testTracks.every(track => track.readyState === 'ended'))).toBe(true)
+  await expect(page.getByText('Chưa nhận diện được', { exact: false })).toHaveCount(0)
+})
+
 test('trực tiếp: đã điểm danh, người lạ, khẩu trang và hai người cùng lúc đều không ghi thêm', async ({ page }, info) => {
   test.setTimeout(90000)
   await openLive(page, { diagnostics: false }, ['SV003', 'SV003',

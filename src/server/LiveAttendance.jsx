@@ -18,20 +18,23 @@ export function LiveAttendance({ course, date, subjectName, roster, recorded, on
   const spoofs = useRef(0);
   const focus = useStepFocus("live");
 
-  async function identify(image) {
+  // frame: khung hình gốc của lượt vừa qua 3 bước, không phải ảnh xem trước đã lật gương.
+  async function identify(_preview, _evidence, { frame, signal }) {
     let outcome;
     try {
-      const blob = await (await fetch(image)).blob();
       outcome = await identifyInClass({
         api,
         subjectId: course,
-        image: blob,
+        image: frame,
+        signal,
         roster,
       });
     } catch (error) {
+      // Đã tắt camera hoặc đóng màn: bỏ lượt này, không báo lỗi.
+      if (signal.aborted) return null;
       outcome = {
         kind: "error",
-        message: error.message || "Không đọc được ảnh vừa chụp.",
+        message: error.message || "Không gửi được ảnh vừa chụp.",
       };
     }
     spoofs.current = outcome.kind === "spoof" ? spoofs.current + 1 : 0;

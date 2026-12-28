@@ -33,8 +33,10 @@ export const antiSpoofVerifier = ({ frame, bbox }, { signal }) => antiSpoof(fram
  * camera frame and the face box as 0..1 fractions of that frame.
  *
  * continuous: điểm danh trực tiếp. Camera mở suốt; mỗi người vẫn qua đủ chớp mắt,
- * quay đầu, flash và MiniVision. Đạt thì tự gọi onCapture(ảnh của chính lượt đó)
- * và chờ xử lý xong; lượt không đạt thì báo lý do. Sau roundDelayMs quay lại bước 1.
+ * quay đầu, flash và MiniVision. Đạt thì tự gọi onCapture(ảnh xem trước, kết quả,
+ * { frame, signal }) và chờ xử lý xong. frame là khung hình gốc (không lật gương) của
+ * chính lượt đó, dùng để gửi server; signal bị hủy khi tắt camera hoặc đóng màn.
+ * Lượt không đạt thì báo lý do. Sau roundDelayMs quay lại bước 1.
  * Lỗi camera/bảo mật luồng vẫn dừng hẳn như chế độ thường.
  */
 export default function FullLivenessCamera({ embedded = false, onCapture, verifier = antiSpoofVerifier, checkingLabel = 'Đang gửi ảnh cho dịch vụ xác thực', continuous = false, roundDelayMs = 2500 }) {
@@ -180,8 +182,11 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       if (continuous) {
         if (!verdict.is_real) { rt.retryRound(verdict.message || 'Ảnh chưa đạt kiểm tra người thật. Hãy dùng khuôn mặt trực tiếp và thử lại.'); return }
         // Gửi đúng ảnh của lượt vừa qua 3 bước; chờ màn nghiệp vụ xử lý xong mới sang người tiếp theo.
-        const next = await Promise.resolve(onCapture?.(image, { ...verdict, web_liveness: evidence })).catch(() => null)
+        // Giữ controller trong lúc chờ để releaseResources() hủy được request nhận diện.
+        rt.controller = controller
+        const next = await Promise.resolve(onCapture?.(image, { ...verdict, web_liveness: evidence }, { frame, signal: controller.signal })).catch(() => null)
         if (requestEpoch !== rt.epoch) return
+        rt.controller = null
         // Màn nghiệp vụ quyết định: dừng hẳn (quét lại cũng không được) hoặc giữ camera chờ bấm "Quét tiếp".
         if (next?.stop) { releaseResources(); setPhoto(null); setError(''); setStatus({ state: 'failed', message: 'Đã dừng quét', byServer: true }); return }
         if (next?.hold) { setPhoto(null); setStatus({ state: 'paused', message: 'Chưa ghi nhận. Bấm Quét tiếp để thử lại' }); return }
