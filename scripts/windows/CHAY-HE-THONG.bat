@@ -12,6 +12,12 @@ if not exist "%ROOT%" mkdir "%ROOT%"
 set "NHOM4_DOCKERFILE=%~dp0..\..\docker\nhom4-liveness\Dockerfile"
 set "TAI_MODEL_MBF=%~dp0..\..\docker\nhom3-face\tai_model_mbf.py"
 
+rem Repo Nhom 3 co file nam rat sau: thu muc du an dai la cham gioi han 260 ky tu cua Windows,
+rem git dung giua chung va thieu file. Bat duong dan dai cho moi lenh git trong cua so nay.
+set "GIT_CONFIG_COUNT=1"
+set "GIT_CONFIG_KEY_0=core.longpaths"
+set "GIT_CONFIG_VALUE_0=true"
+
 rem ---------- Face-service (Nhom 3) - cong 8001 ----------
 echo.
 echo ===== [1/3] Face-service (Nhom 3) - cong 8001 =====
@@ -20,6 +26,11 @@ cd /d "%ROOT%nhom-3"
 if not exist "face-service\.git" (
   git clone --depth 1 https://github.com/NHuyyi/Face-service.git face-service || goto :err
 ) else (
+  rem Lan truoc tai do: pull van bao "Already up to date" nen phai lay lai file thieu truoc.
+  if not exist "face-service\scripts\download_models.py" (
+    echo Ban tai truoc bi thieu file, dang lay lai...
+    git -C face-service reset --hard || goto :err
+  )
   git -C face-service pull --ff-only || echo Khong cap nhat duoc, dung ban dang co.
 )
 cd face-service
