@@ -5,6 +5,8 @@ import { loginBody } from './contract.js'
 
 const Context = createContext(null)
 function readTokens() { try { return JSON.parse(sessionStorage.getItem('aegis.server-session') || 'null') } catch { return null } }
+// /auth/login và /auth/me của Nhóm 1 dùng chung cho sinh viên (trả `student` thay cho `admin`); web chỉ dành cho giảng viên và quản trị.
+const STUDENT_MESSAGE = 'Tài khoản sinh viên không dùng được trên web này. Vui lòng đăng nhập bằng ứng dụng điện thoại.'
 export const useServer = () => useContext(Context)
 export function ServerProvider({ children }) {
   const tokens = useRef(readTokens()), [actor, setActor] = useState(null), [baseURL, setBase] = useState(readBaseURL)
@@ -19,12 +21,15 @@ export function ServerProvider({ children }) {
     if (!tokens.current) return
     const controller = new AbortController()
     api.request('/auth/me', { signal: controller.signal }).then(data => {
-      if (!controller.signal.aborted) { setActor(unwrap(data, 'admin')); setSessionError('') }
+      if (controller.signal.aborted) return
+      if (data.student) { setTokens(null); setSessionError(STUDENT_MESSAGE); return }
+      setActor(unwrap(data, 'admin')); setSessionError('')
     }).catch(error => { if (!controller.signal.aborted) setSessionError(error.message) }).finally(() => { if (!controller.signal.aborted) setRestoring(false) })
     return () => controller.abort()
   }, [api])
   async function login(identifier, password, signal) {
     const result = await api.request('/auth/login', { method: 'POST', public: true, signal, body: loginBody(identifier, password) })
+    if (result.student) throw new Error(STUDENT_MESSAGE)
     if (!result.access_token || !result.refresh_token) throw new Error('Phản hồi đăng nhập thiếu token.')
     setTokens({ access_token: result.access_token, refresh_token: result.refresh_token })
     const account = result.admin || unwrap(await api.request('/auth/me', { signal }), 'admin')
