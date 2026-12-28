@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "audit:api": "node scripts/audit-api.mjs",
+    "predev": "node scripts/prepare-mediapipe-assets.mjs",
     "dev": "vite --host 127.0.0.1",
+    "prebuild": "node scripts/prepare-mediapipe-assets.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test src/*.test.js",

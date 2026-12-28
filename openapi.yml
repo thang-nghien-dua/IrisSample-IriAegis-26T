@@ -8,7 +8,8 @@ info:
     ### Quy ước chung
     1. **Tiền tố đường dẫn (Base Path):** Tất cả endpoint hỗ trợ tiền tố `/api/v1` (khuyến nghị) và tương thích ngược ở gốc `/`.
     2. **Xác thực (Authentication):**
-       - Đăng nhập qua `POST /api/v1/auth/login` bằng `email` và `password` để nhận `access_token` và `refresh_token`.
+       - Giảng viên có thể đăng nhập bằng mật khẩu hoặc bằng khuôn mặt sau khi nhập email/mã tài khoản.
+       - Tài khoản chưa đăng ký khuôn mặt phải hoàn tất liveness và đăng ký mặt trước khi nhận phiên chính thức.
        - Gửi kèm header `Authorization: Bearer <access_token>` cho các request cần xác thực.
        - Tạo sẵn tài khoản Admin mẫu để test bằng lệnh:
          `docker compose exec api python seed_admin.py` (Tài khoản: `admin@hkdn.edu.vn` / `admin123` hoặc `lecturer@hkdn.edu.vn` / `lecturer123`).
@@ -978,6 +979,8 @@ paths:
       summary: Đăng nhập tài khoản Admin / Giảng viên để nhận JWT Token
       description: |
         Xác thực bằng `email` (hoặc `username` / `admin_id`) và `password`.
+        `login_method=password` cấp phiên cho tài khoản đã đăng ký mặt hoặc trả token chỉ dùng để hoàn tất đăng ký mặt.
+        Bỏ `login_method` giữ luồng MFA cũ để tương thích client hiện hữu.
         Mật khẩu lưu trong bảng `admin` được băm bằng `SHA-256` (đồng bộ với `DatabaseHelper.java` trên Android).
       requestBody:
         required: true
@@ -997,12 +1000,17 @@ paths:
                 password:
                   type: string
                   example: admin123
+                login_method:
+                  type: string
+                  enum: [password, mfa]
+                  default: mfa
+                  description: Dùng password cho đăng nhập mật khẩu; mfa để giữ hành vi xác thực khuôn mặt hiện tại.
             example:
               email: admin@hkdn.edu.vn
               password: admin123
       responses:
         '200':
-          description: Đăng nhập thành công
+          description: Đăng nhập thành công, bắt đầu đăng ký khuôn mặt, hoặc yêu cầu xác thực khuôn mặt theo login_method.
           content:
             application/json:
               example:
@@ -1029,6 +1037,160 @@ paths:
                   message: Email hoặc mật khẩu không chính xác.
         '422':
           description: Thiếu trường email hoặc password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: implemented
+  /auth/face-login:
+    post:
+      tags:
+      - Authentication
+      summary: Bắt đầu đăng nhập giảng viên bằng khuôn mặt
+      description: >
+        Nhận email hoặc mã tài khoản đã đăng ký khuôn mặt, trả token `face_login` chỉ dùng cho
+        `POST /auth/face-verify`. Token có hiệu lực 5 phút; giới hạn yêu cầu theo tài khoản và IP.
+        Không tiết lộ tài khoản không tồn tại, không hoạt động, chưa đăng ký mặt hoặc Super Admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                username:
+                  type: string
+                  description: Có thể dùng mã tài khoản giảng viên.
+                admin_id:
+                  type: string
+                admin_code:
+                  type: string
+      responses:
+        '200':
+          description: Token xác thực khuôn mặt tạm thời được cấp.
+          content:
+            application/json:
+              example:
+                requires_face_verification: true
+                face_verify_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                expires_in: 300
+                admin:
+                  admin_id: ADM_001
+                  email: lecturer@hkdn.edu.vn
+                  full_name: Giảng viên
+                  role: ADMIN
+                  has_face_embedding: true
+        '401':
+          description: Không thể sử dụng đăng nhập khuôn mặt cho tài khoản này.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Quá nhiều yêu cầu đăng nhập bằng khuôn mặt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: implemented
+  /auth/face-enroll:
+    post:
+      tags:
+      - Authentication
+      summary: Đăng ký khuôn mặt và hoàn tất đăng nhập giảng viên
+      description: >
+        Chỉ chấp nhận `face_enroll` token ngắn hạn được cấp sau khi mật khẩu đúng cho tài khoản ADMIN chưa có face.
+        Token chỉ được dùng tại endpoint này. Ảnh phải qua kiểm tra chất lượng và chống trùng của Face Service;
+        access/refresh token chỉ được trả sau khi lưu khuôn mặt thành công.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Khuôn mặt đã đăng ký và phiên chính thức được cấp.
+          content:
+            application/json:
+              example:
+                enrolled: true
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                refresh_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                admin:
+                  admin_id: ADM_001
+                  role: ADMIN
+                  has_face_embedding: true
+        '401':
+          description: Token enrollment thiếu, sai hoặc hết hạn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Ảnh không hợp lệ hoặc không đạt kiểm tra khuôn mặt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: implemented
+  /auth/face-verify:
+    post:
+      tags:
+      - Authentication
+      summary: Xác minh khuôn mặt để hoàn tất đăng nhập
+      description: >
+        Chỉ nhận `face_verify` hoặc `face_login` token. So khớp ảnh 1:1 với dữ liệu khuôn mặt đã đăng ký;
+        token bị thu hồi khi xác thực thành công hoặc vượt số lần thử. Liveness ba bước phải được ứng dụng web
+        hoàn tất trước khi gửi ảnh.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Mặt khớp; trả access/refresh token chính thức.
+          content:
+            application/json:
+              example:
+                matched: true
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                refresh_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                token_type: Bearer
+                expires_in: 3600
+                admin:
+                  admin_id: ADM_001
+                  email: lecturer@hkdn.edu.vn
+                  full_name: Giảng viên
+                  role: ADMIN
+                  is_first_login: 0
+                  has_face_embedding: true
+        '401':
+          description: Token tạm sai, hết hạn hoặc hết lượt thử.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Khuôn mặt không khớp hoặc ảnh không đạt chất lượng.
           content:
             application/json:
               schema:

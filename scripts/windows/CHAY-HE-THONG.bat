@@ -11,6 +11,10 @@ set "ROOT=%~dp0..\..\.he-thong\"
 if not exist "%ROOT%" mkdir "%ROOT%"
 set "NHOM4_DOCKERFILE=%~dp0..\..\docker\nhom4-liveness\Dockerfile"
 set "TAI_MODEL_MBF=%~dp0..\..\docker\nhom3-face\tai_model_mbf.py"
+if not defined FACE_SERVICE_API_KEY (
+  echo Hay dat bien moi truong FACE_SERVICE_API_KEY dung voi key cua Face Service.
+  goto :err
+)
 
 rem Repo Nhom 3 co file nam rat sau: thu muc du an dai la cham gioi han 260 ky tu cua Windows,
 rem git dung giua chung va thieu file. Bat duong dan dai cho moi lenh git trong cua so nay.
@@ -50,7 +54,7 @@ if not exist "models\quality\mn3.onnx" (
   docker run --rm -v "%CD%\models:/srv/models" -w /srv nhom3-face python -m scripts.download_quality_models --dir /srv/models/quality || goto :err
 )
 docker rm -f nhom3-face >nul 2>&1
-docker run -d --name nhom3-face --restart unless-stopped -p 127.0.0.1:8001:8000 --env-file quality-demo.env -e DETECTOR_BACKEND=retinaface -e MATCH_THRESHOLD=0.40 -e VECTOR_TTL_SECONDS=300 -e API_KEY=my-secret-key-2026 -v "%CD%\models:/srv/models:ro" -v "%CD%\data:/srv/data" nhom3-face || goto :err
+docker run -d --name nhom3-face --restart unless-stopped -p 127.0.0.1:8001:8000 --env-file quality-demo.env -e DETECTOR_BACKEND=retinaface -e MATCH_THRESHOLD=0.40 -e VECTOR_TTL_SECONDS=300 -e API_KEY=%FACE_SERVICE_API_KEY% -v "%CD%\models:/srv/models:ro" -v "%CD%\data:/srv/data" nhom3-face || goto :err
 
 rem ---------- Liveness (Nhom 4) - cong 8000 ----------
 echo.
@@ -80,10 +84,14 @@ if not exist "server\.git" (
 cd server
 if not exist ".env" copy ".env.example" ".env" >nul
 rem Face-service dung container nhom3-face (cong 8001), khong dung service face-service cua Nhom 1
-rem vi trung cong 8001. Bien moi truong ghi de .env khi compose doc ${FACE_SERVICE_URL:-...}.
-set "FACE_SERVICE_URL=http://host.docker.internal:8001"
-set "FACE_SERVICE_BASE_URL=http://host.docker.internal:8001"
+rem API container phai cung Docker network; host.docker.internal:8001 khong truy cap duoc port chi bind 127.0.0.1.
+set "FACE_SERVICE_URL=http://nhom3-face:8000"
+set "FACE_SERVICE_BASE_URL=http://nhom3-face:8000"
+set "FACE_SERVICE_API_KEY=%FACE_SERVICE_API_KEY%"
 docker compose up --build -d postgres redis api worker || goto :err
+docker network connect server_default nhom3-face >nul 2>&1
+docker network connect server_default hkdn_worker >nul 2>&1
+docker exec hkdn_api python -c "from app.services.face_service_client import FaceServiceClient; FaceServiceClient().health_check()" || goto :err
 echo Doi database khoi dong...
 timeout /t 10 >nul
 docker compose exec -T api flask --app "app:create_app()" db upgrade || goto :err

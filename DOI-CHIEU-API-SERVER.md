@@ -14,7 +14,7 @@ Ngày cập nhật: **02/12/2026**. Nguồn chính: `openapi.yml` trong reposito
 | Khuôn mặt Admin | POST `/admins/{admin_id}/face`, POST `.../face/verify`, GET `.../photo` | Chi tiết quản trị viên, Hồ sơ của tôi |
 | Sao lưu, khôi phục | `/system/backups`, `/system/restore` | Sao lưu & khôi phục (Super Admin) |
 
-- `openapi.yml` được bổ sung các operation và trường trên từ `docs/openapi.yml` của Nhóm 1, thành 50 operation Web; phần cũ giữ nguyên. Không dùng `POST /auth/face-verify` vì `/admins/{admin_id}/face/verify` đã làm được cho chính mình.
+- `openapi.yml` được bổ sung các operation và trường trên từ `docs/openapi.yml` của Nhóm 1. Đăng nhập bằng khuôn mặt dùng `POST /auth/face-login` và `POST /auth/face-verify`; đăng ký mặt lần đầu dùng token giới hạn tại `POST /auth/face-enroll`. Không dùng `/admins/{admin_id}/face/verify` cho đăng nhập vì endpoint đó cần access token chính thức.
 - File sao lưu phải tải về nguyên byte. Đọc rồi ghi lại JSON bằng JavaScript đổi `1.0` thành `1`, server sẽ báo sai `checksum_sha256`.
 - Khôi phục ghi đè bản ghi có trong bản sao lưu, không xóa bản ghi thêm sau đó.
 - Server giới hạn tải lên 16 MB (`MAX_CONTENT_LENGTH_MB`), nên file sao lưu lớn hơn chỉ khôi phục được từ bản lưu trên server.
@@ -76,7 +76,10 @@ Với path trùng, công cụ giữ cả hai định nghĩa để kiểm tra. C�
 | Method + endpoint | API mô tả | Tham số / trường gửi | Frontend |
 |---|---|---|---|
 | `GET /health` | implemented | Không có body/query riêng | Kết nối → Kiểm tra kết nối — [source](src/server/Auth.jsx) |
-| `POST /auth/login` | implemented | `email`, `username`, `password` | Đăng nhập bằng email hoặc mã — [source](src/server/Session.jsx) |
+| `POST /auth/login` | implemented | `email`, `username`, `password`, `login_method=password` | Đăng nhập mật khẩu; yêu cầu đăng ký mặt nếu chưa có — [source](src/server/Session.jsx) |
+| `POST /auth/face-login` | implemented | `email` hoặc mã tài khoản | Bắt đầu đăng nhập bằng khuôn mặt — [source](src/server/Session.jsx) |
+| `POST /auth/face-enroll` | implemented | Bearer token enrollment, ảnh `image` | Đăng ký lần đầu sau mật khẩu và liveness — [source](src/server/Session.jsx) |
+| `POST /auth/face-verify` | implemented | Bearer token tạm, ảnh `image` | Hoàn tất face-login — [source](src/server/Session.jsx) |
 | `POST /auth/refresh` | implemented | `refresh_token` | Tự làm mới token sau 401 — [source](src/server/client.js) |
 | `GET /auth/me` | implemented | Không có body/query riêng | Khôi phục phiên — [source](src/server/Session.jsx) |
 | `POST /auth/logout` | planned | `refresh_token` | Đăng xuất — [source](src/server/Session.jsx) |

@@ -18,7 +18,9 @@ import { cameraDiagnosticsEnabled } from '../ui/development.js'
 import { cameraMeasurementContext, downloadFlashSupport, rememberFlashCheck } from './support-report.js'
 import './full-liveness.css'
 
-const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm'
+// Previous CDN source retained for reference; local WASM avoids browser CORS failures.
+// const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm'
+const WASM = '/mediapipe/wasm'
 const blobFromCanvas = canvas => new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Không tạo được ảnh gửi server.')), 'image/jpeg', .92))
 
 /**
@@ -43,7 +45,8 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
   const diagnostics = cameraDiagnosticsEnabled()
   const videoRef = useRef(null), runtime = useRef({ epoch: 0 })
   const [status, setStatus] = useState({ state: 'idle', message: 'Sẵn sàng xác thực' })
-  const [photo, setPhoto] = useState(null), [result, setResult] = useState(null), [error, setError] = useState('')
+  const [photo, setPhoto] = useState(null), [result, setResult] = useState(null), [captureFrame, setCaptureFrame] = useState(null), [error, setError] = useState('')
+  const [captureBusy, setCaptureBusy] = useState(false), [captureError, setCaptureError] = useState('')
   const [flashColor, setFlashColor] = useState('off'), [flashColors, setFlashColors] = useState([]), [metrics, setMetrics] = useState(null), [cameraLock, setCameraLock] = useState(null)
   const [showDetails, setShowDetails] = useState(false), [consent, setConsent] = useState(false)
   const [faces, setFaces] = useState([])
@@ -195,6 +198,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         return
       }
       setResult({ ...verdict, web_liveness: evidence })
+      setCaptureFrame(frame)
       setStatus({ state: verdict.is_real ? 'real' : 'fake', message: verdict.is_real ? 'Đã hoàn thành kiểm tra liveness' : 'Dịch vụ xác thực không chấp nhận ảnh này' })
     } catch (failure) {
       if (requestEpoch !== runtime.current.epoch || controller?.signal.aborted) return
@@ -212,7 +216,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
     rt.challengeId = 0; rt.processingMs = 0; rt.lastObservedTime = -1
     rt.recoveryReadyAt = Infinity; rt.lastQualityAt = -Infinity; rt.lowLightSamples = 0
     rt.lowLight = false; rt.qualityCanvas = document.createElement('canvas')
-    setPhoto(null); setResult(null); setError(''); setMetrics(null); setCameraLock(null); setFlashReport(null)
+    setPhoto(null); setResult(null); setCaptureFrame(null); setError(''); setCaptureError(''); setMetrics(null); setCameraLock(null); setFlashReport(null)
     setStatus({ state: 'opening', message: 'Đang mở camera và tải mô hình liveness…' })
     try {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('Camera cần HTTPS hoặc localhost và trình duyệt hỗ trợ camera.')
@@ -227,7 +231,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       rt.scanner = makeScanner()
       const track = stream.getVideoTracks()[0]
       const interruption = () => { if (epoch === rt.epoch) fail('Camera bị dừng hoặc tạm ngắt. Hãy bắt đầu lại.') }
-      track.addEventListener('ended', interruption, { once: true }); track.addEventListener('mute', interruption, { once: true })
+      track.addEventListener('ended', interruption, { once: true })
       const video = videoRef.current
       video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', '')
       video.muted = true; video.srcObject = stream
@@ -460,6 +464,13 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
   }
 
   const activeColor = flashColors.find(color => color.id === flashColor) || null
+  async function submitCapturedImage() {
+    if (captureBusy || status.state !== 'real' || !result?.is_real || !captureFrame || !onCapture) return
+    setCaptureBusy(true); setCaptureError('')
+    try { await onCapture(photo, result, { frame: captureFrame }) }
+    catch (failure) { if (failure.name !== 'AbortError') setCaptureError(failure.message || 'Không gửi được ảnh xác thực. Hãy thử lại.') }
+    finally { setCaptureBusy(false) }
+  }
   const running = !['idle', 'failed', 'real', 'fake'].includes(status.state)
   const hasCamera = ['opening', 'waiting', 'blink', 'turn', 'flash', 'retry', 'next', 'paused'].includes(status.state)
   const message = { opening: 'Đang mở camera…', checking: 'Đang kiểm tra ảnh…', real: 'Đã hoàn tất kiểm tra', fake: 'Chưa xác thực được ảnh' }[status.state]
@@ -489,7 +500,8 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         {/* Số đo ánh sáng chỉ có ích khi lỗi ở camera/flash; dừng do server thì ẩn. */}
         {status.state === 'failed' && !status.byServer && flashReport && <button type="button" className="camera-support-link" onClick={downloadFlashSupport}>Lưu thông tin lỗi</button>}
         {status.state === 'fake' && <p className="error" role="alert">{result?.message || 'Ảnh chưa đạt kiểm tra người thật. Hãy dùng khuôn mặt trực tiếp và thử lại.'}</p>}
-        {photo && onCapture && !continuous && <button type="button" className="btn primary" disabled={status.state !== 'real'} onClick={() => { if (status.state === 'real' && result?.is_real) onCapture(photo, result) }}>Sử dụng ảnh này</button>}
+        {captureError && <p className="error" role="alert">{captureError}</p>}
+        {photo && onCapture && !continuous && <button type="button" className="btn primary" disabled={status.state !== 'real' || !captureFrame || captureBusy} onClick={submitCapturedImage}>{captureBusy ? 'Đang xác thực khuôn mặt…' : 'Sử dụng ảnh này'}</button>}
         {diagnostics && <details className="liveness-details" open={showDetails} onToggle={event => setShowDetails(event.currentTarget.open)}><summary>Thông tin kiểm tra</summary>
           <p>Luồng liveness trên Web; chưa đối sánh danh tính hoặc ràng buộc xác thực vào API điểm danh.</p>
           {cameraLock && (!cameraLock.exposure || !cameraLock.whiteBalance) && <p>Camera không xác nhận khóa đủ phơi sáng/cân bằng trắng. Vẫn đo phản xạ; chưa xác nhận tương đương phần cứng Android.</p>}
