@@ -660,8 +660,8 @@ export function ServerCatalog({ entity, params }) {
                         </small>
                       </span>
                     ) : (
-                      <span className="server-cell-email" title={row.email}>
-                        {row.email}
+                      <span className="server-cell-email" title={row.email || undefined}>
+                        {row.email || "Chưa cập nhật"}
                       </span>
                     ),
                 },
