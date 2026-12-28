@@ -146,13 +146,20 @@ test('trực tiếp: server lỗi 503 không báo thành công, giữ camera ch�
   expect(state.checkins.filter(row => row.student_id === 'SV001' && row.subject_id === 'WEB301').length).toBeLessThanOrEqual(1)
 })
 
-test('trực tiếp: lớp chưa có dữ liệu khuôn mặt thì dừng quét và tắt camera', async ({ page }) => {
+test('trực tiếp: lớp chưa có dữ liệu khuôn mặt thì dừng quét và tắt camera', async ({ page }, info) => {
   test.setTimeout(60000)
   await openLive(page, { diagnostics: false }, [{ code: 'NOT_ENROLLED', message: 'Môn học chưa có sinh viên nào đăng ký khuôn mặt.' }])
   await passThreeSteps(page)
   await expect(page.getByText('Đã dừng điểm danh trực tiếp', { exact: true })).toBeVisible({ timeout: 10000 })
-  await expect(page.getByText('Môn học chưa có sinh viên nào đăng ký khuôn mặt.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Chưa có sinh viên nào trong môn này có ảnh khuôn mặt dùng được.', { exact: false })).toBeVisible()
   await expect(cameraStatus(page)).toContainText('Đã dừng quét')
+  // Dừng do server, không phải lỗi flash: không hiện nút tải số đo ánh sáng.
+  await expect(page.getByRole('button', { name: 'Lưu thông tin lỗi', exact: true })).toHaveCount(0)
+  // Quét lại cũng không được: không mời mở lại camera, chỉ còn Kết thúc điểm danh.
+  await expect(page.getByRole('button', { name: 'Mở lại camera', exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Tôi đồng ý dùng ánh sáng đỏ/xanh', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Kết thúc điểm danh', exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('live-stopped.png'), fullPage: true })
   expect(await page.evaluate(() => window.testTracks.every(track => track.readyState === 'ended'))).toBe(true)
   await page.waitForTimeout(3500)
   await expect(cameraStatus(page)).not.toContainText('1/3')

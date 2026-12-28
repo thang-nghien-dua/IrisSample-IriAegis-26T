@@ -10,6 +10,7 @@ const NOT_IN_CLASS = ['FACE_MISMATCH', 'FACE_VERIFICATION_FAILED', 'FACE_NOT_MAT
 const BAD_PHOTO = ['FACE_NOT_DETECTED', 'FACE_QUALITY_FAILED', 'INVALID_IMAGE']
 // Lớp chưa có sinh viên hoặc dữ liệu khuôn mặt: quét lại cũng không được, phải dừng.
 const CLASS_NOT_READY = ['NOT_ENROLLED', 'MISSING_VECTOR_512', 'MISSING_MODEL_512', 'MODEL_MISMATCH']
+const CLASS_NOT_READY_MESSAGE = 'Chưa có sinh viên nào trong môn này có ảnh khuôn mặt dùng được. Vào Sinh viên, đăng ký (hoặc chụp lại) ảnh khuôn mặt cho sinh viên của môn, rồi mở lại điểm danh trực tiếp.'
 const nameOf = student => student?.full_name || student?.student_id || ''
 
 /**
@@ -34,7 +35,8 @@ export async function identifyInClass({ api, subjectId, image, signal, roster = 
 function readFailure(error) {
   const { status, code } = error
   if (status === 401) return { kind: 'stopped', message: 'Phiên đăng nhập đã hết. Đăng nhập lại rồi mở điểm danh trực tiếp.' }
-  if ([403, 404, 405].includes(status) || CLASS_NOT_READY.includes(code)) return { kind: 'stopped', message: error.message }
+  if (CLASS_NOT_READY.includes(code)) return { kind: 'stopped', message: CLASS_NOT_READY_MESSAGE }
+  if ([403, 404, 405].includes(status)) return { kind: 'stopped', message: error.message }
   if (code === 'MULTIPLE_FACES') return { kind: 'rejected', message: 'Có nhiều khuôn mặt trong ảnh. Chỉ để một người trong khung hình.' }
   if (code === 'FACE_QUALITY_FAILED' && error.details?.reason === 'SPOOF_DETECTED') return { kind: 'spoof', message: error.message }
   if (BAD_PHOTO.includes(code)) return { kind: 'rejected', message: faceRejectionMessage(error) }
