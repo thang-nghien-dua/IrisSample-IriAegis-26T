@@ -1,6 +1,7 @@
 /* global localStorage, window */
 import { Buffer } from 'node:buffer'
 import { URL } from 'node:url'
+import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { matchOperation, requestErrors, responseErrors } from '../../scripts/openapi-contract.mjs'
 
@@ -13,7 +14,7 @@ export async function fixture(page) {
   const state = { actor: { ...actor }, writes: [], seen: new Set(), violations: [], checkins: [], failAttendance: false, finishJobs: true, jobResult: null, expireNext: false,
     students: Array.from({ length: 30 }, (_, index) => ({ student_id: `SV${String(index + 1).padStart(3, '0')}`, full_name: `Sinh viên kiểm thử ${String(index + 1).padStart(2, '0')}`, email: `sv${index + 1}@test.local`, phone: '0901234567' })),
     subjects: [{ subject_id: 'WEB301', subject_name: 'Phát triển ứng dụng Web', time_slot: 'Thứ 2 (07:30 - 09:30)', instructor_id: 'ADM1', subject_status: 'ASSIGNED' }],
-    admins: [{ ...actor }], backups: [], restored: [], faceVerify: null, recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
+    admins: [{ ...actor }], backups: [], restored: [], faceVerify: null, identify: [], identifyTurn: 0, recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
   state.memberships.set('WEB301', new Set(state.students.map(row => row.student_id)))
   await page.route('**/api/v1/**', async route => {
     // Group 4 uses the same version suffix under an independent proxy prefix.
@@ -76,6 +77,18 @@ export async function fixture(page) {
       if (method === 'GET') return reply({ student: row }) // This legacy detail response has no schema.
       if (method === 'PUT') { Object.assign(row, body); return reply({ student: row }) }
       if (method === 'DELETE') { state.students = state.students.filter(row => row.student_id !== id); return reply({ status: 'deleted' }) }
+    }
+    // Điểm danh trực tiếp: state.identify là hàng đợi mã sinh viên hoặc { code, message, details, status = 422 }.
+    // Hết hàng đợi thì lần lượt từng sinh viên. Server tự lấy ngày giờ; đã có bản ghi hôm nay thì trả 200.
+    if (path === '/attendance/face/identify' && method === 'POST') {
+      const next = state.identify.length ? state.identify.shift() : state.students[state.identifyTurn++ % state.students.length].student_id
+      if (typeof next === 'object') { const { status = 422, ...error } = next; return reply({ error }, status) }
+      const student = state.students.find(row => row.student_id === next), now = new Date()
+      const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      const old = state.checkins.find(row => row.student_id === next && row.subject_id === body.subject_id && row.checkin_date === date)
+      const row = old || { student_id: next, subject_id: body.subject_id, checkin_date: date, checkin_time: now.toTimeString().slice(0, 8), uuid: randomUUID(), checkin_id: state.checkins.length + 10 }
+      if (!old) state.checkins.push(row)
+      return reply({ status: old ? 'already_exists' : 'created', created: !old, already_checked_in: !!old, message: old ? 'Đã điểm danh trước đó.' : 'Điểm danh thành công.', student_id: next, full_name: student?.full_name ?? null, subject_id: body.subject_id, checkin_date: row.checkin_date, checkin_time: row.checkin_time, checkin: row, score: .85, threshold: .4, model: 'mbf' }, old ? 200 : 201)
     }
     if (path === '/attendance/face' && method === 'POST') {
       const row = { student_id: body.student_id, subject_id: body.subject_id, checkin_date: body.checkin_date, checkin_time: body.checkin_time, uuid: body.uuid, checkin_id: state.checkins.length + 10 }

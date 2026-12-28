@@ -171,8 +171,11 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       if (continuous) {
         if (!verdict.is_real) { rt.retryRound(verdict.message || 'Ảnh chưa đạt kiểm tra người thật. Hãy dùng khuôn mặt trực tiếp và thử lại.'); return }
         // Gửi đúng ảnh của lượt vừa qua 3 bước; chờ màn nghiệp vụ xử lý xong mới sang người tiếp theo.
-        await Promise.resolve(onCapture?.(image, { ...verdict, web_liveness: evidence })).catch(() => {})
+        const next = await Promise.resolve(onCapture?.(image, { ...verdict, web_liveness: evidence })).catch(() => null)
         if (requestEpoch !== rt.epoch) return
+        // Màn nghiệp vụ quyết định: dừng hẳn (quét lại cũng không được) hoặc giữ camera chờ bấm "Quét tiếp".
+        if (next?.stop) { releaseResources(); setPhoto(null); setError(''); setStatus({ state: 'failed', message: 'Đã dừng quét' }); return }
+        if (next?.hold) { setPhoto(null); setStatus({ state: 'paused', message: 'Chưa ghi nhận. Bấm Quét tiếp để thử lại' }); return }
         setStatus({ state: 'next', message: 'Mời người tiếp theo' })
         rt.rearmTimer = setTimeout(() => rt.rearm(), roundDelayMs)
         return
@@ -429,7 +432,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
   }
 
   const running = !['idle', 'failed', 'real', 'fake'].includes(status.state)
-  const hasCamera = ['opening', 'waiting', 'blink', 'turn', 'flash', 'retry', 'next'].includes(status.state)
+  const hasCamera = ['opening', 'waiting', 'blink', 'turn', 'flash', 'retry', 'next', 'paused'].includes(status.state)
   const message = { opening: 'Đang mở camera…', checking: 'Đang kiểm tra ảnh…', real: 'Đã hoàn tất kiểm tra', fake: 'Chưa xác thực được ảnh' }[status.state]
     || (status.message === 'Sẵn sàng xác thực' ? 'Đặt khuôn mặt vào giữa khung' : status.message)
   const errorMessage = diagnostics ? error
@@ -452,7 +455,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         <div className="card-bottom"><div className="detect-status" role="status" aria-live="polite"><Info size={18} aria-hidden="true" /><strong>{message}</strong></div>
           {error && <p className="error" role="alert">{errorMessage}</p>}
           {!running && !photo && <>{status.state === 'idle' && <p className="liveness-brightness-hint">Đảm bảo khuôn mặt đủ sáng khi xác thực.</p>}<label className="full-liveness-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý dùng ánh sáng đỏ/xanh và gửi ảnh để xác thực.</label></>}
-          <div className="actions">{running ? <button type="button" className="btn secondary" onClick={() => { releaseResources(); setStatus({ state: 'idle', message: continuous ? 'Đã tắt camera' : 'Đã hủy xác thực' }); setPhoto(null); setResult(null); setError('') }}>{continuous ? 'Tắt camera' : 'Hủy xác thực'}</button> : <button type="button" className={'btn ' + (status.state === 'real' && onCapture ? 'secondary' : 'primary')} disabled={!consent} onClick={start}>{status.state === 'idle' ? <Camera size={18}/> : <RefreshCcw size={18}/>} {continuous ? (status.state === 'idle' ? 'Bắt đầu điểm danh' : 'Mở lại camera') : status.state === 'idle' ? 'Bắt đầu xác thực' : 'Xác thực lại'}</button>}</div>
+          <div className="actions">{status.state === 'paused' && <button type="button" className="btn primary" onClick={() => runtime.current.rearm?.()}><RefreshCcw size={18}/> Quét tiếp</button>}{running ? <button type="button" className="btn secondary" onClick={() => { releaseResources(); setStatus({ state: 'idle', message: continuous ? 'Đã tắt camera' : 'Đã hủy xác thực' }); setPhoto(null); setResult(null); setError('') }}>{continuous ? 'Tắt camera' : 'Hủy xác thực'}</button> : <button type="button" className={'btn ' + (status.state === 'real' && onCapture ? 'secondary' : 'primary')} disabled={!consent} onClick={start}>{status.state === 'idle' ? <Camera size={18}/> : <RefreshCcw size={18}/>} {continuous ? (status.state === 'idle' ? 'Bắt đầu điểm danh' : 'Mở lại camera') : status.state === 'idle' ? 'Bắt đầu xác thực' : 'Xác thực lại'}</button>}</div>
         </div>
         {status.state === 'failed' && flashReport && <button type="button" className="camera-support-link" onClick={downloadFlashSupport}>Lưu thông tin lỗi</button>}
         {status.state === 'fake' && <p className="error" role="alert">{result?.message || 'Ảnh chưa đạt kiểm tra người thật. Hãy dùng khuôn mặt trực tiếp và thử lại.'}</p>}

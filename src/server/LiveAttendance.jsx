@@ -3,11 +3,7 @@ import { Button, EmptyState, Notice } from "../ui";
 import CameraApp from "../App.jsx";
 import { useServer } from "./Session.jsx";
 import { useStepFocus } from "./hooks.js";
-import {
-  identifyInClass,
-  liveIdentifyIsMock,
-  liveOutcomeText,
-} from "./live-attendance.js";
+import { identifyInClass, liveNextStep, liveOutcomeText } from "./live-attendance.js";
 
 /**
  * Điểm danh trực tiếp: bật camera một lần, từng người qua đủ 3 bước rồi được
@@ -15,11 +11,11 @@ import {
  */
 export function LiveAttendance({ course, date, subjectName, roster, recorded, onBack }) {
   const { api } = useServer();
-  const mock = liveIdentifyIsMock();
   const [latest, setLatest] = useState(null),
     [log, setLog] = useState([]);
-  const known = useRef(new Map(recorded)),
-    turn = useRef(0);
+  const known = useRef(new Map(recorded));
+  // Server báo ảnh giả liên tiếp: lần thứ hai gợi ý điểm danh thủ công, không tự bỏ qua lỗi.
+  const spoofs = useRef(0);
   const focus = useStepFocus("live");
 
   async function identify(image) {
@@ -29,18 +25,17 @@ export function LiveAttendance({ course, date, subjectName, roster, recorded, on
       outcome = await identifyInClass({
         api,
         subjectId: course,
-        date,
         image: blob,
         roster,
-        recorded: known.current,
-        turn: turn.current++,
       });
     } catch (error) {
       outcome = {
         kind: "error",
-        message: error.message || "Kiểm tra kết nối rồi để người này thử lại.",
+        message: error.message || "Không đọc được ảnh vừa chụp.",
       };
     }
+    spoofs.current = outcome.kind === "spoof" ? spoofs.current + 1 : 0;
+    outcome = { ...outcome, spoofCount: spoofs.current };
     const id = outcome.student?.student_id;
     // Một người chỉ có một lượt: lần sau trong cùng buổi luôn là "đã điểm danh".
     if (outcome.kind === "recorded" && known.current.has(id))
@@ -50,9 +45,11 @@ export function LiveAttendance({ course, date, subjectName, roster, recorded, on
       setLog((rows) => [{ ...outcome.student, time: outcome.time }, ...rows]);
     }
     setLatest(outcome);
+    // Camera: dừng hẳn (lớp chưa sẵn sàng, mất quyền), giữ camera chờ bấm "Quét tiếp" (server lỗi), hoặc sang người tiếp theo.
+    return liveNextStep(outcome);
   }
 
-  const text = latest && liveOutcomeText(latest);
+  const text = latest && liveOutcomeText(latest, latest);
   return (
     <section className="server-workflow camera-step live-attendance">
       <Button className="server-attendance-back" variant="quiet" onClick={onBack}>
@@ -73,12 +70,6 @@ export function LiveAttendance({ course, date, subjectName, roster, recorded, on
                 </span>
               </div>
             </div>
-            {mock && (
-              <Notice tone="warning" title="Đang dùng kết quả giả">
-                Chưa có API nhận diện trong lớp của Nhóm 1. Tên hiện ra là giả
-                lập, chưa lưu lên server.
-              </Notice>
-            )}
           </div>
           <div className="live-attendance-camera">
             <CameraApp

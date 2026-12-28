@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Button, DataTable, Dialog, EmptyState, Field, Notice, PageHeader } from '../ui'
 import { useTask } from './use-task.js'
 import { useServer } from './Session.jsx'
@@ -11,7 +11,9 @@ import { CONNECTION_LABELS } from './use-connection.js'
 import { SubjectPicker } from './SubjectPicker.jsx'
 import { JobProgress } from './Jobs.jsx'
 import { changePasswordBody, reportBody } from './contract.js'
-import { AdminEditForm, AdminFacePanel } from './Admins.jsx'
+import { AdminEditForm, AdminFacePanel, adminUrl } from './Admins.jsx'
+import { ProfilePhoto } from './ProfilePhoto.jsx'
+import { FileUp, Pencil } from '../ui/icons'
 import RecipientImport from './RecipientImport.jsx'
 
 export function ServerEmail({ params }) {
@@ -40,7 +42,7 @@ export function ServerEmail({ params }) {
   return <>{returnPath?.startsWith('#/app/reports?') && <a className="server-return" href={returnPath}>← Quay lại báo cáo</a>}<PageHeader title="Gửi báo cáo qua email" /><SubjectPicker value={course} onChange={value => { changeCourse(value); setImporting(false) }} />
     {!course && <EmptyState title="Chọn môn để gửi báo cáo">Sau khi chọn môn, bạn đặt khoảng ngày, chọn người nhận rồi xem lại trước khi gửi.</EmptyState>}
     {course && <><div className="portal-filter-grid server-date-range"><Field label="Từ ngày" type="date" value={from} onChange={e => { setFrom(e.target.value); setJob('') }} /><Field label="Đến ngày" type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setJob('') }} /></div>
-      <div className="portal-section-heading"><h2>Người nhận</h2><div className="ui-actions"><Button variant="secondary" disabled={resource.loading || !!resource.error || task.busy} onClick={() => setImporting(true)}>Nhập CSV</Button><Button variant="secondary" disabled={task.busy} onClick={() => setForm({ email_address: '', recipient_name: '', is_selected: true })}>Thêm người nhận</Button></div></div>
+      <div className="portal-section-heading"><h2>Người nhận</h2><div className="ui-actions"><Button variant="secondary" icon={FileUp} disabled={resource.loading || !!resource.error || task.busy} onClick={() => setImporting(true)}>Nhập CSV</Button><Button variant="secondary" disabled={task.busy} onClick={() => setForm({ email_address: '', recipient_name: '', is_selected: true })}>Thêm người nhận</Button></div></div>
       {recipients.length > 0 && <label className="portal-check"><input type="checkbox" aria-label="Chọn tất cả người nhận" checked={selected.length === recipients.length} ref={node => { if (node) node.indeterminate = selected.length > 0 && selected.length < recipients.length }} disabled={task.busy || resource.loading || !!resource.error} onChange={e => selectRecipients(recipients, e.target.checked)} />Chọn tất cả ({selected.length}/{recipients.length})</label>}
       {task.busy && <p role="status">Đang cập nhật người nhận…</p>}
       <ResourceState resource={resource}>{data => <DataTable rowKey="email_id" caption="Người nhận báo cáo" rows={data.items || []} columns={[{ key: 'email_address', label: 'Email', render: row => <span><strong>{row.email_address}</strong><small className="portal-block-muted">{row.recipient_name}</small></span> }, { key: 'is_selected', label: 'Nhận báo cáo', render: row => <label className="portal-check"><input type="checkbox" aria-label={`Chọn ${row.email_address}`} checked={row.is_selected ?? true} disabled={task.busy} onChange={e => selectRecipients([row], e.target.checked)} />{(row.is_selected ?? true) ? 'Được chọn' : 'Không chọn'}</label> }, { key: 'actions', label: 'Thao tác', render: row => <div className="ui-actions"><Button variant="quiet" disabled={task.busy} onClick={() => setForm(row)}>Sửa</Button><Button variant="quiet-danger" disabled={task.busy} onClick={() => setRemoving(row)}>Xóa</Button></div> }]} empty={<EmptyState title="Chưa có người nhận" />} />}</ResourceState>
@@ -66,15 +68,21 @@ export function ServerProfile({ required = false }) {
   // Phản hồi đăng nhập chỉ có vài trường, hồ sơ đầy đủ lấy từ /admins/{id}.
   const profile = resource.data ? unwrap(resource.data, 'admin') : null, row = profile || actor
   const [current, setCurrent] = useState(''), [next, setNext] = useState(''), [repeat, setRepeat] = useState('')
-  return <><PageHeader title={required ? 'Đổi mật khẩu lần đầu' : 'Hồ sơ của tôi'} actions={profile && <Button variant="secondary" onClick={() => { setMessage(''); setEditing(true) }}>Sửa thông tin</Button>} />
+  // Bố cục theo hồ sơ của bản demo: ảnh bên trái, thông tin bên phải.
+  const details = [['Mã tài khoản', row.admin_id], ['Email', row.email], ['Mã giảng viên', row.admin_code], ['Vai trò', roleLabel(actor.role)],
+    ...(profile ? [['Số điện thoại', profile.phone], ['Ngày sinh', profile.date_of_birth], ['Giới tính', profile.gender], ['Mô tả', profile.description],
+      ...(profile.has_face_embedding === undefined ? [] : [['Ảnh khuôn mặt', profile.has_face_embedding ? 'Đã đăng ký' : 'Chưa đăng ký']])] : [])]
+  return <><PageHeader title={required ? 'Đổi mật khẩu lần đầu' : row.full_name || 'Hồ sơ của tôi'} actions={profile && <Button icon={Pencil} onClick={() => { setMessage(''); setEditing(true) }}>Chỉnh sửa hồ sơ</Button>} />
     {message && <Notice tone="success">{message}</Notice>}
-    <div className="server-person-context server-profile-heading"><span className="server-person-avatar" aria-hidden="true">{(row.full_name || row.email || '?').trim().charAt(0).toUpperCase()}</span><div className="server-person-copy"><strong>{row.full_name}</strong><span>{roleLabel(actor.role)}</span></div></div>
-    <dl className="server-details"><div><dt>Họ tên</dt><dd>{row.full_name}</dd></div><div><dt>Email</dt><dd>{row.email}</dd></div>{profile && <div><dt>Điện thoại</dt><dd>{profile.phone || 'Chưa cập nhật'}</dd></div>}<div><dt>Mã giảng viên</dt><dd>{row.admin_code || 'Chưa cập nhật'}</dd></div><div><dt>Vai trò</dt><dd>{roleLabel(actor.role)}</dd></div></dl>
+    <div className="portal-profile server-my-profile">
+      <div>{profile ? <ProfilePhoto api={api} url={`${adminUrl(profile.admin_id)}/photo`} photoPath={profile.photo_path} alt={`Ảnh khuôn mặt của ${profile.full_name || profile.admin_id}`} /> : <div className="portal-no-photo"><span>Chưa có ảnh khuôn mặt</span></div>}</div>
+      <dl className="portal-details">{details.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value || '—'}</dd></Fragment>)}</dl>
+    </div>
     <section className="server-section"><h2>Đổi mật khẩu</h2><form className="portal-form server-narrow" onSubmit={e => { e.preventDefault(); task.run(async signal => { if (next !== repeat) throw new Error('Hai mật khẩu mới không khớp.'); await api.request('/auth/change-password', { method: 'POST', signal, body: changePasswordBody(current, next, repeat) }); clearSession() }) }}>
       <RequestError error={task.error} /><Field label="Mật khẩu hiện tại" type="password" autoComplete="current-password" required value={current} onChange={e => setCurrent(e.target.value)} /><Field label="Mật khẩu mới" type="password" autoComplete="new-password" minLength={6} hint="Tối thiểu 6 ký tự" required value={next} onChange={e => setNext(e.target.value)} /><Field label="Nhập lại mật khẩu mới" type="password" autoComplete="new-password" required value={repeat} onChange={e => setRepeat(e.target.value)} /><Button type="submit" busy={task.busy}>Đổi mật khẩu và đăng nhập lại</Button>
     </form></section>
     <RequestError error={resource.error} />
-    {profile && <AdminFacePanel admin={profile} onChanged={resource.reload} />}
+    {profile && <AdminFacePanel admin={profile} onChanged={resource.reload} showPhoto={false} />}
     {editing && <AdminEditForm row={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setMessage('Đã lưu hồ sơ.'); resource.reload() }} />}
   </>
 }

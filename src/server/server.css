@@ -616,12 +616,19 @@
     font-weight: 600;
   }
   .portal-layout .server-directory .ui-table td[data-column="email"],
+  .portal-layout .server-directory .ui-table td[data-column="class_name"],
   .portal-layout .server-directory .ui-table td[data-column="time_slot"] {
     grid-column: 1;
     font-size: 13px;
     color: var(--ui-muted);
   }
   .portal-layout .server-directory .ui-table td::before {
+    display: none;
+  }
+  .portal-layout
+    .server-directory
+    .ui-table
+    td[data-column="class_name"]:has(.server-cell-empty) {
     display: none;
   }
   .portal-layout .server-directory .ui-table td[data-column="actions"] {
@@ -900,6 +907,13 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* Email không bẻ giữa chừng: dài quá thì cắt bằng dấu …, rê chuột để xem đủ. */
+.portal-layout .server-directory .server-cell-email {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 /* Danh sách trên máy tính: cố định tỷ lệ cột để tên dài không ép cột email và nút (UX-034, UX-035). */
 @media (min-width: 640px) {
   .portal-layout .server-directory .ui-table {
@@ -917,6 +931,15 @@
   .portal-layout .server-directory td[data-column="actions"] .ui-actions {
     flex-wrap: nowrap;
     gap: 2px;
+  }
+  .portal-layout .server-directory--students .ui-table th:nth-child(3) {
+    width: 120px;
+  }
+  .portal-layout
+    .server-directory--students
+    .ui-table
+    th:nth-child(4):not(:last-child) {
+    width: 170px;
   }
   .portal-layout .server-directory .ui-badge {
     white-space: normal;

@@ -206,8 +206,11 @@ export function ServerAttendance({ params }) {
             <Button
               className="attendance-live-button"
               icon={Camera}
+              aria-describedby={
+                date !== today() ? "attendance-live-today" : undefined
+              }
               disabled={
-                !date ||
+                date !== today() ||
                 receipts.loading ||
                 !!receipts.error ||
                 !roster.length
@@ -216,6 +219,15 @@ export function ServerAttendance({ params }) {
             >
               Điểm danh trực tiếp
             </Button>
+            {date !== today() && (
+              <small
+                id="attendance-live-today"
+                className="portal-block-muted attendance-live-hint"
+              >
+                Điểm danh trực tiếp chỉ dùng cho hôm nay. Ngày khác dùng điểm
+                danh từng người hoặc thủ công.
+              </small>
+            )}
             <form
               className="server-search"
               onSubmit={(e) => {

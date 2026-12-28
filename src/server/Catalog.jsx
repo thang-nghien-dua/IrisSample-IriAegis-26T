@@ -10,7 +10,7 @@ import {
   PageHeader,
   SearchField,
 } from "../ui";
-import { Edit2, Mail, Phone, Plus, Trash2 } from "../ui/icons";
+import { Edit2, FileUp, Mail, Phone, Plus, Trash2 } from "../ui/icons";
 import { useTask } from "./use-task.js";
 import { useServer } from "./Session.jsx";
 import { queryString, unwrap } from "./client.js";
@@ -508,7 +508,11 @@ export function ServerCatalog({ entity, params }) {
         actions={
           mayCreate && (
             <>
-              <Button variant="secondary" onClick={() => setImporting(true)}>
+              <Button
+                variant="secondary"
+                icon={FileUp}
+                onClick={() => setImporting(true)}
+              >
                 Nhập CSV
               </Button>
               <Button icon={Plus} onClick={() => setForm({})}>
@@ -621,7 +625,6 @@ export function ServerCatalog({ entity, params }) {
                           entity === "students"
                             ? `MSSV: ${row.student_id}`
                             : row[config.key],
-                          entity === "students" && row.class_name,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -643,9 +646,23 @@ export function ServerCatalog({ entity, params }) {
                         </small>
                       </span>
                     ) : (
-                      row.email
+                      <span className="server-cell-email" title={row.email}>
+                        {row.email}
+                      </span>
                     ),
                 },
+                ...(entity === "students"
+                  ? [
+                      {
+                        key: "class_name",
+                        label: "Lớp",
+                        render: (row) =>
+                          row.class_name || (
+                            <span className="server-cell-empty">—</span>
+                          ),
+                      },
+                    ]
+                  : []),
                 ...(entity === "courses"
                   ? [
                       {
@@ -1037,7 +1054,7 @@ function SubjectStudents({ id, name, onChanged }) {
         <Button variant="quiet" onClick={() => setAdding(true)}>
           Tạo sinh viên mới
         </Button>
-        <Button variant="quiet" onClick={() => setImporting(true)}>
+        <Button variant="quiet" icon={FileUp} onClick={() => setImporting(true)}>
           Nhập CSV vào môn
         </Button>
       </div>
