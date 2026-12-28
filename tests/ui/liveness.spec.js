@@ -30,7 +30,7 @@ test('full: blink, turns, measured flash, group4 multipart, use image; server fa
   await page.route('**/liveness-api/api/v1/ai/anti-spoof', async route => { requests.push({ headers: route.request().headers(), body: route.request().postDataBuffer()?.toString('latin1') }); await route.fulfill({ json: real }) })
   const state = await attendance(page); await startFull(page); await completeActive(page, expect)
   await expect(page.getByRole('status')).toContainText('Đã hoàn tất kiểm tra')
-  expect(await page.evaluate(() => window.flashSeen)).toEqual(['red', 'blue'])
+  expect(await page.evaluate(() => window.flashSeen)).toEqual(['red', 'green', 'blue'])
   await expect(page.locator('[data-flash-phase]')).toHaveCount(0)
   expect(requests).toHaveLength(1); expect(requests[0].body).toContain('name="image"; filename="face.jpg"'); expect(requests[0].headers.authorization).toBeUndefined()
   expect(await page.evaluate(() => window.testTracks.every(track => track.readyState === 'ended'))).toBe(true)
@@ -59,27 +59,26 @@ test('full: server từ chối ảnh đeo khẩu trang thì hiện đúng lý do
 })
 test('full: no measured reflection fails before API despite potential REAL', async ({ page }, info) => {
   await fullCameraFixture(page, { reflected: false }); let requests = 0
-  await page.route('**/liveness-api/**', route => { requests++; return route.fulfill({ json: real }) })
+  await page.route('**/liveness-api/api/v1/ai/**', route => { requests++; return route.fulfill({ json: real }) })
   await page.goto('/#/camera'); await startFull(page); await completeActive(page, expect)
-  await expect(page.getByRole('alert')).toContainText('Phản xạ đỏ/xanh không đạt'); expect(requests).toBe(0)
-  await expect(page.getByText('Flash: shift', { exact: false })).toContainText('Mẫu nền/đỏ/xanh:')
-  await expect(page.getByRole('alert')).toContainText('phản xạ xanh')
+  await expect(page.getByRole('alert')).toContainText('Phản xạ ánh sáng không đạt'); expect(requests).toBe(0)
+  await expect(page.getByText('Flash: shift', { exact: false })).toContainText('Đạt 0/3 màu')
   await expect(page.locator('[data-flash-phase]')).toHaveCount(0)
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Tải số đo ánh sáng (.json)', exact: true }).click()
   const download = await downloading
   const report = JSON.parse(await readFile(await download.path(), 'utf8'))
   expect(report.kind).toBe('group4-web-flash-measurement-v1')
-  expect(report.flash.failedChecks).toContain('normBlue')
-  expect(report.flash.limits.normBlue).toBe(.002)
-  expect(report.flash.trace.length).toBeGreaterThanOrEqual(9)
+  expect(report.flash.steps.map(step => step.aligned)).toEqual([false, false, false])
+  expect(report.flash.limits.averageShift).toBe(.35)
+  expect(report.flash.trace.length).toBeGreaterThanOrEqual(12)
   expect(JSON.stringify(report)).not.toContain('data:image/')
   expect(requests).toBe(0)
   await page.screenshot({ path: info.outputPath('liveness-flash-failure-details.png'), fullPage: true })
 })
 test('full: MiniVision FAKE and errors never unlock image after active pass', async ({ page }) => {
   await fullCameraFixture(page); let fail = false
-  await page.route('**/liveness-api/**', route => route.fulfill({ status: fail ? 503 : 200, json: fail ? { detail: 'Model đang khởi động' } : fake }))
+  await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => route.fulfill({ status: fail ? 503 : 200, json: fail ? { detail: 'Model đang khởi động' } : fake }))
   await attendance(page); await startFull(page); await completeActive(page, expect)
   await expect(page.getByRole('alert')).toContainText('Ảnh chưa đạt kiểm tra người thật')
   await expect(page.getByRole('button', { name: 'Sử dụng ảnh này', exact: true })).toBeDisabled()
@@ -89,7 +88,7 @@ test('full: MiniVision FAKE and errors never unlock image after active pass', as
 })
 test('full: cancel flash removes colors, releases camera and never calls API', async ({ page }) => {
   await fullCameraFixture(page); let requests = 0
-  await page.route('**/liveness-api/**', route => { requests++; return route.fulfill({ json: real }) })
+  await page.route('**/liveness-api/api/v1/ai/**', route => { requests++; return route.fulfill({ json: real }) })
   await page.goto('/#/camera'); await startFull(page); await completeActive(page, expect)
   await expect(page.locator('[data-flash-phase=red]')).toBeVisible()
   await page.getByRole('button', { name: 'Hủy xác thực', exact: true }).click()
@@ -98,7 +97,7 @@ test('full: cancel flash removes colors, releases camera and never calls API', a
   expect(await page.evaluate(() => window.testTracks.every(track => track.readyState === 'ended'))).toBe(true)
 })
 test('full: missing hardware lock is reported and measured flash still required', async ({ page }, info) => {
-  await fullCameraFixture(page, { locks: false }); await page.route('**/liveness-api/**', route => route.fulfill({ json: real }))
+  await fullCameraFixture(page, { locks: false }); await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => route.fulfill({ json: real }))
   await attendance(page); await startFull(page); await completeActive(page, expect)
   await expect(page.getByRole('status')).toContainText('Đã hoàn tất kiểm tra')
   await page.getByText('Thông tin kiểm tra', { exact: true }).click()
@@ -109,7 +108,7 @@ test('full: missing hardware lock is reported and measured flash still required'
 test('full: stale API REAL after cancellation cannot unlock an image', async ({ page }) => {
   await fullCameraFixture(page)
   let release, requests = 0; const pending = new Promise(resolve => { release = resolve })
-  await page.route('**/liveness-api/**', async route => { requests++; await pending; await route.fulfill({ json: real }).catch(() => {}) })
+  await page.route('**/liveness-api/api/v1/ai/anti-spoof', async route => { requests++; await pending; await route.fulfill({ json: real }).catch(() => {}) })
   await attendance(page); await startFull(page); await completeActive(page, expect)
   await expect.poll(() => requests).toBe(1)
   await page.getByRole('button', { name: 'Hủy xác thực', exact: true }).click(); release()
@@ -141,7 +140,7 @@ test('full: Euler boundary does not cause a false splice; actual jump reports th
 
 test('full: brief tracking loss resumes the blink instruction with a fresh pose reference', async ({ page }) => {
   await fullCameraFixture(page); let requests = 0
-  await page.route('**/liveness-api/**', route => { requests++; return route.fulfill({ json: real }) })
+  await page.route('**/liveness-api/api/v1/ai/**', route => { requests++; return route.fulfill({ json: real }) })
   await page.goto('/#/camera'); await startFull(page)
   await expect(page.getByRole('status')).toContainText('1/3')
   await page.evaluate(() => { window.facePose = { count: 0 } })
@@ -167,13 +166,13 @@ test('full: brief profile loss preserves completed blink and resumes turning wit
 test('full: slow frame delivery and CPU fallback still measure all colors before API', async ({ page }) => {
   test.setTimeout(45000)
   await fullCameraFixture(page, { frameMs: 280, locks: false, gpuFailure: true })
-  await page.route('**/liveness-api/**', route => route.fulfill({ json: real }))
+  await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => route.fulfill({ json: real }))
   await page.goto('/#/camera'); await startFull(page); await completeActive(page, expect, { frameMs: 280 })
   await expect(page.getByRole('status')).toContainText('Đã hoàn tất kiểm tra', { timeout: 10000 })
   await page.getByText('Thông tin kiểm tra', { exact: true }).click()
   await expect(page.getByText('Xử lý: CPU', { exact: false })).toBeVisible()
   await expect(page.getByText('Flash: shift', { exact: false })).toBeVisible()
-  expect(await page.evaluate(() => window.flashSeen)).toEqual(['red', 'blue'])
+  expect(await page.evaluate(() => window.flashSeen)).toEqual(['red', 'green', 'blue'])
 })
 
 test('full: cold GPU warmup earns no challenge progress and does not trigger the frame watchdog', async ({ page }) => {
@@ -187,13 +186,13 @@ test('full: cold GPU warmup earns no challenge progress and does not trigger the
 for (const kind of ['missing callback', 'stale metadata']) {
   test(`full: ${kind} uses advancing-video fallback and still requires all liveness stages`, async ({ page }) => {
     await fullCameraFixture(page, { dropCallbacks: kind === 'missing callback', staleMetadata: kind === 'stale metadata' })
-    await page.route('**/liveness-api/**', route => route.fulfill({ json: real }))
+    await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => route.fulfill({ json: real }))
     await page.goto('/#/camera'); await startFull(page); await completeActive(page, expect)
     await expect(page.getByRole('status')).toContainText('Đã hoàn tất kiểm tra')
     await page.getByText('Thông tin kiểm tra', { exact: true }).click()
     await expect(page.getByText('Nguồn frame: timer', { exact: false })).toBeVisible()
     expect(await page.evaluate(() => window.cameraCalls)).toBe(1)
-    expect(await page.evaluate(() => window.flashSeen)).toEqual(['red', 'blue'])
+    expect(await page.evaluate(() => window.flashSeen)).toEqual(['red', 'green', 'blue'])
   })
 }
 

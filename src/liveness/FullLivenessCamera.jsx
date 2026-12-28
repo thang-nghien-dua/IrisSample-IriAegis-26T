@@ -3,13 +3,14 @@ import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 import { Camera, Info, RefreshCcw } from '../ui/icons'
 import { detectionRegion } from '../face-detection.js'
 import { getCoverCrop } from '../camera-crop.js'
-import { antiSpoof, detectSpoofObject, normalizeBox } from './client.js'
+import { antiSpoof, detectDeepfake, detectSpoofObject, flashChallenge, normalizeBox } from './client.js'
+import { DeepfakeFrames } from './deepfake-frames.js'
 import { assertStreamSecurity, checkStreamSecurity, streamSecurityEnabled } from './stream-security.js'
 import { ObjectScanner, spoofObjectMessage } from './object-scan.js'
 import { LIVENESS_LIMITS, LivenessStateMachine } from './liveness-state-machine.js'
 import { FRAME_QUALITY_LIMITS, sampleFrameQuality } from './frame-quality.js'
 import { EyeCalibration, LANDMARK_MODEL, readLandmarks } from './landmark-input.js'
-import { FLASH_LIMITS, FlashSampler, lockCamera, sampleFaceCore } from './flash-challenge.js'
+import { FLASH_LIMITS, FlashSampler, lockCamera, sampleBackground, sampleFaceCore } from './flash-challenge.js'
 import FaceGuide from './FaceGuide.jsx'
 import { isFaceInsideGuide } from './face-guide.js'
 import logo from '../assets/android/ic_app_logo.png'
@@ -41,7 +42,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
   const videoRef = useRef(null), runtime = useRef({ epoch: 0 })
   const [status, setStatus] = useState({ state: 'idle', message: 'Sẵn sàng xác thực' })
   const [photo, setPhoto] = useState(null), [result, setResult] = useState(null), [error, setError] = useState('')
-  const [flashColor, setFlashColor] = useState('off'), [metrics, setMetrics] = useState(null), [cameraLock, setCameraLock] = useState(null)
+  const [flashColor, setFlashColor] = useState('off'), [flashColors, setFlashColors] = useState([]), [metrics, setMetrics] = useState(null), [cameraLock, setCameraLock] = useState(null)
   const [showDetails, setShowDetails] = useState(false), [consent, setConsent] = useState(false)
   const [faces, setFaces] = useState([])
   const [insideGuide, setInsideGuide] = useState(false)
@@ -75,6 +76,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
     rt.lock?.release(); rt.lock = null
     rt.stream?.getTracks().forEach(track => track.stop()); rt.stream = null
     rt.model?.close(); rt.model = null
+    rt.motion?.release(); rt.motion = null
     rt.logic = null; rt.flash = null; rt.busyFlash = false
     if (videoRef.current) videoRef.current.srcObject = null
     setFlashColor('off'); setFaces([]); setInsideGuide(false)
@@ -86,7 +88,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
   useEffect(() => () => releaseResources(), [releaseResources])
   useEffect(() => {
     const rt = runtime.current, epoch = rt.epoch
-    if (!rt.flash || !['red', 'blue', 'off'].includes(flashColor)) return
+    if (!rt.flash || flashColor === 'baseline') return
     const first = requestAnimationFrame(() => {
       const second = requestAnimationFrame(() => {
         if (epoch === rt.epoch) {
@@ -143,7 +145,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         cameraLock: { exposure: !!rt.lockReport?.exposure, whiteBalance: !!rt.lockReport?.whiteBalance }, serverBound: false,
         streamSecurity: security.skipped ? 'off' : 'passed', objectScan: scan?.report ?? null }
       const image = preview.toDataURL('image/jpeg', .92)
-      const frame = await blobFromCanvas(upload)
+      const [frame, ...motionFrames] = await Promise.all([upload, ...rt.motion.crops(bbox)].map(blobFromCanvas))
       if (epoch !== rt.epoch) return
       // Điểm danh trực tiếp giữ camera cho người tiếp theo; chế độ thường tắt hẳn.
       if (continuous) { rt.lock?.release(); rt.lock = null } else releaseResources()
@@ -165,8 +167,15 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
           return
         }
       }
-      const verdict = await verifier({ frame, bbox, width: video.videoWidth, height: video.videoHeight }, { signal: controller.signal })
+      const [passive, deepfake] = await Promise.all([
+        verifier({ frame, bbox, width: video.videoWidth, height: video.videoHeight }, { signal: controller.signal }),
+        detectDeepfake(motionFrames, { signal: controller.signal }),
+      ])
       if (requestEpoch !== rt.epoch || controller.signal.aborted) return
+      evidence.deepfake = deepfake
+      const verdict = passive.is_real && deepfake.is_fake
+        ? { ...passive, result: 'FAKE', is_real: false, message: 'Phát hiện dấu hiệu deepfake trong video. Tắt phần mềm đổi mặt, bộ lọc hoặc làm đẹp rồi thử lại.' }
+        : passive
       rt.controller = null
       if (continuous) {
         if (!verdict.is_real) { rt.retryRound(verdict.message || 'Ảnh chưa đạt kiểm tra người thật. Hãy dùng khuôn mặt trực tiếp và thử lại.'); return }
@@ -248,7 +257,8 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       if (epoch !== rt.epoch) { model?.close(); return }
       rt.model = model; rt.logic = new LivenessStateMachine(performance.now()); rt.eyes = new EyeCalibration()
       rt.lastAcceptedAt = performance.now()
-      rt.canvas = initialCanvas; rt.fullCanvas = document.createElement('canvas')
+      rt.canvas = initialCanvas; rt.fullCanvas = document.createElement('canvas'); rt.backgroundCanvas = document.createElement('canvas')
+      rt.motion = new DeepfakeFrames()
       setStatus(rt.logic.snapshot())
       const schedule = () => {
         if (epoch !== rt.epoch || rt.finishing) return
@@ -264,7 +274,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         rt.controller?.abort(); rt.controller = null
         rt.challengeId++; rt.flash = null; rt.busyFlash = false; rt.flashReport = null; rt.color = 'off'
         rt.lock?.release(); rt.lock = null; rt.recoveryReadyAt = Infinity
-        rt.scanner?.stop(); rt.scanner = makeScanner()
+        rt.scanner?.stop(); rt.scanner = makeScanner(); rt.motion.clear()
         const now = performance.now()
         rt.logic = new LivenessStateMachine(now); rt.eyes.reset(); rt.lastSample = null
         rt.lastMediaTime = -1; rt.lastInference = -Infinity; rt.lastAcceptedAt = now
@@ -297,12 +307,18 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       const beginFlash = async () => {
         const challengeId = rt.challengeId
         rt.busyFlash = true
+        // Xin màu ngay trước khi nháy: không ai biết trước thứ tự màu của lượt này.
+        const controller = new AbortController(); rt.controller = controller
+        const colors = await flashChallenge({ signal: controller.signal })
+        if (epoch !== rt.epoch || challengeId !== rt.challengeId) return
+        rt.controller = null
         const lock = await lockCamera(track)
         if (epoch !== rt.epoch || challengeId !== rt.challengeId) { lock.release(); return }
         rt.lock = lock; rt.lockReport = { exposure: lock.exposure, whiteBalance: lock.whiteBalance }
         rt.cameraInfo = cameraMeasurementContext(track)
         setCameraLock(rt.lockReport)
-        rt.flash = new FlashSampler(performance.now()); rt.color = 'off'
+        setFlashColors(colors)
+        rt.flash = new FlashSampler(performance.now(), colors); rt.color = 'off'
       }
       const processFrame = (_callbackTime, metadata) => {
         if (epoch !== rt.epoch || rt.finishing) return
@@ -356,12 +372,18 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
           if (continuous && rt.logic.state === 'waiting' && sample.count === 0) rt.logic.started = analyzedAt
           const snapshot = rt.logic.process(sample, analyzedAt)
           if (snapshot.recalibrate) rt.eyes.reset()
+          // Mất dấu hoặc đổi người thì bỏ khung hình cũ, không trộn hai người vào một lượt chấm deepfake.
+          if (snapshot.state === 'waiting') rt.motion.clear()
+          else if (['blink', 'turn'].includes(snapshot.state) && sample.count === 1) rt.motion.capture(video, now)
           const diagnostic = { ...sample, motion: snapshot.motion, restartReason: snapshot.restartReason, delegate: rt.delegate,
             frameSource: rt.frameSource, processingMs: rt.processingMs }
           if (snapshot.state === 'failed') { setMetrics(diagnostic); failRound(snapshot.message); return }
           setStatus(snapshot)
           if (now - rt.lastUI >= 200) { setMetrics(diagnostic); setFaces(sample.faces || []); setInsideGuide(!!sample.inGuide); rt.lastUI = now }
-          if (snapshot.state === 'flash' && !rt.busyFlash) beginFlash().catch(failure => { if (epoch === rt.epoch) failRound(failure.message) })
+          if (snapshot.state === 'flash' && !rt.busyFlash) {
+            const challengeId = rt.challengeId
+            beginFlash().catch(failure => { if (epoch === rt.epoch && challengeId === rt.challengeId) failRound(failure.message) })
+          }
           if (rt.flash) {
             const phase = rt.flash.phase(now)
             // Never classify or capture before all color phases have real frame samples.
@@ -377,7 +399,8 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
               if (full.width !== video.videoWidth) full.width = video.videoWidth
               if (full.height !== video.videoHeight) full.height = video.videoHeight
               full.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0)
-              rt.flash.add(sampleFaceCore(full, sample.faces[0]?.boundingBox), now, sample.timestamp, metadata)
+              const box = sample.faces[0]?.boundingBox, face = sampleFaceCore(full, box)
+              rt.flash.add(face && { ...face, background: sampleBackground(full, box, rt.backgroundCanvas) }, now, sample.timestamp, metadata)
             }
             if (phase.done && now >= rt.recoveryReadyAt) {
               rt.flashReport = rt.flash.result()
@@ -431,12 +454,13 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
     }
   }
 
+  const activeColor = flashColors.find(color => color.id === flashColor) || null
   const running = !['idle', 'failed', 'real', 'fake'].includes(status.state)
   const hasCamera = ['opening', 'waiting', 'blink', 'turn', 'flash', 'retry', 'next', 'paused'].includes(status.state)
   const message = { opening: 'Đang mở camera…', checking: 'Đang kiểm tra ảnh…', real: 'Đã hoàn tất kiểm tra', fake: 'Chưa xác thực được ảnh' }[status.state]
     || (status.message === 'Sẵn sàng xác thực' ? 'Đặt khuôn mặt vào giữa khung' : status.message)
   const errorMessage = diagnostics ? error
-    : /Phản xạ đỏ|kiểm tra phản xạ/.test(error) ? 'Chưa đo được phản xạ ánh sáng. Đưa mặt gần màn hình, tránh ngược sáng và thử lại.'
+    : /Phản xạ ánh sáng|kiểm tra phản xạ/.test(error) ? 'Chưa đo được phản xạ ánh sáng. Đưa mặt gần màn hình, tránh ngược sáng và thử lại.'
     : /Chuyển động nhảy khung/.test(error) ? 'Hình ảnh chưa ổn định. Giữ máy cố định và thử lại.'
     : /Lỗi phân tích camera/.test(error) ? 'Không đọc được hình ảnh. Hãy mở lại camera và thử lại.'
     : /liveness|MiniVision|API|proxy|cổng 8000/i.test(error) ? 'Chưa thể hoàn tất kiểm tra ảnh. Kiểm tra kết nối mạng và thử lại.'
@@ -449,12 +473,12 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
           <video ref={videoRef} autoPlay muted playsInline disablePictureInPicture className={hasCamera ? 'visible' : ''} />
           {photo && <img src={photo} alt="Ảnh sau kiểm tra liveness" />}
           {!hasCamera && !photo && <div className="camera-placeholder"><Camera size={32} aria-hidden="true" /></div>}
-          {!photo && <FaceGuide color={flashColor} valid={insideGuide} failed={status.state === 'failed'} />}
+          {!photo && <FaceGuide color={activeColor} valid={insideGuide} failed={status.state === 'failed'} />}
           {diagnostics && showDetails && hasCamera && <div className="face-detection-overlay" aria-hidden="true">{faces.map((face, index) => <div className="face-detection-box" key={index} style={{ left: `${face.preview.left}%`, top: `${face.preview.top}%`, width: `${face.preview.width}%`, height: `${face.preview.height}%` }}><span>{index + 1}</span></div>)}</div>}
         </div>
         <div className="card-bottom"><div className="detect-status" role="status" aria-live="polite"><Info size={18} aria-hidden="true" /><strong>{message}</strong></div>
           {error && <p className="error" role="alert">{errorMessage}</p>}
-          {!running && !photo && !status.byServer && <>{status.state === 'idle' && <p className="liveness-brightness-hint">Đảm bảo khuôn mặt đủ sáng khi xác thực.</p>}<label className="full-liveness-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý dùng ánh sáng đỏ/xanh và gửi ảnh để xác thực.</label></>}
+          {!running && !photo && !status.byServer && <>{status.state === 'idle' && <p className="liveness-brightness-hint">Đảm bảo khuôn mặt đủ sáng khi xác thực.</p>}<label className="full-liveness-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý dùng ánh sáng nhiều màu và gửi ảnh để xác thực.</label></>}
           <div className="actions">{status.state === 'paused' && <button type="button" className="btn primary" onClick={() => runtime.current.rearm?.()}><RefreshCcw size={18}/> Quét tiếp</button>}{running ? <button type="button" className="btn secondary" onClick={() => { releaseResources(); setStatus({ state: 'idle', message: continuous ? 'Đã tắt camera' : 'Đã hủy xác thực' }); setPhoto(null); setResult(null); setError('') }}>{continuous ? 'Tắt camera' : 'Hủy xác thực'}</button> : !status.byServer && <button type="button" className={'btn ' + (status.state === 'real' && onCapture ? 'secondary' : 'primary')} disabled={!consent} onClick={start}>{status.state === 'idle' ? <Camera size={18}/> : <RefreshCcw size={18}/>} {continuous ? (status.state === 'idle' ? 'Bắt đầu điểm danh' : 'Mở lại camera') : status.state === 'idle' ? 'Bắt đầu xác thực' : 'Xác thực lại'}</button>}</div>
         </div>
         {/* Số đo ánh sáng chỉ có ích khi lỗi ở camera/flash; dừng do server thì ẩn. */}
@@ -468,13 +492,13 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
           {metrics && <p>Xử lý: {metrics.delegate}{metrics.restartReason ? ` · Bắt đầu lại: ${metrics.restartReason}` : ''}</p>}
           {metrics?.frameSource && <p>Nguồn frame: {metrics.frameSource} · Suy luận: {Math.round(metrics.processingMs)} ms</p>}
           {metrics?.cameraState && <p>Camera: {metrics.cameraState}</p>}
-          {flashReport && <p>Flash: shift {flashReport.shift?.toFixed(3) ?? '—'} / {FLASH_LIMITS.shift.toFixed(3)} · normR {flashReport.normRed?.toFixed(3) ?? '—'} / {FLASH_LIMITS.normRed.toFixed(3)} · normB {flashReport.normBlue?.toFixed(3) ?? '—'} / {FLASH_LIMITS.normBlue.toFixed(3)} · Mẫu nền/đỏ/xanh: {flashReport.counts.baseline}/{flashReport.counts.red}/{flashReport.counts.blue}</p>}
+          {flashReport && <p>Flash: shift {flashReport.shift?.toFixed(2) ?? '—'} / {FLASH_LIMITS.averageShift.toFixed(2)} · Đạt {flashReport.aligned ?? '—'}/{flashReport.colors.length} màu · Mẫu: {Object.entries(flashReport.counts).map(([key, count]) => `${key} ${count}`).join(', ')}</p>}
           {flashReport && <button type="button" className="btn secondary" onClick={downloadMeasurement}>Tải số đo ánh sáng (.json)</button>}
-          {result && <p>Dịch vụ: {result.kind || '—'} · REAL {result.real_score ?? '—'}{result.match_similarity != null ? ` · Giống ${result.match_similarity}` : ''} · Flash shift {result.web_liveness?.flash?.shift?.toFixed(3) ?? '—'}</p>}
+          {result && <p>Dịch vụ: {result.kind || '—'} · REAL {result.real_score ?? '—'}{result.match_similarity != null ? ` · Giống ${result.match_similarity}` : ''} · Flash shift {result.web_liveness?.flash?.shift?.toFixed(2) ?? '—'} · Deepfake {result.web_liveness?.deepfake?.fake_score ?? '—'}</p>}
         </details>}
         {diagnostics && !embedded && <a className="passive-test-link" href="#/camera/passive">Thử riêng API phân loại ảnh</a>}
       </section>
     </Container>
-    {['red', 'blue'].includes(flashColor) && <button type="button" className="liveness-flash-stop" onClick={() => fail('Đã dừng kiểm tra ánh sáng. Bạn có thể thử lại.')}>Dừng kiểm tra ánh sáng</button>}
+    {activeColor && <button type="button" className="liveness-flash-stop" onClick={() => fail('Đã dừng kiểm tra ánh sáng. Bạn có thể thử lại.')}>Dừng kiểm tra ánh sáng</button>}
   </div>
 }

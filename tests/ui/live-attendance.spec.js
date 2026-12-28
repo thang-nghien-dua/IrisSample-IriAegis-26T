@@ -27,12 +27,12 @@ async function passThreeSteps(page) {
 
 async function openLive(page, options, identify = []) {
   await fullCameraFixture(page, options)
-  await page.route('**/liveness-api/**', route => route.fulfill({ json: real }))
+  await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => route.fulfill({ json: real }))
   const state = await fixture(page); state.identify.push(...identify); await login(page)
   await page.goto('/#/app/attendance?course=WEB301')
   await page.getByRole('button', { name: 'Điểm danh trực tiếp', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Điểm danh trực tiếp', exact: true })).toBeVisible()
-  await page.getByLabel('Tôi đồng ý dùng ánh sáng đỏ/xanh', { exact: false }).check()
+  await page.getByLabel('Tôi đồng ý dùng ánh sáng nhiều màu', { exact: false }).check()
   await page.getByRole('button', { name: 'Bắt đầu điểm danh', exact: true }).click()
   return state
 }
@@ -44,7 +44,7 @@ test('trực tiếp: hai người lần lượt qua 3 bước được ghi nhậ
   await passThreeSteps(page)
   await expect(page.getByText('Đã ghi nhận: Sinh viên kiểm thử 01', { exact: true })).toBeVisible({ timeout: 10000 })
   await expect(page.getByRole('heading', { name: 'Vừa ghi nhận (1)' })).toBeVisible()
-  expect(await page.evaluate(() => window.flashSeen)).toEqual(['red', 'blue'])
+  expect(await page.evaluate(() => window.flashSeen)).toEqual(['red', 'green', 'blue'])
   await page.screenshot({ path: info.outputPath('live-recorded.png'), fullPage: true })
   await page.locator('.embedded-camera .viewport').scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('live-recorded-viewport.png') })
@@ -119,7 +119,7 @@ test('trực tiếp: lượt không đạt báo lý do, camera vẫn mở rồi 
   test.setTimeout(60000)
   await openLive(page, { reflected: false })
   await passThreeSteps(page)
-  await expect(page.getByRole('alert')).toContainText('Phản xạ đỏ/xanh không đạt', { timeout: 10000 })
+  await expect(page.getByRole('alert')).toContainText('Phản xạ ánh sáng không đạt', { timeout: 10000 })
   expect(await page.evaluate(() => window.testTracks.every(track => track.readyState === 'live'))).toBe(true)
   // Sau vài giây tự về bước 1, không phải mở lại camera.
   await expect(cameraStatus(page)).toContainText('1/3', { timeout: 10000 })
@@ -157,7 +157,7 @@ test('trực tiếp: lớp chưa có dữ liệu khuôn mặt thì dừng quét 
   await expect(page.getByRole('button', { name: 'Lưu thông tin lỗi', exact: true })).toHaveCount(0)
   // Quét lại cũng không được: không mời mở lại camera, chỉ còn Kết thúc điểm danh.
   await expect(page.getByRole('button', { name: 'Mở lại camera', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Tôi đồng ý dùng ánh sáng đỏ/xanh', { exact: false })).toHaveCount(0)
+  await expect(page.getByLabel('Tôi đồng ý dùng ánh sáng nhiều màu', { exact: false })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Kết thúc điểm danh', exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath('live-stopped.png'), fullPage: true })
   expect(await page.evaluate(() => window.testTracks.every(track => track.readyState === 'ended'))).toBe(true)

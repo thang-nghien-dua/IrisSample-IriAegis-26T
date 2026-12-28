@@ -36,15 +36,15 @@ test('support history keeps five independent page-memory measurements without un
 })
 
 test('flash telemetry records paint and fresh-frame timing without changing sampling decisions', () => {
-  const flash = new FlashSampler(0)
-  const gray = { r: 100, g: 100, b: 100 }
+  const flash = new FlashSampler(0, [{ id: 'red', rgb: [255, 0, 0] }, { id: 'green', rgb: [0, 230, 64] }, { id: 'blue', rgb: [0, 0, 255] }])
+  const gray = { r: 100, g: 100, b: 100, background: { r: 100, g: 100, b: 100 } }
   for (const ms of [0, 60, 120]) flash.add(gray, ms, ms / 1000)
   assert.equal(flash.phase(160).color, 'red')
   flash.add(gray, 170, .17)
   flash.present('red', 180, .18, { width: 390, height: 844, color: 'rgb(255, 0, 0)' })
   flash.add(gray, 220, .22)
-  flash.add(gray, 350, .2) // Camera clock has not passed the settle interval.
-  flash.add({ r: 180, g: 80, b: 40 }, 400, .4, { presentedFrames: 12, captureTime: 380, private: 'ignored' })
+  flash.add(gray, 390, .2) // Camera clock has not passed the settle interval.
+  flash.add({ ...gray, r: 180 }, 400, .4, { presentedFrames: 12, captureTime: 380, private: 'ignored' })
   const report = flash.result()
   assert.equal(report.passed, false) // Instrumentation never completes the challenge.
   assert.equal(report.counts.red, 1)

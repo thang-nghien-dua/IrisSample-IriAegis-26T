@@ -1,5 +1,23 @@
 # Liveness nhóm 4 — Chuyển toàn bộ luồng kiểm tra sang Web
 
+## 0. Cập nhật 28/12/2026: nháy 12 màu và deepfake (Nhóm 4 nhánh `task1.5`)
+
+Mục này thay cho mọi chỗ bên dưới nói về nháy đỏ/xanh và ngưỡng `0,018 / 0,002 / 0,002`. Nguồn: `Long965/IrisSample-IriAegis-26T` @ `078f168`, thư mục `liveness_backend/Doc`.
+
+Vẫn đủ 3 bước: **chớp mắt → quay đầu → nháy màu**, sau đó server chấm **MiniVision + deepfake**.
+
+| Phần | Cách làm trên Web |
+|---|---|
+| Màu nháy | Ngay trước khi nháy, gọi `GET /api/v1/liveness/challenge` lấy 3-4 màu ngẫu nhiên trong bộ 12 màu, nháy đúng thứ tự, mỗi màu ít nhất 450 ms |
+| Chấm nháy | `src/liveness/flash-challenge.js` tính theo `evaluate_multicolor_flash_cycle` của Nhóm 4, giữ nguyên ngưỡng: đạt ít nhất N-1 màu, dịch chuyển trung bình ≥ 0,35, phông nền không được đổi màu mạnh hơn mặt |
+| Deepfake | Trong lúc chớp mắt và quay đầu, `deepfake-frames.js` chụp 150 ms/ảnh, giữ tối đa 12 ảnh, cắt mặt nới 25% rồi gửi `POST /api/v1/ai/detect-deepfake` (`frames`, `pair_gap=1`) |
+| Kết luận | Chỉ đạt khi MiniVision trả REAL và deepfake trả `is_fake: false`. Kết quả nằm ở `web_liveness.deepfake` |
+
+- **Không dùng `POST /api/v1/verify-liveness`** như hướng dẫn của Nhóm 4: API này đòi sinh viên và ảnh mẫu có sẵn trong `attendance.db` của họ, còn sinh viên của Web nằm ở server Nhóm 1. Vì vậy phần nháy được chấm trên trình duyệt, `challenge_token` chưa được server kiểm tra lại.
+- **Server phải có `onnxruntime`.** `requirements.txt` của Nhóm 4 thiếu thư viện này; khi thiếu, API deepfake vẫn trả `is_fake: false` với `num_pairs: 0`. Web coi 0 cặp ảnh là lỗi, không cho qua. Dockerfile của nhóm mình đã cài sẵn. Kiểm tra: `/health` phải có `deepfake_detector_loaded: true`.
+- **Server bản cũ (task1.2, 1.3) không dùng được nữa**: Web báo cần cập nhật lên task1.5. Chạy lại `CHAY-HE-THONG.bat` hoặc `CHAY-SERVER-NHOM-4.bat` để tự chuyển nhánh.
+- Đã đối chiếu công thức nháy với hàm Python gốc trên 3.000 bộ số ngẫu nhiên, và chạy cả luồng với server task1.5 thật bằng camera giả. **Chưa thử người thật, điện thoại thật hay phần mềm deepfake thật.**
+
 ## 1. Bản đang dùng
 
 Web hiện có các lớp **chớp mắt → quay hai phía → chính diện → đo phản xạ đỏ/xanh quanh khung mặt → MiniVision**. Bản cập nhật ngày 17/11 dùng Android nhóm 4 tại `a9be597ba66f99d9f117871ef17d9da234780c81`. Ba lớp chủ động được chuyển sang JavaScript; MiniVision vẫn gọi server nhóm 4, không viết lại model hoặc đổi ngưỡng server.

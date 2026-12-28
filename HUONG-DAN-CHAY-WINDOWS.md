@@ -82,6 +82,7 @@ Mở **Docker Desktop**, đợi chữ **"Engine running"**, rồi mở thư mụ
 | Báo trùng cổng 5000 / 8000 / 8001 / 5432 | Đang có server cũ chạy: bấm `TAT-HE-THONG.bat`, trong Docker Desktop → Containers dừng dự án khác, rồi chạy lại. |
 | Dòng `8001` chưa ra `200` | Face-service đang nạp model, đợi thêm 1 phút rồi mở lại http://127.0.0.1:8001/health. |
 | Lưu khuôn mặt báo `cần model mbf 512` | Máy thiếu model khuôn mặt. Chạy `git pull` rồi bấm lại `CHAY-HE-THONG.bat`, file này tự tải bổ sung. |
+| Web báo dịch vụ Nhóm 4 "đang là bản cũ" hoặc "chưa bật được kiểm tra deepfake" | Chạy lại `CHAY-HE-THONG.bat` (hoặc `CHAY-SERVER-NHOM-4.bat`) để lấy nhánh task1.5 và cài lại. |
 | Web báo "Không kết nối được dịch vụ xác thực" | Server Nhóm 4 chưa chạy: chạy `CHAY-HE-THONG.bat` hoặc `CHAY-SERVER-NHOM-4.bat`. |
 | Đăng nhập báo không kết nối được server | Chưa chạy `CHAY-HE-THONG.bat`, hoặc sai địa chỉ: mở **Kết nối server** ở màn đăng nhập để kiểm tra. |
 | `An Application Control policy has blocked this file` khi tự chạy server bằng Python | Windows (Smart App Control) chặn thư viện AI. **Dùng Docker** như mục 3, không tắt Smart App Control. |

@@ -1,8 +1,13 @@
 /* global window, document, navigator, HTMLVideoElement, CanvasRenderingContext2D, performance, MutationObserver, localStorage */
+export const FLASH_COLORS = [{ id: 'red', name: 'Đỏ', hex: '#FF0000', rgb: [255, 0, 0] }, { id: 'green', name: 'Xanh lá', hex: '#00E640', rgb: [0, 230, 64] }, { id: 'blue', name: 'Xanh dương', hex: '#0000FF', rgb: [0, 0, 255] }]
+export const notDeepfake = { is_fake: false, is_suspicious: false, fake_score: .12, threshold: .6353, num_pairs: 5, pair_scores: [.1, .1, .1, .1, .1] }
 // Synthetic pixels and landmarks, shared by WebKit/Chrome orchestration tests.
 export async function fullCameraFixture(page, { reflected = true, locks = true, frameMs = 34, gpuFailure = false, warmupMs = 0,
   dropCallbacks = false, staleMetadata = false, freezeVideo = false, inferenceStallMs = 0, diagnostics = true, brightness = 100,
-  cameraLabel = '', streamSecurity = false, cleanBrowser = false } = {}) {
+  cameraLabel = '', streamSecurity = false, cleanBrowser = false, colors = FLASH_COLORS, deepfake = notDeepfake } = {}) {
+  // Nhóm 4 task1.5: màu do server chọn và chấm deepfake. Test nào cần khác thì tự đăng ký route đè lên.
+  await page.route('**/liveness-api/api/v1/liveness/challenge', route => route.fulfill({ json: { success: true, challenge_token: 'test', ttl: 65, colors } }))
+  await page.route('**/liveness-api/api/v1/ai/detect-deepfake', route => route.fulfill({ json: { success: true, result: deepfake } }))
   await page.route('**/@mediapipe_tasks-vision.js*', route => route.fulfill({ contentType: 'application/javascript', body: `
     export const FilesetResolver={forVisionTasks:async()=>({})};
     export class FaceDetector {static async createFromOptions(){throw new Error('Use landmarks');}}
@@ -70,8 +75,8 @@ export async function fullCameraFixture(page, { reflected = true, locks = true, 
     const draw = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
       if (!(source instanceof HTMLVideoElement)) return draw.call(this, source, ...args)
-      const color = document.querySelector('[data-flash-phase]')?.dataset.flashPhase
-      const rgb = reflected && color === 'red' ? [180,80,40] : reflected && color === 'blue' ? [40,80,180] : [brightness,brightness,brightness]
+      const fill = document.querySelector('[data-flash-phase] [data-flash-surface]')?.getAttribute('fill').match(/\d+/g)
+      const rgb = [0, 1, 2].map(index => brightness + (reflected && fill ? Math.round((fill[index] - 128) * .4) : 0))
       this.fillStyle = `rgb(${rgb.join(',')})`
       this.fillRect(0, 0, this.canvas.width, this.canvas.height)
       if (this.canvas.width === 32 && this.canvas.height === 32) {
@@ -85,7 +90,7 @@ export async function fullCameraFixture(page, { reflected = true, locks = true, 
   }, { reflected, locks, frameMs, gpuFailure, warmupMs, dropCallbacks, staleMetadata, freezeVideo, inferenceStallMs, diagnostics, cameraLabel, streamSecurity, cleanBrowser, brightness })
 }
 export async function startFull(page) {
-  await page.getByLabel('Tôi đồng ý dùng ánh sáng đỏ/xanh', { exact: false }).check()
+  await page.getByLabel('Tôi đồng ý dùng ánh sáng nhiều màu', { exact: false }).check()
   await page.getByRole('button', { name: 'Bắt đầu xác thực', exact: true }).click()
 }
 export async function completeActive(page, expect, { frameMs = 34 } = {}) {
