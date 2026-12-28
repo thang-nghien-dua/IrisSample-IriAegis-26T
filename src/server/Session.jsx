@@ -33,7 +33,7 @@ export function ServerProvider({ children }) {
     catch (error) {
       if (error.code === 'FACE_NOT_REGISTERED') {
         setTokens(null); setActor(null); setSessionError('')
-        throw new Error('Tài khoản cần hoàn tất đăng ký khuôn mặt. Hãy cập nhật server rồi thử lại.')
+        throw new Error('Tài khoản cần hoàn tất đăng ký khuôn mặt. Hãy cập nhật server rồi thử lại.', { cause: error })
       }
       throw error
     }
