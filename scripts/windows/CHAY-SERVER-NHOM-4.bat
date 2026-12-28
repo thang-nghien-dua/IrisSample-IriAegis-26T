@@ -11,11 +11,12 @@ docker info >nul 2>&1 || (echo Docker Desktop chua chay. Mo Docker Desktop, doi 
 cd /d "%~dp0..\.."
 set "SRC=.nhom4-server"
 
-echo [1/3] Lay code server Nhom 4 (Long965, nhanh task1.2_API_Liveness_detection)...
+echo [1/3] Lay code server Nhom 4 (Long965, nhanh task1.5)...
 if not exist "%SRC%\.git" (
-  git clone --depth 1 -b task1.2_API_Liveness_detection https://github.com/Long965/IrisSample-IriAegis-26T.git "%SRC%" || goto :err
+  git clone --depth 1 -b task1.5 https://github.com/Long965/IrisSample-IriAegis-26T.git "%SRC%" || goto :err
 ) else (
-  git -C "%SRC%" pull --ff-only || echo Khong cap nhat duoc, dung ban dang co.
+  rem May cai tu truoc dang o nhanh task1.2: phai chuyen sang task1.5, pull khong tu doi nhanh.
+  git -C "%SRC%" fetch --depth 1 origin task1.5 && git -C "%SRC%" checkout -B task1.5 FETCH_HEAD || echo Khong cap nhat duoc Nhom 4, dung ban dang co. Web can ban task1.5.
 )
 
 echo [2/3] Dong goi server vao Docker (lan dau mat vai phut)...

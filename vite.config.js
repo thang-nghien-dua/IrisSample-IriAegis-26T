@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
-    server: { allowedHosts: ['.trycloudflare.com'], proxy },
-    preview: { allowedHosts: ['.trycloudflare.com'], proxy },
+    server: { allowedHosts: ['.trycloudflare.com', '.ngrok-free.app', '.ngrok-free.dev'], proxy },
+    preview: { allowedHosts: ['.trycloudflare.com', '.ngrok-free.app', '.ngrok-free.dev'], proxy },
   }
 })

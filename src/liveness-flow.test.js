@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LivenessStateMachine, angleDistance } from './liveness/liveness-state-machine.js'
-import { FLASH_LIMITS, FLASH_PROFILE, checkFlashMetrics, evaluateFlash, FlashSampler, lockCamera } from './liveness/flash-challenge.js'
+import { FLASH_LIMITS, FLASH_PROFILE, backgroundMean, evaluateFlash, FlashSampler, lockCamera } from './liveness/flash-challenge.js'
 import { EyeCalibration, eyeAspectRatio } from './liveness/landmark-input.js'
 import { analyzeFramePixels, FRAME_QUALITY_LIMITS } from './liveness/frame-quality.js'
 
@@ -12,12 +12,15 @@ function frames() {
 }
 function blink(d) { d.frame(); d.frame(); d.frame(); d.frame(); d.frame({ eyeLeft: .05, eyeRight: .05 }); d.frame() }
 function turn(d) { d.frame({ yaw: -18, noseRatio: .4 }); d.frame({ yaw: 18, noseRatio: .6 }); d.frame(); d.frame(); d.frame() }
-const samples = { baseline: { r: 100, g: 100, b: 100, count: 2 }, red: { r: 180, g: 80, b: 40, count: 6 }, blue: { r: 40, g: 80, b: 180, count: 6 } }
+const gray = { r: 100, g: 100, b: 100 }
+const colors = [{ id: 'red', rgb: [255, 0, 0] }, { id: 'green', rgb: [0, 230, 64] }, { id: 'blue', rgb: [0, 0, 255] }]
+const row = (face, background = gray) => ({ ...face, background, count: 3 })
+const samples = { baseline: row(gray), red: row({ r: 110, g: 98, b: 98 }), green: row({ r: 98, g: 108, b: 100 }), blue: row({ r: 98, g: 98, b: 110 }) }
 
 test('group 4 port: ordered blink → both sides → center → measured flash; no early completion', () => {
   const d = frames(); blink(d); assert.equal(d.logic.state, 'turn')
   turn(d); assert.equal(d.logic.state, 'flash')
-  d.logic.flashResult(evaluateFlash(samples)); assert.equal(d.logic.state, 'active_passed')
+  d.logic.flashResult(evaluateFlash(colors, samples)); assert.equal(d.logic.state, 'active_passed')
   const early = frames(); early.logic.flashResult({ passed: true }); assert.equal(early.logic.state, 'waiting')
 })
 test('group 4 port: wink, closed from start, turning during blink do not complete blink', () => {
@@ -45,33 +48,57 @@ test('group 4 port: frozen feature sequence fails before accepting a replay sequ
   assert.equal(d.logic.state, 'failed')
   assert.match(d.logic.message, /đứng hình/)
 })
-test('flash: upstream perimeter profile still rejects missing samples, flat colors and glare', () => {
-  assert.equal(evaluateFlash(samples).passed, true)
-  assert.equal(evaluateFlash({ ...samples, blue: null }).passed, false)
-  assert.equal(evaluateFlash({ baseline: samples.baseline, red: samples.baseline, blue: samples.baseline }).passed, false)
-  assert.equal(evaluateFlash({ ...samples, red: { r: 250, g: 250, b: 250, count: 3 }, blue: { r: 250, g: 250, b: 250, count: 3 } }).passed, false)
+test('flash 12 màu: thiếu mẫu, không phản xạ, sai thứ tự màu và quá chói đều không đạt', () => {
+  assert.equal(evaluateFlash(colors, samples).passed, true)
+  assert.equal(evaluateFlash(colors, { ...samples, blue: undefined }).passed, false)
+  assert.equal(evaluateFlash(colors, { ...samples, blue: { ...samples.blue, background: null } }).passed, false)
+  assert.equal(evaluateFlash([], samples).passed, false)
+  assert.equal(evaluateFlash(colors, { baseline: samples.baseline, red: samples.baseline, green: samples.baseline, blue: samples.baseline }).passed, false)
+  assert.equal(evaluateFlash(colors, { ...samples, red: samples.green, green: samples.blue, blue: samples.red }).passed, false)
+  const glare = row({ r: 250, g: 250, b: 250 })
+  assert.match(evaluateFlash(colors, { ...samples, red: glare, green: glare, blue: glare }).reason, /quá chói/)
+})
+test('flash 12 màu: ngưỡng Nhóm 4 @078f168, cho hụt một màu nhưng chặn phông nền đổi màu mạnh hơn mặt', () => {
+  assert.equal(FLASH_PROFILE.sourceRevision, '078f168a8458996ed86781dd11f76fbf465fd711')
+  assert.deepEqual(FLASH_LIMITS, { faceShift: .3, backgroundLead: 1.5, averageShift: .35, spoofBackground: 3, spoofRatio: 1.6 })
+  const oneMissed = evaluateFlash(colors, { ...samples, green: samples.baseline })
+  assert.equal(oneMissed.aligned, 2); assert.equal(oneMissed.passed, true)
+  assert.equal(evaluateFlash(colors, { ...samples, green: samples.baseline, blue: samples.baseline }).passed, false)
+  // Cả ảnh sáng lên đều nhau (đèn phòng, tự chỉnh sáng) không phải phản xạ màu.
+  const brighter = row({ r: 130, g: 130, b: 130 })
+  assert.equal(evaluateFlash(colors, { ...samples, red: brighter, green: brighter, blue: brighter }).passed, false)
+  const tinted = key => row(samples[key], { r: 100 + (samples[key].r - 100) * 2, g: 100 + (samples[key].g - 100) * 2, b: 100 + (samples[key].b - 100) * 2 })
+  const filter = evaluateFlash(colors, { ...samples, red: tinted('red'), green: tinted('green'), blue: tinted('blue') })
+  assert.equal(filter.passed, false); assert.match(filter.reason, /Phông nền/)
+})
+test('flash 12 màu: phông nền chỉ tính ngoài khung mặt nới 12%; mặt kín khung thì lấy hai góc trên', () => {
+  const width = 100, height = 100, data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set(x >= 20 && x < 80 && y >= 20 && y < 80 ? [200, 0, 0, 255] : [10, 20, 30, 255], (y * width + x) * 4)
+  assert.deepEqual(backgroundMean(data, width, height, { x: .25, y: .25, w: .5, h: .5 }), { r: 10, g: 20, b: 30 })
+  assert.deepEqual(backgroundMean(data, width, height, { x: 0, y: 0, w: 1, h: 1 }), { r: 10, g: 20, b: 30 })
 })
 test('flash: waits for presented colors, settling frames and three distinct samples per phase', () => {
-  const flash = new FlashSampler(0)
+  const flash = new FlashSampler(0, colors)
   flash.add(samples.baseline, 40, .04); flash.add(samples.baseline, 70, .04)
   assert.equal(flash.samples.baseline.count, 1)
   flash.add(samples.baseline, 80, .08); flash.add(samples.baseline, 120, .12)
   assert.equal(flash.phase(150).color, 'red')
   flash.add(samples.red, 300, .3); assert.equal(flash.samples.red, undefined)
-  // A delayed paint starts its own 150 ms settling interval.
-  flash.present('red', 450, .45)
-  flash.add(samples.red, 550, .55); assert.equal(flash.samples.red, undefined)
-  flash.add(samples.red, 620, .62); flash.add(samples.red, 720, .72); flash.add(samples.red, 820, .82)
-  assert.equal(flash.phase(950).color, 'blue')
-  flash.present('blue', 980, .98)
-  flash.add(samples.blue, 1150, 1.15); flash.add(samples.blue, 1250, 1.25); flash.add(samples.blue, 1350, 1.35)
-  assert.equal(flash.phase(1480).color, 'off'); assert.equal(flash.phase(1800).done, false)
-  assert.equal(flash.result().passed, false)
-  flash.present('off', 1800, 1.8)
-  assert.equal(flash.phase(2019).done, false); assert.equal(flash.phase(2020).done, true)
+  // A delayed paint starts its own settling interval.
+  let now = 450
+  for (const [index, { id }] of colors.entries()) {
+    flash.present(id, now, now / 1000)
+    flash.add(samples[id], now + 150, (now + 150) / 1000); assert.equal(flash.samples[id], undefined)
+    for (const ms of [210, 300, 400]) flash.add(samples[id], now + ms, (now + ms) / 1000)
+    assert.equal(flash.phase(now + 449).color, id)
+    assert.equal(flash.phase(now + 450).color, colors[index + 1]?.id || 'off')
+    now += 480
+  }
+  assert.equal(flash.phase(now).done, false); assert.equal(flash.result().passed, false)
+  flash.present('off', now, now / 1000)
+  assert.equal(flash.phase(now + 219).done, false); assert.equal(flash.phase(now + 220).done, true)
   assert.equal(flash.result().passed, true)
-  assert.equal(flash.result().trace.length, 9)
-  assert.deepEqual(flash.result().trace.map(row => row.phase), ['baseline', 'baseline', 'baseline', 'red', 'red', 'red', 'blue', 'blue', 'blue'])
+  assert.deepEqual(flash.result().trace.map(item => item.phase), ['baseline', 'red', 'green', 'blue'].flatMap(key => [key, key, key]))
 })
 test('camera: requested manual mode is verified and restored; unsupported is never declared locked', async () => {
   let settings = { exposureMode: 'continuous', whiteBalanceMode: 'continuous' }
@@ -192,7 +219,7 @@ test('frame quality measurements identify low light and soft focus without class
 })
 
 test('flash: missing presentation or fresh frames times out and reports counts, never a pass', () => {
-  const flash = new FlashSampler(0)
+  const flash = new FlashSampler(0, colors)
   flash.add(samples.baseline, 40, .04); flash.add(samples.baseline, 80, .08); flash.add(samples.baseline, 120, .12)
   assert.equal(flash.phase(150).color, 'red')
   flash.phase(1400)
@@ -217,23 +244,4 @@ test('watchdog: switching frame clock discards every challenge step without exte
   assert.equal(d.logic.state, 'waiting'); assert.equal(d.logic.left, false); assert.equal(d.logic.previous, null)
   assert.equal(d.logic.started, started); assert.equal(d.logic.flashResult({ passed: true }).state, 'waiting')
   assert.equal(d.logic.tick(25001).state, 'failed')
-})
-
-test('flash: pin group 4 a9be597 thresholds; legacy iPhone numbers now meet the new profile, not proof of physical success', () => {
-  assert.deepEqual(FLASH_LIMITS, { shift: .018, normRed: .002, normBlue: .002 })
-  assert.equal(FLASH_PROFILE.sourceRevision, 'a9be597ba66f99d9f117871ef17d9da234780c81')
-  assert.equal(checkFlashMetrics({ shift: .347, normRed: .057, normBlue: .038, symmetric: true }).passed, true)
-  assert.equal(checkFlashMetrics({ shift: .278, normRed: .046, normBlue: .032, symmetric: true }).passed, true)
-  assert.equal(checkFlashMetrics({ shift: .018, normRed: .002, normBlue: .002 }).passed, true)
-  assert.deepEqual(checkFlashMetrics({ shift: .018, normRed: .002, normBlue: .001999 }), { passed: false, failedChecks: ['normBlue'] })
-  assert.equal(checkFlashMetrics({ shift: .017999, normRed: .002, normBlue: .002 }).passed, false)
-})
-
-test('flash: a9be597 removes baseline symmetry and raises the double-luma ceiling to 240', () => {
-  const asymmetric = evaluateFlash({ ...samples, baseline: { r: 190, g: 80, b: 10, count: 3 } })
-  assert.equal(asymmetric.symmetric, false)
-  assert.equal(asymmetric.passed, true)
-  assert.equal(evaluateFlash({ ...samples, red: { r: 245, g: 230, b: 220, count: 3 }, blue: { r: 220, g: 230, b: 245, count: 3 } }).passed, true)
-  assert.equal(evaluateFlash({ ...samples, red: { r: 255, g: 245, b: 240, count: 3 }, blue: { r: 240, g: 245, b: 255, count: 3 } }).passed, false)
-  assert.equal(evaluateFlash({ ...samples, red: samples.blue, blue: samples.red }).passed, false)
 })

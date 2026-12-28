@@ -3,7 +3,12 @@ import { Button, DataTable, Dialog, Field, Notice } from "../ui";
 import { useServer } from "./Session.jsx";
 import { useTask } from "./use-task.js";
 import { RequestError } from "./common.jsx";
-import { importSummary } from "./validation.js";
+import {
+  adminRowsWithoutPassword,
+  duplicateAdminRows,
+  importFileMismatch,
+  importSummary,
+} from "./validation.js";
 import { csvText, download, parseCSV } from "../portal/csv.js";
 
 const terminal = ["finished", "failed", "stopped", "canceled"];
@@ -58,7 +63,7 @@ export function JobProgress({ id, onFinished, kind = "generic" }) {
       emailNotice = {
         tone: "success",
         title: "Email đã được gửi",
-        text: "Server xác nhận gửi email qua SMTP.",
+        text: "Email đã được gửi đi thành công.",
       };
     else if (smtpStatus === "simulated_no_smtp_config")
       emailNotice = {
@@ -89,7 +94,7 @@ export function JobProgress({ id, onFinished, kind = "generic" }) {
         title: "Chưa xác nhận gửi email",
         text: smtpStatus
           ? "Trạng thái SMTP chưa được nhận diện: " + smtpStatus
-          : "Server không trả trạng thái SMTP; trạng thái tác vụ không xác nhận email đã được gửi.",
+          : "Chưa nhận được xác nhận email đã gửi đi.",
       };
   }
   return (
@@ -145,12 +150,12 @@ export function JobProgress({ id, onFinished, kind = "generic" }) {
         <Notice tone="danger">
           Tác vụ chưa hoàn tất.{" "}
           {/ValueError: (.+)\s*$/.exec(job.error || "")?.[1]} Kiểm tra dữ liệu
-          và liên hệ nhóm server với mã tác vụ ở trên.
+          và báo lại kèm mã tác vụ ở trên.
         </Notice>
       )}
       {job?.error && (
         <details className="server-filters">
-          <summary>Chi tiết lỗi từ server</summary>
+          <summary>Chi tiết lỗi</summary>
           <pre className="server-job-error">{job.error}</pre>
         </details>
       )}
@@ -204,13 +209,15 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
     [preview, setPreview] = useState([]),
     [jobId, setJobId] = useState(""),
     [summary, setSummary] = useState(null),
-    [ignored, setIgnored] = useState([]);
+    [ignored, setIgnored] = useState([]),
+    [noPassword, setNoPassword] = useState([]);
   const [subjectId, setSubjectId] = useState(initialSubjectId);
   async function choose(next) {
     setFile(null);
     setPreview([]);
     setSummary(null);
     setIgnored([]);
+    setNoPassword([]);
     task.setError("");
     if (!next) return;
     try {
@@ -220,6 +227,12 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
         );
       const rows = parseCSV(await next.text());
       if (!rows.length) throw new Error("File chưa có dòng dữ liệu.");
+      // Chặn file sinh viên/môn học đưa nhầm vào trang khác (và ngược lại).
+      const mismatch = importFileMismatch(
+        type,
+        Object.keys(rows[0]).map((key) => key.trim().toLowerCase()),
+      );
+      if (mismatch) throw new Error(mismatch);
       const required = REQUIRED[type];
       const columns = Object.keys(rows[0]),
         missing = required.filter((key) => !columns.includes(key));
@@ -232,7 +245,11 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
         throw new Error(
           "Hãy xóa cột photo_path: cột này có thể làm mất ảnh sinh viên đã lưu. Thêm ảnh trong form Sửa sinh viên.",
         );
-      const { problems, ...counts } = importSummary(type, rows);
+      const { problems: rowProblems, ...counts } = importSummary(type, rows);
+      const problems = [
+        ...rowProblems,
+        ...(type === "admin" ? duplicateAdminRows(rows) : []),
+      ];
       setSummary(counts);
       if (problems.length)
         throw new Error(
@@ -250,6 +267,7 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
         );
       setFile(next);
       setPreview(rows.slice(0, 5).map((row, id) => ({ ...row, id })));
+      if (type === "admin") setNoPassword(adminRowsWithoutPassword(rows));
     } catch (error) {
       task.setError(error.message);
     }
@@ -257,7 +275,7 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
   return (
     <Dialog
       open
-      title="Nhập CSV lên server"
+      title="Nhập CSV"
       onClose={() => {
         if (!task.busy) onClose();
       }}
@@ -297,7 +315,7 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
                   });
                   if (!result.job_id)
                     throw new Error(
-                      "Server chưa trả mã tác vụ. Kiểm tra trước khi gửi lại file.",
+                      "Chưa nhận được mã tác vụ. Kiểm tra trước khi gửi lại file.",
                     );
                   setJobId(result.job_id);
                 })
@@ -312,7 +330,7 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
       <RequestError error={task.error} />
       {jobId ? (
         <>
-          <p>Server đã nhận file. Đóng cửa sổ không hủy tác vụ đang chạy.</p>
+          <p>Đã nhận file. Đóng cửa sổ không hủy tác vụ đang chạy.</p>
           <JobProgress id={jobId} />
         </>
       ) : (
@@ -320,7 +338,7 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
           <Button
             variant="quiet"
             onClick={() =>
-              download(csvText(headers[type], []), `mau-${type}-server.csv`)
+              download(csvText(headers[type], []), `mau-${type}.csv`)
             }
           >
             Tải mẫu CSV
@@ -353,6 +371,17 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
                 : ""}
             </p>
           )}
+          {noPassword.length > 0 && (
+            <Notice
+              tone="warning"
+              title={`${noPassword.length} tài khoản chưa có mật khẩu`}
+            >
+              Hệ thống sẽ đặt mật khẩu mặc định 123456 cho tài khoản mới ở dòng{" "}
+              {noPassword.slice(0, 10).join(", ")}
+              {noPassword.length > 10 ? "…" : ""}. Thêm cột password nếu không
+              muốn dùng mật khẩu này.
+            </Notice>
+          )}
           {ignored.length > 0 && (
             <Notice tone="warning" title="Có cột sẽ bị bỏ qua">
               {ignored.join(", ")}. Đối chiếu tên cột với file mẫu.
@@ -361,7 +390,7 @@ export function ImportJob({ type, initialSubjectId = "", onClose }) {
           {preview.length > 0 && (
             <>
               <p>
-                Xem trước {preview.length} dòng đầu; server kiểm tra từng dòng
+                Xem trước {preview.length} dòng đầu; từng dòng sẽ được kiểm tra
                 khi nhập.
                 {type === "students"
                   ? " Mã sinh viên đã có sẽ được cập nhật theo file."

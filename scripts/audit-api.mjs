@@ -32,6 +32,7 @@ export const coverage = {
   'DELETE /checkins/{checkin_id}': ['Reports.jsx', 'Xóa mềm lượt điểm danh'],
   'POST /attendance': ['Attendance.jsx', 'Điểm danh thủ công, UUID ổn định khi retry'],
   'POST /attendance/face': ['Attendance.jsx', 'Điểm danh khuôn mặt bằng multipart sau khi liveness đạt'],
+  'POST /attendance/face/identify': ['live-attendance.js', 'Điểm danh trực tiếp: gửi mã môn + ảnh đã qua 3 bước, server tự nhận ra sinh viên'],
   'GET /attendance': ['Reports.jsx', 'Lượt điểm danh theo môn/ngày'],
   'GET /subjects/{subject_id}/attendance-summary': ['Reports.jsx', 'Tổng hợp theo khoảng ngày'],
   'GET /admins': ['Catalog.jsx', 'Danh sách tài khoản; ADMIN chỉ xem chính mình theo API'],

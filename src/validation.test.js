@@ -228,3 +228,21 @@ test("số tín chỉ, mô tả và lớp theo giới hạn server Nhóm 1", () 
     validateEntity("students", { class_name: "a".repeat(101) }).class_name,
   );
 });
+
+test('nhập CSV: chặn file sinh viên đưa vào trang Quản trị viên và ngược lại', async () => {
+  const { importFileMismatch } = await import('./server/validation.js')
+  const studentHeaders = ['student_id', 'full_name', 'email', 'phone', 'checkin_password', 'subject_id']
+  assert.match(importFileMismatch('admin', studentHeaders), /Hãy nhập ở trang Sinh viên/)
+  assert.match(importFileMismatch('admin', ['subject_id', 'subject_name']), /trang Môn học/)
+  assert.match(importFileMismatch('students', ['email', 'full_name', 'password', 'role']), /trang Quản trị viên/)
+  assert.equal(importFileMismatch('admin', ['email', 'full_name', 'password', 'phone', 'admin_code']), '')
+  assert.equal(importFileMismatch('admin', ['email', 'full_name']), '')
+  assert.equal(importFileMismatch('students', studentHeaders), '')
+})
+
+test('nhập CSV quản trị viên: báo dòng thiếu mật khẩu và dòng trùng email', async () => {
+  const { adminRowsWithoutPassword, duplicateAdminRows } = await import('./server/validation.js')
+  const rows = [{ email: 'a@x.vn', password: 'Admin@123' }, { email: 'b@x.vn', password: ' ' }, { email: 'A@x.vn' }]
+  assert.deepEqual(adminRowsWithoutPassword(rows), [3, 4])
+  assert.deepEqual(duplicateAdminRows(rows), ['Dòng 4 trùng email với dòng 2'])
+})

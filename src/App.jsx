@@ -23,8 +23,8 @@ function cameraError(error) {
   return 'Không thể mở camera. Hãy kiểm tra thiết bị và thử lại.'
 }
 
-export default function App({ embedded = false, onCapture, livenessRequired = false, passiveOnly = false }) {
-  if ((livenessRequired || !embedded) && !passiveOnly) return <FullLivenessCamera embedded={embedded} onCapture={onCapture} />
+export default function App({ embedded = false, onCapture, livenessRequired = false, passiveOnly = false, continuous = false, checkingLabel }) {
+  if ((livenessRequired || !embedded) && !passiveOnly) return <FullLivenessCamera embedded={embedded} onCapture={onCapture} continuous={continuous} {...(checkingLabel ? { checkingLabel } : {})} />
   return <PhotoCamera embedded={embedded} onCapture={onCapture} livenessRequired={livenessRequired} />
 }
 

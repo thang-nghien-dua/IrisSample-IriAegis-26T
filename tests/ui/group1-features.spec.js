@@ -30,16 +30,24 @@ test('lớp sinh viên lưu được và hiện ở danh sách, hồ sơ', async
   await page.getByLabel(/^Họ tên/).fill('Trần An') // Tên trong fixture có chữ số nên không qua kiểm tra.
   await page.getByLabel('Lớp', { exact: true }).fill('22DTHD1')
   await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
-  await expect(page.getByText('MSSV: SV001 · 22DTHD1', { exact: true })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Lớp', exact: true })).toBeVisible()
+  await expect(page.locator('td[data-column="class_name"]', { hasText: '22DTHD1' })).toBeVisible()
+  await expect(page.getByText('MSSV: SV001', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.screenshot({ path: test.info().outputPath('students-class-column.png') })
   await page.goto('/#/app/students/SV001'); await expect(page.getByText('22DTHD1', { exact: true })).toBeVisible()
   expect(state.violations).toEqual([])
 })
 
-test('quản trị viên: chỉ gửi trường đã đổi, không tự xóa, báo lỗi hạ quyền cuối cùng, xóa có xác nhận', async ({ page }) => {
+test('quản trị viên: chỉ gửi trường đã đổi, không tự xóa, báo lỗi hạ quyền cuối cùng, xóa có xác nhận', async ({ page }, info) => {
   const state = await fixture(page); state.admins.push({ ...teacher }); await login(page); await page.goto('/#/app/admins')
   await expect(page.getByRole('button', { name: 'Sửa ADM1', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Xóa ADM1', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Sửa ADM2', exact: true }).click()
+  // Mã tài khoản hiện để đối chiếu nhưng không sửa được (server chặn đổi admin_id).
+  await expect(page.getByLabel('Mã tài khoản', { exact: true })).toBeDisabled()
+  await expect(page.getByLabel('Mã tài khoản', { exact: true })).toHaveValue('ADM2')
+  await page.screenshot({ path: info.outputPath('admin-edit-form.png') })
   await page.getByLabel('Cho phép đăng nhập', { exact: true }).uncheck()
   await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
   await expect(page.getByText('Đã khóa', { exact: true })).toBeVisible()
@@ -122,7 +130,7 @@ test('giảng viên không vào được trang sao lưu, sửa hồ sơ mình kh
   const state = await fixture(page); state.actor = { ...teacher }; state.admins = [{ ...teacher }]; await login(page)
   await expect(page.getByRole('link', { name: 'Sao lưu & khôi phục' })).toHaveCount(0)
   await page.goto('/#/app/backups'); await expect(page.getByText('Chỉ Quản trị hệ thống được sao lưu và khôi phục')).toBeVisible()
-  await page.goto('/#/app/profile'); await page.getByRole('button', { name: 'Sửa thông tin', exact: true }).click()
+  await page.goto('/#/app/profile'); await page.getByRole('button', { name: 'Chỉnh sửa hồ sơ', exact: true }).click()
   await expect(page.getByLabel('Vai trò', { exact: true })).toHaveCount(0)
   await page.getByLabel('Số điện thoại', { exact: true }).fill('0912 345 678')
   await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()

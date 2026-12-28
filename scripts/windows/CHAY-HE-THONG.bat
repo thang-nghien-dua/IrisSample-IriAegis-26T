@@ -58,9 +58,10 @@ echo ===== [2/3] Liveness (Nhom 4) - cong 8000 =====
 if not exist "%ROOT%nhom-4" mkdir "%ROOT%nhom-4"
 cd /d "%ROOT%nhom-4"
 if not exist "server\.git" (
-  git clone --depth 1 -b task1.2_API_Liveness_detection https://github.com/Long965/IrisSample-IriAegis-26T.git server || goto :err
+  git clone --depth 1 -b task1.5 https://github.com/Long965/IrisSample-IriAegis-26T.git server || goto :err
 ) else (
-  git -C server pull --ff-only || echo Khong cap nhat duoc, dung ban dang co.
+  rem May cai tu truoc dang o nhanh task1.2: phai chuyen sang task1.5, pull khong tu doi nhanh.
+  git -C server fetch --depth 1 origin task1.5 && git -C server checkout -B task1.5 FETCH_HEAD || echo Khong cap nhat duoc Nhom 4, dung ban dang co. Web can ban task1.5.
 )
 docker build -t nhom4-liveness -f "%NHOM4_DOCKERFILE%" "server\liveness_backend" || goto :err
 docker rm -f nhom4-liveness >nul 2>&1

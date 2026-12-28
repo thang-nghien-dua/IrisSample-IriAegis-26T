@@ -1,8 +1,9 @@
 import { cameraDiagnosticsEnabled } from "../ui/development.js";
-import { attendanceBody } from "./contract.js";
+import { attendanceBody, faceRejectionMessage } from "./contract.js";
 import { timeSlotLabel } from "./labels.js";
 import { SubjectCount } from "./SubjectCount.jsx";
 import { SubjectPicker } from "./SubjectPicker.jsx";
+import { LiveAttendance } from "./LiveAttendance.jsx";
 import { useEffect, useRef, useState } from "react";
 import {
   Badge,
@@ -48,6 +49,7 @@ export function ServerAttendance({ params }) {
     [filter, setFilter] = useState("all"),
     [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(null),
+    [live, setLive] = useState(false),
     [sessionOpen, setSessionOpen] = useState(false);
   const opener = useRef(null),
     workflowHash = useRef(""),
@@ -92,10 +94,11 @@ export function ServerAttendance({ params }) {
   function restoreList() {
     restoreFocus.current = "waiting";
     setSelected(null);
+    setLive(false);
     receipts.reload();
   }
   useEffect(() => {
-    if (!restoreFocus.current || selected) return;
+    if (!restoreFocus.current || selected || live) return;
     if (receipts.loading) {
       restoreFocus.current = "ready";
       return;
@@ -112,12 +115,13 @@ export function ServerAttendance({ params }) {
       target?.scrollIntoView({ block: "center" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [selected, receipts.loading]);
+  }, [selected, live, receipts.loading]);
   useEffect(() => {
     const onPop = () => {
       if (window.location.hash !== workflowHash.current) return;
       const entry = window.history.state?.aegisAttendance;
       if (entry) setSelected(entry);
+      else if (window.history.state?.aegisLive) setLive(true);
       else restoreList();
     };
     window.addEventListener("popstate", onPop);
@@ -138,13 +142,23 @@ export function ServerAttendance({ params }) {
     );
     setSelected(row);
   }
+  function openLive(event) {
+    opener.current = event.currentTarget;
+    workflowHash.current = window.location.hash;
+    window.history.pushState({ aegisLive: true }, "", window.location.href);
+    setLive(true);
+  }
   function leave() {
-    if (window.history.state?.aegisAttendance) window.history.back();
+    if (
+      window.history.state?.aegisAttendance ||
+      window.history.state?.aegisLive
+    )
+      window.history.back();
     else restoreList();
   }
   return (
     <>
-      <div className="attendance-workspace" hidden={!!selected}>
+      <div className="attendance-workspace" hidden={!!selected || live}>
         <div ref={listHeading} tabIndex={-1}>
           <PageHeader title="Điểm danh" />
         </div>
@@ -189,6 +203,31 @@ export function ServerAttendance({ params }) {
         </SessionContext>
         {!sessionOpen && course ? (
           <>
+            <Button
+              className="attendance-live-button"
+              icon={Camera}
+              aria-describedby={
+                date !== today() ? "attendance-live-today" : undefined
+              }
+              disabled={
+                date !== today() ||
+                receipts.loading ||
+                !!receipts.error ||
+                !roster.length
+              }
+              onClick={openLive}
+            >
+              Điểm danh trực tiếp
+            </Button>
+            {date !== today() && (
+              <small
+                id="attendance-live-today"
+                className="portal-block-muted attendance-live-hint"
+              >
+                Điểm danh trực tiếp chỉ dùng cho hôm nay. Ngày khác dùng điểm
+                danh từng người hoặc thủ công.
+              </small>
+            )}
             <form
               className="server-search"
               onSubmit={(e) => {
@@ -325,6 +364,20 @@ export function ServerAttendance({ params }) {
           <EmptyState title="Chọn môn để điểm danh" />
         ) : null}
       </div>
+      {live && (
+        <LiveAttendance
+          course={course}
+          date={date}
+          subjectName={subjectName}
+          roster={roster}
+          recorded={
+            new Map(
+              [...checked].map(([id, row]) => [id, row.checkin_time || "—"]),
+            )
+          }
+          onBack={leave}
+        />
+      )}
       {selected && (
         <AttendanceStep
           student={selected}
@@ -345,6 +398,7 @@ function AttendanceStep({ student, course, date, onBack }) {
     [photo, setPhoto] = useState(null);
   const [manualConfirmOpen, setManualConfirmOpen] = useState(false);
   const [livenessEvidence, setLivenessEvidence] = useState(null);
+  const [retakeOnly, setRetakeOnly] = useState(false);
   const focus = useStepFocus(step),
     attempt = useRef(null);
   const attemptKey = `aegis.pending-checkin:${api.baseURL}:${actor.admin_id}:${course}:${student.student_id}:${date}`;
@@ -365,6 +419,7 @@ function AttendanceStep({ student, course, date, onBack }) {
     }
   }
   function record(image = photo) {
+    setRetakeOnly(false);
     task.run(async (signal) => {
       if (!image) throw new Error("Chưa có ảnh khuôn mặt để gửi lên server.");
       // Freeze the payload as well as UUID. Timeout/retry must not create another check-in.
@@ -432,11 +487,11 @@ function AttendanceStep({ student, course, date, onBack }) {
           throw new Error("Face-service đang gặp lỗi. Vui lòng thử lại sau.", {
             cause: error,
           });
-        if (error.code === "FACE_NOT_DETECTED")
-          throw new Error(
-            "Không phát hiện được khuôn mặt trong ảnh. Vui lòng chụp lại.",
-            { cause: error },
-          );
+        if (["FACE_NOT_DETECTED", "FACE_QUALITY_FAILED"].includes(error.code)) {
+          // Sending the same rejected photo again cannot pass; only a retake helps.
+          setRetakeOnly(true);
+          throw new Error(faceRejectionMessage(error), { cause: error });
+        }
         throw error;
       }
       const checkin = unwrap(response, "checkin");
@@ -618,7 +673,7 @@ function AttendanceStep({ student, course, date, onBack }) {
                 </p>
               </details>
             )}
-            {task.error && photo && (
+            {task.error && photo && !retakeOnly && (
               <Button
                 className="server-retry-button"
                 busy={task.busy}
