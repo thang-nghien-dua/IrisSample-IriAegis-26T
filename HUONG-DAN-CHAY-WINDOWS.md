@@ -81,6 +81,7 @@ Mở **Docker Desktop**, đợi chữ **"Engine running"**, rồi mở thư mụ
 | `Docker Desktop chua chay` | Mở Docker Desktop, đợi Engine running. |
 | Báo trùng cổng 5000 / 8000 / 8001 / 5432 | Đang có server cũ chạy: bấm `TAT-HE-THONG.bat`, trong Docker Desktop → Containers dừng dự án khác, rồi chạy lại. |
 | Dòng `8001` chưa ra `200` | Face-service đang nạp model, đợi thêm 1 phút rồi mở lại http://127.0.0.1:8001/health. |
+| `can't open file '/srv/scripts/download_models.py'` | Code Face-service tải thiếu do đường dẫn thư mục quá dài. Chạy `git pull` rồi bấm lại `CHAY-HE-THONG.bat`, file này tự lấy lại phần thiếu. |
 | Lưu khuôn mặt báo `cần model mbf 512` | Máy thiếu model khuôn mặt. Chạy `git pull` rồi bấm lại `CHAY-HE-THONG.bat`, file này tự tải bổ sung. |
 | Web báo "Không kết nối được dịch vụ xác thực" | Server Nhóm 4 chưa chạy: chạy `CHAY-HE-THONG.bat` hoặc `CHAY-SERVER-NHOM-4.bat`. |
 | Đăng nhập báo không kết nối được server | Chưa chạy `CHAY-HE-THONG.bat`, hoặc sai địa chỉ: mở **Kết nối server** ở màn đăng nhập để kiểm tra. |
