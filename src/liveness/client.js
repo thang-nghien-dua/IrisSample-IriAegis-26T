@@ -1,9 +1,11 @@
 // Group 4 FastAPI v1.2: Long965/IrisSample-IriAegis-26T @ bfdc35a
 // (branch task1.2_API_Liveness_detection, liveness_backend/main.py).
 // Agreed with group 4 (25/11/2026): the Web only asks REAL/FAKE. Blink, turn and
-// red/blue flash run in the browser; students, face samples and check-ins belong
+// flash run in the browser; students, face samples and check-ins belong
 // to group 1. No group 1 JWT is sent; the verdict is always the server's.
 // Task 1.3 (@30bdaf8, task1.3_Stream_Liveness_detection) adds detect-spoof-object.
+// Task 1.5 (@078f168) adds liveness/challenge (flash colors) and ai/detect-deepfake.
+// verify-liveness is not used: it needs every student registered in group 4's own database.
 export const LIVENESS_BASE_URL = import.meta.env?.VITE_LIVENESS_BASE_URL || '/liveness-api'
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const IMAGE_TYPES = ['image/jpeg', 'image/png']
@@ -105,4 +107,35 @@ export async function antiSpoof(image, bbox, options) {
   return Object.freeze({ kind: 'anti-spoof', status: 'success', result: result.is_real ? 'REAL' : 'FAKE', is_real: result.is_real,
     real_score: round(result.real_score), spoof_score: round(result.spoof_score), threshold_used: null,
     message: result.is_real ? '' : 'Ảnh chưa đạt kiểm tra người thật. Hãy dùng khuôn mặt trực tiếp và thử lại.' })
+}
+
+const OUTDATED = 'Dịch vụ xác thực Nhóm 4 đang là bản cũ. Cần cập nhật lên bản task1.5 rồi thử lại.'
+const outdated = error => [404, 405].includes(error?.status) ? Object.assign(new Error(OUTDATED, { cause: error }), { status: error.status }) : error
+const flashColor = color => typeof color?.id === 'string' && /^[a-z][a-z0-9_-]*$/i.test(color.id) && !['baseline', 'off'].includes(color.id)
+  && Array.isArray(color.rgb) && color.rgb.length === 3 && color.rgb.every(value => Number.isInteger(value) && value >= 0 && value <= 255)
+  && new Set(color.rgb).size > 1
+
+/** GET /api/v1/liveness/challenge: 3-4 màu ngẫu nhiên cho một lượt nháy, dùng đúng thứ tự. */
+export async function flashChallenge(options) {
+  const data = await group4Request('/api/v1/liveness/challenge', { timeout: 8000, ...options }).catch(error => { throw outdated(error) })
+  const colors = data?.colors
+  if (data?.success !== true || !Array.isArray(colors) || ![3, 4].includes(colors.length) || !colors.every(flashColor)
+    || new Set(colors.map(color => color.id)).size !== colors.length) throw new Error('Dịch vụ xác thực trả chuỗi màu không hợp lệ. Hãy thử lại.')
+  return colors.map(({ id, name, rgb }) => Object.freeze({ id, name: typeof name === 'string' ? name : id, rgb: Object.freeze([...rgb]) }))
+}
+
+/**
+ * POST /api/v1/ai/detect-deepfake: chuỗi ảnh mặt đã cắt, theo thứ tự thời gian.
+ * Server thiếu onnxruntime hoặc model vẫn trả is_fake=false với 0 cặp ảnh; trường hợp đó là chưa kiểm tra, không phải đạt.
+ */
+export async function detectDeepfake(frames, options) {
+  if (!Array.isArray(frames) || frames.length < 2) throw new Error('Chưa đủ khung hình chuyển động để kiểm tra. Hãy thử lại.')
+  const form = new FormData()
+  frames.forEach((frame, index) => form.append('frames', checkImage(frame, 'Khung hình'), `df_${index}.jpg`))
+  form.append('pair_gap', '1')
+  const data = await group4Request('/api/v1/ai/detect-deepfake', { ...options, method: 'POST', form }).catch(error => { throw outdated(error) })
+  const result = data?.result
+  if (data?.success !== true || typeof result?.is_fake !== 'boolean' || !score(result.fake_score) || !Number.isInteger(result.num_pairs)) throw new Error('Dịch vụ xác thực trả kết quả deepfake không hợp lệ. Hãy thử lại.')
+  if (result.num_pairs < 1) throw new Error('Dịch vụ xác thực chưa bật được kiểm tra deepfake. Cần cài lại dịch vụ Nhóm 4 rồi thử lại.')
+  return Object.freeze({ is_fake: result.is_fake, is_suspicious: result.is_suspicious === true, fake_score: round(result.fake_score), pairs: result.num_pairs })
 }

@@ -12,6 +12,12 @@ if not exist "%ROOT%" mkdir "%ROOT%"
 set "NHOM4_DOCKERFILE=%~dp0..\..\docker\nhom4-liveness\Dockerfile"
 set "TAI_MODEL_MBF=%~dp0..\..\docker\nhom3-face\tai_model_mbf.py"
 
+rem Repo Nhom 3 co file nam rat sau: thu muc du an dai la cham gioi han 260 ky tu cua Windows,
+rem git dung giua chung va thieu file. Bat duong dan dai cho moi lenh git trong cua so nay.
+set "GIT_CONFIG_COUNT=1"
+set "GIT_CONFIG_KEY_0=core.longpaths"
+set "GIT_CONFIG_VALUE_0=true"
+
 rem ---------- Face-service (Nhom 3) - cong 8001 ----------
 echo.
 echo ===== [1/3] Face-service (Nhom 3) - cong 8001 =====
@@ -20,6 +26,11 @@ cd /d "%ROOT%nhom-3"
 if not exist "face-service\.git" (
   git clone --depth 1 https://github.com/NHuyyi/Face-service.git face-service || goto :err
 ) else (
+  rem Lan truoc tai do: pull van bao "Already up to date" nen phai lay lai file thieu truoc.
+  if not exist "face-service\scripts\download_models.py" (
+    echo Ban tai truoc bi thieu file, dang lay lai...
+    git -C face-service reset --hard || goto :err
+  )
   git -C face-service pull --ff-only || echo Khong cap nhat duoc, dung ban dang co.
 )
 cd face-service
@@ -47,9 +58,10 @@ echo ===== [2/3] Liveness (Nhom 4) - cong 8000 =====
 if not exist "%ROOT%nhom-4" mkdir "%ROOT%nhom-4"
 cd /d "%ROOT%nhom-4"
 if not exist "server\.git" (
-  git clone --depth 1 -b task1.2_API_Liveness_detection https://github.com/Long965/IrisSample-IriAegis-26T.git server || goto :err
+  git clone --depth 1 -b task1.5 https://github.com/Long965/IrisSample-IriAegis-26T.git server || goto :err
 ) else (
-  git -C server pull --ff-only || echo Khong cap nhat duoc, dung ban dang co.
+  rem May cai tu truoc dang o nhanh task1.2: phai chuyen sang task1.5, pull khong tu doi nhanh.
+  git -C server fetch --depth 1 origin task1.5 && git -C server checkout -B task1.5 FETCH_HEAD || echo Khong cap nhat duoc Nhom 4, dung ban dang co. Web can ban task1.5.
 )
 docker build -t nhom4-liveness -f "%NHOM4_DOCKERFILE%" "server\liveness_backend" || goto :err
 docker rm -f nhom4-liveness >nul 2>&1

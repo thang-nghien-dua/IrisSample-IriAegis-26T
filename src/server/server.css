@@ -616,12 +616,19 @@
     font-weight: 600;
   }
   .portal-layout .server-directory .ui-table td[data-column="email"],
+  .portal-layout .server-directory .ui-table td[data-column="class_name"],
   .portal-layout .server-directory .ui-table td[data-column="time_slot"] {
     grid-column: 1;
     font-size: 13px;
     color: var(--ui-muted);
   }
   .portal-layout .server-directory .ui-table td::before {
+    display: none;
+  }
+  .portal-layout
+    .server-directory
+    .ui-table
+    td[data-column="class_name"]:has(.server-cell-empty) {
     display: none;
   }
   .portal-layout .server-directory .ui-table td[data-column="actions"] {
@@ -900,6 +907,13 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* Email không bẻ giữa chừng: dài quá thì cắt bằng dấu …, rê chuột để xem đủ. */
+.portal-layout .server-directory .server-cell-email {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 /* Danh sách trên máy tính: cố định tỷ lệ cột để tên dài không ép cột email và nút (UX-034, UX-035). */
 @media (min-width: 640px) {
   .portal-layout .server-directory .ui-table {
@@ -918,6 +932,15 @@
     flex-wrap: nowrap;
     gap: 2px;
   }
+  .portal-layout .server-directory--students .ui-table th:nth-child(3) {
+    width: 120px;
+  }
+  .portal-layout
+    .server-directory--students
+    .ui-table
+    th:nth-child(4):not(:last-child) {
+    width: 170px;
+  }
   .portal-layout .server-directory .ui-badge {
     white-space: normal;
   }
@@ -930,6 +953,22 @@
     font-size: 0;
   }
 }
+/* Máy tính bảng: bảng Môn học có 5 cột nên bỏ nền nhãn trạng thái để chữ không bị bẻ giữa từ. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .portal-layout .server-directory--courses .ui-table th:first-child {
+    width: 26%;
+  }
+  .portal-layout .server-directory--courses .ui-table :is(th, td) {
+    padding-inline: 6px;
+  }
+  .portal-layout .server-directory--courses .ui-badge {
+    padding: 0;
+    background: none;
+    border: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
 @media (min-width: 1200px) {
   .portal-layout .server-directory .ui-table th:last-child {
     width: 190px;
@@ -939,6 +978,9 @@
   }
   .portal-layout .server-directory--courses .ui-table th:nth-child(3) {
     width: 160px;
+  }
+  .portal-layout .server-directory--courses .ui-table th:nth-child(4) {
+    width: 120px;
   }
   .portal-layout .server-directory--admins .ui-table th:nth-child(3) {
     width: 120px;
@@ -955,6 +997,7 @@
   .portal-layout .server-directory .ui-table td[data-column="subject_status"] {
     grid-column: 1;
   }
+  .portal-layout .server-directory .ui-table td[data-column="student_count"],
   .portal-layout .server-directory .ui-table td[data-column="admin_code"] {
     grid-column: 1;
     font-size: 13px;
@@ -1029,4 +1072,99 @@
 .portal-layout .server-profile-heading .server-person-avatar {
   color: var(--ui-action);
   font-size: 24px;
+}
+/* Điểm danh trực tiếp (issue #52) */
+.portal-layout .attendance-live-button {
+  margin: 4px 0 12px;
+}
+@media (max-width: 639px) {
+  .portal-layout .attendance-live-button {
+    width: 100%;
+  }
+}
+.portal-layout .live-attendance .server-attendance-card .server-person-context {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 0;
+}
+.portal-layout .live-attendance-body {
+  display: grid;
+  grid-template-areas: "info" "camera" "result" "list";
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.portal-layout .live-attendance-info {
+  grid-area: info;
+}
+.portal-layout .live-attendance-camera {
+  grid-area: camera;
+}
+.portal-layout .live-attendance-result {
+  grid-area: result;
+}
+.portal-layout .live-attendance-result:empty {
+  display: none;
+}
+.portal-layout .live-attendance-list {
+  grid-area: list;
+}
+/* Máy tính: camera trái, kết quả và danh sách phải để người đứng trước camera thấy ngay. */
+@media (min-width: 1024px) {
+  .portal-layout .server-workflow.live-attendance {
+    max-width: 1080px;
+  }
+  .portal-layout .live-attendance-body {
+    grid-template-areas: "camera info" "camera result" "camera list";
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 32px;
+  }
+  .portal-layout .live-attendance .embedded-camera .main {
+    padding-top: 0;
+  }
+  .portal-layout .live-attendance .embedded-camera .viewport {
+    width: min(100%, clamp(240px, calc((100svh - 330px) * 0.75), 400px));
+    margin-inline: auto;
+  }
+  .portal-layout .live-attendance .server-attendance-card > h1 {
+    margin-bottom: 20px;
+  }
+}
+.portal-layout .live-attendance .ui-notice {
+  margin-block: 12px;
+}
+.portal-layout .live-attendance-heading {
+  margin: 20px 0 8px;
+  font-size: 18px;
+}
+.portal-layout .live-attendance-log {
+  display: grid;
+  gap: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.portal-layout .live-attendance-log li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.portal-layout .live-attendance-log li > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.portal-layout .live-attendance-log strong {
+  overflow-wrap: anywhere;
+}
+.portal-layout .live-attendance-log small {
+  color: var(--ui-muted);
+}
+.portal-layout .live-attendance-log time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-action);
+  font-weight: 600;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dailyReportRows, sessionFinished } from './server/report-day.js'
+import { dailyReportRows, reportStatusLabel, sessionFinished } from './server/report-day.js'
 
 test('báo cáo theo ngày giữ cả sinh viên chưa điểm danh', () => {
   const students = [{ student_id: 'SV1', full_name: 'Nguyễn An' }, { student_id: 'SV2', full_name: 'Trần Bình' }]
@@ -38,4 +38,15 @@ test('trạng thái vắng chỉ xuất hiện sau giờ kết thúc của buổ
   assert.equal(sessionFinished({ ...subject, time_slot: '' }, '2026-12-28'), false)
   assert.equal(sessionFinished(subject, '2027-02-01'), false)
   assert.equal(sessionFinished(subject, '2026-02-31'), false)
+})
+
+test('báo cáo theo ngày giữ lượt của sinh viên đã hủy ghi danh', () => {
+  const rows = dailyReportRows([{ student_id: 'SV1', full_name: 'Nguyễn An' }], [
+    { student_id: 'SV9', checkin_id: 9, student_name: 'Lê Chi', checkin_time: '08:00:00' },
+    { student_id: 'SV9', checkin_id: 10 },
+  ], 'MH1', '2026-12-27')
+  assert.deepEqual(rows.map(row => [row.student_id, row.student_name, row.checkin_id, reportStatusLabel(row)]), [
+    ['SV1', 'Nguyễn An', undefined, 'Chưa điểm danh'],
+    ['SV9', 'Lê Chi', 9, 'Có mặt (ngoài danh sách lớp)'],
+  ])
 })

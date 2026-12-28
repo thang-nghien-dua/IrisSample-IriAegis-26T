@@ -22,7 +22,7 @@ function reportCSV(rows, summary) {
 }
 
 function dailyCSV(rows) {
-  return csvText(['Mã SV', 'Họ tên', 'Môn', 'Ngày', 'Giờ', 'Trạng thái'], rows.map(row => [row.student_id, row.student_name, row.subject_id, row.checkin_date, row.checkin_time || '', reportStatusLabel[row.status]]))
+  return csvText(['Mã SV', 'Họ tên', 'Môn', 'Ngày', 'Giờ', 'Trạng thái'], rows.map(row => [row.student_id, row.student_name, row.subject_id, row.checkin_date, row.checkin_time || '', reportStatusLabel(row)]))
 }
 
 export function ServerReports({ params }) {
@@ -42,7 +42,7 @@ export function ServerReports({ params }) {
   const otherResource = useResource(tab === 'day' ? null : path), summary = tab === 'summary'
   const subject = useResource(tab === 'day' && course && date ? '/subjects/' + encodeURIComponent(course) : null)
   const receipts = useAllPages(tab === 'day' ? path : null, 'checkin_id', 5000)
-  const roster = useAllPages(tab === 'day' && course && date ? `/subjects/${encodeURIComponent(course)}/students` : null, 'student_id')
+  const roster = useAllPages(tab === 'day' && course && date ? `/subjects/${encodeURIComponent(course)}/students` : null, 'student_id', 30000)
   const resource = tab === 'day' ? {
     data: receipts.data && roster.data ? receipts.data : null,
     loading: receipts.loading || roster.loading,
@@ -74,8 +74,8 @@ export function ServerReports({ params }) {
         {summary && <><p>{data.total_sessions ?? 0} buổi học theo lịch đã kết thúc trong khoảng đã chọn.</p><dl className="portal-report-summary" aria-label="Tổng quan báo cáo"><div><dt>Sinh viên</dt><dd>{rows.length}</dd></div><div><dt>Lượt có mặt</dt><dd>{rows.reduce((sum, row) => sum + (row.present_count || 0), 0)}</dd></div><div><dt>Lượt vắng</dt><dd>{rows.reduce((sum, row) => sum + (row.absent_count || 0), 0)}</dd></div></dl></>}
         {tab === 'day' && <dl className="portal-report-summary" aria-label="Tổng quan theo ngày"><div><dt>Sinh viên</dt><dd>{allDayRows.length}</dd></div><div><dt>Có mặt</dt><dd>{allDayRows.filter(row => row.checkin_id != null).length}</dd></div><div><dt>Chưa điểm danh</dt><dd>{allDayRows.filter(row => row.status === 'pending').length}</dd></div><div><dt>Vắng</dt><dd>{allDayRows.filter(row => row.status === 'absent').length}</dd></div></dl>}
         <DataTable caption="Báo cáo server" rowKey={summary || tab === 'day' ? 'student_id' : 'checkin_id'} rows={rows} columns={tab === 'day' ? [
-          { key: 'student_id', label: 'Sinh viên', render: row => <span>{row.student_name}<small className="portal-block-muted">{row.student_id}</small></span> },
-          { key: 'status', label: 'Trạng thái', render: row => reportStatusLabel[row.status] },
+          { key: 'student_id', label: 'Sinh viên', render: row => <span>{row.student_name}{row.student_name !== row.student_id && <small className="portal-block-muted">{row.student_id}</small>}</span> },
+          { key: 'status', label: 'Trạng thái', render: row => reportStatusLabel(row) },
           { key: 'checkin_time', label: 'Giờ ghi nhận', render: row => row.checkin_time || '—' },
           { key: 'actions', label: 'Thao tác', render: row => <div className="ui-actions"><Button variant="quiet" onClick={() => setStats(row)}>Thống kê</Button>{row.checkin_id != null && <Button variant="quiet-danger" onClick={() => setRemoving(row)}>Xóa lượt</Button>}</div> },
         ] : summary ? [

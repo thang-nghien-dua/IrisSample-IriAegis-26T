@@ -16,7 +16,7 @@ import {
 // Server chờ Face Service tối đa 30 giây cho mỗi lần trích xuất khuôn mặt.
 const FACE_TIMEOUT = 75000;
 const GENDERS = ["Nam", "Nữ", "Khác"];
-const adminUrl = (id) => `/admins/${encodeURIComponent(id)}`;
+export const adminUrl = (id) => `/admins/${encodeURIComponent(id)}`;
 
 function isoDate(value) {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value || "");
@@ -91,7 +91,6 @@ export function AdminEditForm({ row, onSaved, onClose }) {
     <Dialog
       open
       title={self ? "Sửa hồ sơ của tôi" : "Sửa tài khoản"}
-      description={row.admin_id}
       onClose={() => {
         if (!task.busy) onClose();
       }}
@@ -108,27 +107,35 @@ export function AdminEditForm({ row, onSaved, onClose }) {
     >
       <form id="admin-edit" className="portal-form" onSubmit={save}>
         <RequestError error={task.error} />
-        <Field label="Họ tên" required autoFocus {...field("full_name")} />
-        <Field label="Email" type="email" required {...field("email")} />
-        <Field
-          label="Mã giảng viên"
-          required={!!row.admin_code}
-          maxLength={100}
-          {...field("admin_code")}
-        />
+        <div className="portal-form-grid">
+          {/* Server không cho đổi mã tài khoản sau khi tạo. */}
+          <Field label="Mã tài khoản" value={row.admin_id} disabled readOnly />
+          <Field label="Họ tên" required autoFocus {...field("full_name")} />
+        </div>
+        <div className="portal-form-grid">
+          <Field label="Email" type="email" required {...field("email")} />
+          <Field
+            label="Mã giảng viên"
+            required={!!row.admin_code}
+            maxLength={100}
+            {...field("admin_code")}
+          />
+        </div>
         <Field label="Số điện thoại" type="tel" {...field("phone")} />
-        <Field label="Ngày sinh" type="date" {...field("date_of_birth")} />
-        <Field
-          label="Giới tính"
-          as="select"
-          options={[
-            { value: "", label: "Chưa cập nhật" },
-            ...[
-              ...new Set([...GENDERS, ...(row.gender ? [row.gender] : [])]),
-            ].map((value) => ({ value, label: value })),
-          ]}
-          {...field("gender")}
-        />
+        <div className="portal-form-grid">
+          <Field label="Ngày sinh" type="date" {...field("date_of_birth")} />
+          <Field
+            label="Giới tính"
+            as="select"
+            options={[
+              { value: "", label: "Chưa cập nhật" },
+              ...[
+                ...new Set([...GENDERS, ...(row.gender ? [row.gender] : [])]),
+              ].map((value) => ({ value, label: value })),
+            ]}
+            {...field("gender")}
+          />
+        </div>
         <Field
           label="Mô tả"
           as="textarea"
@@ -162,7 +169,7 @@ export function AdminEditForm({ row, onSaved, onClose }) {
           </label>
         )}
         {superAdmin && !self && (
-          <>
+          <div className="portal-form-grid">
             <Field
               label="Đặt mật khẩu mới"
               type="password"
@@ -183,7 +190,7 @@ export function AdminEditForm({ row, onSaved, onClose }) {
                 onChange={(event) => setRepeat(event.target.value)}
               />
             )}
-          </>
+          </div>
         )}
       </form>
       {roleChange && (
@@ -199,7 +206,7 @@ export function AdminEditForm({ row, onSaved, onClose }) {
   );
 }
 
-export function AdminFacePanel({ admin, onChanged }) {
+export function AdminFacePanel({ admin, onChanged, showPhoto = true }) {
   const { api } = useServer();
   const [mode, setMode] = useState(""),
     [message, setMessage] = useState("");
@@ -219,12 +226,14 @@ export function AdminFacePanel({ admin, onChanged }) {
         </p>
       )}
       <div className="server-admin-face">
-        <ProfilePhoto
-          api={api}
-          url={`${adminUrl(admin.admin_id)}/photo`}
-          photoPath={admin.photo_path}
-          alt={`Ảnh khuôn mặt của ${admin.full_name || admin.admin_id}`}
-        />
+        {showPhoto && (
+          <ProfilePhoto
+            api={api}
+            url={`${adminUrl(admin.admin_id)}/photo`}
+            photoPath={admin.photo_path}
+            alt={`Ảnh khuôn mặt của ${admin.full_name || admin.admin_id}`}
+          />
+        )}
         <div>
           <p>
             {registered ? "Đã đăng ký khuôn mặt." : "Chưa đăng ký khuôn mặt."}

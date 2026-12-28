@@ -74,6 +74,41 @@ components:
       bearerFormat: JWT
       description: 'Nhập JWT token theo cú pháp: `Bearer <token>`'
   schemas:
+    IdentifyFaceAttendanceResponse:
+      type: object
+      required: [already_checked_in, student_id, full_name, subject_id, checkin_time, checkin_date]
+      properties:
+        status:
+          type: string
+          enum: [created, already_exists]
+        created:
+          type: boolean
+        already_checked_in:
+          type: boolean
+        message:
+          type: string
+        student_id:
+          type: string
+        full_name:
+          type: string
+          nullable: true
+        subject_id:
+          type: string
+        checkin_date:
+          type: string
+          example: "2026-12-30"
+        checkin_time:
+          type: string
+          example: "08:30:15"
+        checkin:
+          type: object
+        score:
+          type: number
+        threshold:
+          type: number
+        model:
+          type: string
+          enum: [mbf, r50]
     ErrorResponse:
       type: object
       required:
@@ -1747,6 +1782,53 @@ paths:
           description: Ảnh không khớp, thiếu ảnh, không phát hiện khuôn mặt hoặc sinh viên chưa ghi danh
         '503':
           description: Face-service không sẵn sàng
+  /attendance/face/identify:
+    post:
+      tags: [Attendance]
+      summary: Điểm danh trực tiếp - server tự nhận ra sinh viên trong lớp
+      description: |
+        Đồng bộ theo server chung Nhóm 1 (api.fieldline.online, 26/12/2026). Chỉ gửi subject_id và ảnh;
+        không gửi student_id, giờ hay UUID. Server tự lấy giờ UTC+7, chỉ so với sinh viên đang ghi danh môn.
+        Đã có bản ghi hôm nay thì trả bản ghi cũ (200, already_checked_in=true). Nhận diện thất bại thì không ghi.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, subject_id]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                subject_id:
+                  type: string
+                  example: CN2222
+      responses:
+        '201':
+          description: Nhận diện thành công và tạo bản ghi mới
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentifyFaceAttendanceResponse'
+        '200':
+          description: Sinh viên đã điểm danh hôm nay, giữ bản ghi cũ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentifyFaceAttendanceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: SUBJECT_NOT_FOUND, ADMIN_NOT_FOUND, STUDENT_NOT_FOUND
+        '422':
+          description: VALIDATION_ERROR, MISSING_IMAGE, INVALID_IMAGE, MULTIPLE_FACES, FACE_NOT_DETECTED, FACE_QUALITY_FAILED (error.details.reason), FACE_MISMATCH, AMBIGUOUS_MATCH, NOT_ENROLLED, STUDENT_NOT_ENROLLED, MISSING_VECTOR_512, MISSING_MODEL_512, MODEL_MISMATCH, INVALID_IMAGE_OR_VECTOR
+        '503':
+          description: FACE_SERVICE_ERROR, AUTH_SERVICE_UNAVAILABLE
   /attendance:
     post:
       tags:

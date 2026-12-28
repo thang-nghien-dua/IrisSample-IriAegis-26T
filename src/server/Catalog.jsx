@@ -10,7 +10,7 @@ import {
   PageHeader,
   SearchField,
 } from "../ui";
-import { Edit2, Mail, Phone, Plus, Trash2 } from "../ui/icons";
+import { Edit2, FileUp, Mail, Phone, Plus, Trash2 } from "../ui/icons";
 import { useTask } from "./use-task.js";
 import { useServer } from "./Session.jsx";
 import { queryString, unwrap } from "./client.js";
@@ -125,6 +125,20 @@ const photoColumn = (rows = []) =>
         },
       ]
     : [];
+// Server bản cũ chưa trả student_count thì ẩn cột, không gọi thêm API cho từng môn.
+const studentCountColumn = (rows = []) =>
+  rows.some((row) => Number.isInteger(row.student_count))
+    ? [
+        {
+          key: "student_count",
+          label: "Sĩ số",
+          render: (row) =>
+            Number.isInteger(row.student_count)
+              ? `${row.student_count} sinh viên`
+              : "—",
+        },
+      ]
+    : [];
 const studentPhotoUrl = (id) => `/students/${encodeURIComponent(id)}/photo`;
 function dateInputValue(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
@@ -149,7 +163,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       ]),
     ),
     subject_id: row?.subject_id || subjectId || "",
-    role: "ADMIN",
+    role: row?.role || "ADMIN",
   }));
   const [repeat, setRepeat] = useState(""),
     [photo, setPhoto] = useState(null),
@@ -508,7 +522,11 @@ export function ServerCatalog({ entity, params }) {
         actions={
           mayCreate && (
             <>
-              <Button variant="secondary" onClick={() => setImporting(true)}>
+              <Button
+                variant="secondary"
+                icon={FileUp}
+                onClick={() => setImporting(true)}
+              >
                 Nhập CSV
               </Button>
               <Button icon={Plus} onClick={() => setForm({})}>
@@ -621,7 +639,6 @@ export function ServerCatalog({ entity, params }) {
                           entity === "students"
                             ? `MSSV: ${row.student_id}`
                             : row[config.key],
-                          entity === "students" && row.class_name,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -643,9 +660,23 @@ export function ServerCatalog({ entity, params }) {
                         </small>
                       </span>
                     ) : (
-                      row.email
+                      <span className="server-cell-email" title={row.email}>
+                        {row.email}
+                      </span>
                     ),
                 },
+                ...(entity === "students"
+                  ? [
+                      {
+                        key: "class_name",
+                        label: "Lớp",
+                        render: (row) =>
+                          row.class_name || (
+                            <span className="server-cell-empty">—</span>
+                          ),
+                      },
+                    ]
+                  : []),
                 ...(entity === "courses"
                   ? [
                       {
@@ -655,6 +686,7 @@ export function ServerCatalog({ entity, params }) {
                           <Badge>{statusLabel(row.subject_status)}</Badge>
                         ),
                       },
+                      ...studentCountColumn(data.items),
                     ]
                   : []),
                 ...(entity === "students" ? photoColumn(data.items) : []),
@@ -1037,7 +1069,7 @@ function SubjectStudents({ id, name, onChanged }) {
         <Button variant="quiet" onClick={() => setAdding(true)}>
           Tạo sinh viên mới
         </Button>
-        <Button variant="quiet" onClick={() => setImporting(true)}>
+        <Button variant="quiet" icon={FileUp} onClick={() => setImporting(true)}>
           Nhập CSV vào môn
         </Button>
       </div>
@@ -1150,7 +1182,7 @@ function SubjectStudents({ id, name, onChanged }) {
       {removing && (
         <ServerConfirm
           title={`Hủy ghi danh ${removing.full_name || removing.student_id}?`}
-          description={`MSSV ${removing.student_id} sẽ không còn trong môn ${name || id} (${id}). Hồ sơ sinh viên được giữ lại.`}
+          description={`MSSV ${removing.student_id} sẽ không còn trong môn ${name || id} (${id}) và không được tính trong Tổng hợp học kỳ. Hồ sơ sinh viên và lịch sử điểm danh được giữ lại. Có thể ghi danh lại khi cần.`}
           actionLabel="Hủy ghi danh"
           cancelLabel="Quay lại"
           onClose={() => setRemoving(null)}

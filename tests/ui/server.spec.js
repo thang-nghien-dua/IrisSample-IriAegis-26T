@@ -168,6 +168,8 @@ test('server: chọn ngày học kỳ bằng date picker, hiển thị và gửi
   expect(created.body.semester_end_date).toBe('15/12/2026')
 
   await page.getByRole('button', { name: 'Sửa DATE101' }).click()
+  await expect(page.getByLabel('Mã môn học')).toHaveValue('DATE101')
+  await expect(page.getByLabel('Mã môn học')).toBeDisabled()
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(start).toHaveValue('2026-09-01')
   await expect(start.locator('..').locator('span')).toContainText('01/09/2026')
@@ -233,6 +235,23 @@ test('server: CSV multipart, 202 vẫn chờ job, xem kết quả thật từ ph
   state.finishJobs = true
   await expect(page.getByText('2 đã nhập · 0 cập nhật · 0 bỏ qua', { exact: true })).toBeVisible()
   expect(state.writes.find(row => row.path === '/import/csv').body).toContain('name="type"')
+})
+
+test('server: trang Quản trị viên chặn file CSV sinh viên, cảnh báo tài khoản thiếu mật khẩu', async ({ page }, testInfo) => {
+  const state = await fixture(page); await login(page); await page.goto('/#/app/admins')
+  await page.getByRole('button', { name: 'Nhập CSV', exact: true }).click()
+  const file = page.getByLabel('File CSV UTF-8'), send = page.getByRole('button', { name: 'Gửi file để xử lý' })
+  await file.setInputFiles({ name: 'sinh-vien.csv', mimeType: 'text/csv', buffer: Buffer.from('student_id,full_name,email,phone,checkin_password,subject_id\nSV2001,Hoang Quoc Dat,sv005@example.com,0900000005,DiemDanh005,PRF192') })
+  await expect(page.getByText(/Hãy nhập ở trang Sinh viên/)).toBeVisible()
+  await expect(send).toBeDisabled()
+  await page.screenshot({ path: testInfo.outputPath('admin-import-chan-file-sinh-vien.png') })
+  await file.setInputFiles({ name: 'giang-vien.csv', mimeType: 'text/csv', buffer: Buffer.from('email,full_name,password\ngv1@truong.edu.vn,Nguyen Van Minh,Admin@123\ngv2@truong.edu.vn,Tran Thi Huong,') })
+  await expect(page.getByText(/Hãy nhập ở trang/)).toHaveCount(0)
+  await expect(page.getByText('1 tài khoản chưa có mật khẩu')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('admin-import-canh-bao-mat-khau.png') })
+  await send.click()
+  await expect(page.getByText(/đã nhập · /)).toBeVisible()
+  expect(state.writes.find(row => row.path === '/import/csv').body).toContain('admin')
 })
 
 test('server: lịch sử mặc định mới nhất trước và vẫn cho đổi thứ tự', async ({ page }) => {
@@ -432,4 +451,46 @@ test('server: báo cáo tự cập nhật lượt và dừng khi rời tab', asy
   const before = requests
   await page.clock.fastForward(11000)
   expect(requests).toBe(before)
+})
+
+test('server: tài khoản sinh viên bị chặn khi đăng nhập và khi khôi phục phiên', async ({ page }) => {
+  await fixture(page)
+  const student = { student_id: 'SV001', email: 'sv1@test.local', status: 'ACTIVE' }
+  const message = page.getByText('Tài khoản sinh viên không dùng được trên web này. Vui lòng đăng nhập bằng ứng dụng điện thoại.', { exact: true })
+  const session = () => page.evaluate(() => window.sessionStorage.getItem('aegis.server-session'))
+  await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { access_token: 'student', refresh_token: 'refresh', token_type: 'Bearer', expires_in: 3600, student } }))
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { student } }))
+  await page.goto('/#/app/login')
+  await page.getByLabel('Email', { exact: false }).fill('sv1@test.local'); await page.getByLabel(/^Mật khẩu/).fill('matkhau')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(message).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Môn học phụ trách' })).toHaveCount(0)
+  expect(await session()).toBeNull()
+  // Phiên sinh viên còn lưu từ bản web cũ cũng phải bị xóa khi tải lại trang.
+  await page.evaluate(() => window.sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'student', refresh_token: 'refresh' })))
+  await page.reload()
+  await expect(message).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible()
+  expect(await session()).toBeNull()
+})
+
+test('server: báo cáo theo ngày và CSV vẫn giữ lượt của sinh viên đã hủy ghi danh', async ({ page }, info) => {
+  const state = await fixture(page)
+  state.memberships.set('WEB301', new Set(['SV001']))
+  state.checkins.push({ checkin_id: 1, student_id: 'SV003', subject_id: 'WEB301', checkin_date: '2026-11-14', checkin_time: '07:35:00' })
+  await page.addInitScript(() => sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'access-test', refresh_token: 'refresh-test' })))
+  await page.goto('/#/app/reports?course=WEB301&date=2026-11-14')
+  const table = page.getByRole('table', { name: 'Báo cáo server' })
+  const removed = table.getByRole('row').filter({ hasText: 'SV003' })
+  await expect(removed).toContainText('Có mặt (ngoài danh sách lớp)')
+  await expect(removed).toContainText('07:35:00')
+  await expect(table.getByRole('row').filter({ hasText: 'SV001' })).toContainText('Chưa điểm danh')
+  await page.screenshot({ path: info.outputPath('bao-cao-ngoai-danh-sach.png'), fullPage: true })
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Xuất toàn bộ CSV' }).click()
+  const chunks = []
+  for await (const chunk of await (await downloading).createReadStream()) chunks.push(chunk)
+  const csv = Buffer.concat(chunks).toString('utf8')
+  expect(csv).toContain('SV003')
+  expect(csv).toContain('Có mặt (ngoài danh sách lớp)')
 })

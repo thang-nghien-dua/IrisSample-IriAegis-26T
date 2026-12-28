@@ -1,6 +1,6 @@
 /* global window, XMLSerializer, Image, document, URL, Blob */
 import { test, expect } from '@playwright/test'
-import { fullCameraFixture, startFull, completeActive } from './liveness-fixture.js'
+import { FLASH_COLORS, fullCameraFixture, startFull, completeActive } from './liveness-fixture.js'
 
 const real = { success: true, result: { is_real: true, real_score: .9, spoof_score: .01 } }
 
@@ -61,7 +61,7 @@ test('group 4 update: perimeter stimulus has a transparent face opening and same
     } finally { URL.revokeObjectURL(url) }
   })
   expect(raster.center[3]).toBe(0)
-  expect(raster.perimeter).toEqual(raster.color === 'red' ? [255, 0, 0, 255] : [0, 0, 255, 255])
+  expect(raster.perimeter).toEqual([...FLASH_COLORS.find(color => color.id === raster.color).rgb, 255])
   const bounds = await page.locator('.viewport').boundingBox()
   expect(raster.width).toBeCloseTo(bounds.width); expect(raster.height).toBeCloseTo(bounds.height)
   await page.screenshot({ path: info.outputPath('perimeter-flash.png') })

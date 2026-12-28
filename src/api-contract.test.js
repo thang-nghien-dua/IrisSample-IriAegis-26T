@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { requestErrors, responseErrors } from '../scripts/openapi-contract.mjs'
 import { audit } from '../scripts/audit-api.mjs'
-import { API_PROFILE, attendanceBody, attendanceFaceBody, changePasswordBody, entityBody, loginBody, reportBody, resetBody, sortValue } from './server/contract.js'
+import { API_PROFILE, attendanceBody, attendanceFaceBody, changePasswordBody, faceRejectionMessage, NO_FACE_MESSAGE, entityBody, loginBody, reportBody, resetBody, sortValue } from './server/contract.js'
 
 test('mọi operation Web có vị trí triển khai; không có mapping endpoint tự tạo', () => {
   const result = audit(); assert.deepEqual(result.missing, []); assert.deepEqual(result.extra, []); assert.equal(result.excluded.length, 3)
@@ -49,4 +49,13 @@ test('ghi nhận mâu thuẫn thật trong YAML thay vì giả định hai đị
   const checkin = { student_id: 'SV01', subject_id: 'IT01', uuid: '00000000-0000-4000-8000-000000000001' }
   assert.deepEqual(requestErrors('POST', '/attendance', { body: checkin, variant: 0 }), [])
   assert.ok(requestErrors('POST', '/attendance', { body: checkin, variant: 1 }).some(error => error.includes('required')))
+})
+
+test('điểm danh khuôn mặt: hiện lý do chất lượng của Face-service, giữ câu chung khi không có mặt', () => {
+  const reason = message => faceRejectionMessage({ code: 'FACE_NOT_DETECTED', message })
+  assert.equal(reason('Face Service: Phát hiện đeo khẩu trang. Vui lòng bỏ khẩu trang để lộ rõ mũi và miệng rồi chụp lại.'), 'Phát hiện đeo khẩu trang. Vui lòng bỏ khẩu trang để lộ rõ mũi và miệng rồi chụp lại.')
+  assert.equal(reason('Face Service: Phát hiện đeo kính râm. Vui lòng tháo kính râm rồi chụp lại.'), 'Phát hiện đeo kính râm. Vui lòng tháo kính râm rồi chụp lại.')
+  assert.equal(reason('Ảnh bị mờ. Vui lòng giữ máy ổn định và chụp lại nơi đủ sáng.'), 'Ảnh bị mờ. Vui lòng giữ máy ổn định và chụp lại nơi đủ sáng.')
+  for (const generic of ['', undefined, 'Face Service: No face detected', 'Face Service: Không phát hiện khuôn mặt trong ảnh', 'Server không phát hiện được khuôn mặt trong ảnh.', 'Face Service: alignment failed'])
+    assert.equal(reason(generic), NO_FACE_MESSAGE, String(generic))
 })
