@@ -391,3 +391,24 @@ test('server: thêm mới bị trùng khuôn mặt thì giữ form, đổi ảnh
   await dialog.getByRole('button', { name: 'Lưu sinh viên' }).click()
   await expect(dialog).toHaveCount(0)
 })
+
+test('server: tài khoản sinh viên bị chặn khi đăng nhập và khi khôi phục phiên', async ({ page }) => {
+  await fixture(page)
+  const student = { student_id: 'SV001', email: 'sv1@test.local', status: 'ACTIVE' }
+  const message = page.getByText('Tài khoản sinh viên không dùng được trên web này. Vui lòng đăng nhập bằng ứng dụng điện thoại.', { exact: true })
+  const session = () => page.evaluate(() => window.sessionStorage.getItem('aegis.server-session'))
+  await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { access_token: 'student', refresh_token: 'refresh', token_type: 'Bearer', expires_in: 3600, student } }))
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { student } }))
+  await page.goto('/#/app/login')
+  await page.getByLabel('Email', { exact: false }).fill('sv1@test.local'); await page.getByLabel(/^Mật khẩu/).fill('matkhau')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(message).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Môn học phụ trách' })).toHaveCount(0)
+  expect(await session()).toBeNull()
+  // Phiên sinh viên còn lưu từ bản web cũ cũng phải bị xóa khi tải lại trang.
+  await page.evaluate(() => window.sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'student', refresh_token: 'refresh' })))
+  await page.reload()
+  await expect(message).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible()
+  expect(await session()).toBeNull()
+})
