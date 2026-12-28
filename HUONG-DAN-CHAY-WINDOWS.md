@@ -54,7 +54,7 @@ Mở **Docker Desktop**, đợi chữ **"Engine running"**, rồi mở thư mụ
 
 - **Camera + liveness Nhóm 4:** chạy `CHAY-SERVER-NHOM-4.bat` (chỉ cần Docker) và `CHAY-WEB.bat`, vào http://127.0.0.1:5173/#/camera:
   1. Tăng độ sáng màn hình, tick **"Tôi đồng ý…"**, bấm **Bắt đầu xác thực**, cho phép camera.
-  2. Nhìn thẳng → chớp mắt → quay đầu hai bên → giữ yên khi màn hình nháy đỏ/xanh.
+  2. Nhìn thẳng → chớp mắt → quay đầu hai bên → giữ yên khi màn hình nháy 3-4 màu.
   3. Thành công hiện **"Đã hoàn tất kiểm tra"** (Nhóm 4 trả REAL); bị từ chối hiện ô lỗi đỏ.
 
 ## 5. Link HTTPS cho điện thoại / Nhóm 6
