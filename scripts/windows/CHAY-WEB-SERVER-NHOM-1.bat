@@ -44,9 +44,9 @@ call npm.cmd run dev -- --strictPort
 echo Web da dung. Neu bao cong 5173 dang dung thi dong cua so web cu roi chay lai.
 exit /b 0
 
-rem Ban task1.2/1.3 khong co API nay nen se duoc thay bang task1.5.
+rem Ban cu cung tra loi API nay nhung khong co mau nhay (colors), nen phai tim chu colors.
 :liveness_ok
-curl -s -f -o nul -m 10 http://127.0.0.1:8000/api/v1/liveness/challenge
+curl -s -f -m 10 http://127.0.0.1:8000/api/v1/liveness/challenge | findstr /c:"colors" >nul
 exit /b %errorlevel%
 
 :err
