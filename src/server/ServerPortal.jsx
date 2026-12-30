@@ -22,7 +22,7 @@ function Content({ path }) {
   useEffect(() => { main.current?.querySelector('h1')?.focus({ preventScroll: true }); window.scrollTo(0, 0) }, [path, actor])
   useEffect(() => { setLeaving(false) }, [actor?.admin_id])
   if (restoring) return <div className="aegis-ui"><LoadingState label="Đang khôi phục phiên đăng nhập…" /></div>
-  if (!actor) return <ServerAuth key={page} page={page} />
+  if (!actor) return <ServerAuth key={page} page={page === '' || page === 'home' ? 'login' : page} />
   const nav = [['home', 'Môn phụ trách', Home], ['courses', 'Môn học', BookOpen], ['students', 'Sinh viên', Users], ['attendance', 'Điểm danh', CalendarCheck], ['reports', 'Lịch sử & báo cáo', ClipboardList], ['email', 'Gửi báo cáo', Mail], ...(actor.role === 'SUPER_ADMIN' ? [['admins', 'Tài khoản & phân quyền', ShieldCheck], ['backups', 'Sao lưu & khôi phục', Database]] : []), ['profile', 'Hồ sơ của tôi', UserCircle], ['settings', 'Kết nối', Settings2]]
   let content
   if (actor.is_first_login === 1) content = <ServerProfile required />

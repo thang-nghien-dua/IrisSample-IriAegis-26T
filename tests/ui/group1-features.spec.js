@@ -127,7 +127,7 @@ test('sao lưu: tạo, tải nguyên bản, khôi phục phải gõ xác nhận,
 })
 
 test('giảng viên không vào được trang sao lưu, sửa hồ sơ mình không thấy vai trò', async ({ page }) => {
-  const state = await fixture(page); state.actor = { ...teacher }; state.admins = [{ ...teacher }]; await login(page)
+  const state = await fixture(page); state.actor = { ...teacher, has_face_embedding: true }; state.admins = [{ ...state.actor }]; await login(page)
   await expect(page.getByRole('link', { name: 'Sao lưu & khôi phục' })).toHaveCount(0)
   await page.goto('/#/app/backups'); await expect(page.getByText('Chỉ Quản trị hệ thống được sao lưu và khôi phục')).toBeVisible()
   await page.goto('/#/app/profile'); await page.getByRole('button', { name: 'Chỉnh sửa hồ sơ', exact: true }).click()

@@ -54,7 +54,9 @@ if not exist "models\quality\mn3.onnx" (
   docker run --rm -v "%CD%\models:/srv/models" -w /srv nhom3-face python -m scripts.download_quality_models --dir /srv/models/quality || goto :err
 )
 docker rm -f nhom3-face >nul 2>&1
-docker run -d --name nhom3-face --restart unless-stopped -p 127.0.0.1:8001:8000 --env-file quality-demo.env -e DETECTOR_BACKEND=retinaface -e MATCH_THRESHOLD=0.40 -e VECTOR_TTL_SECONDS=300 -e API_KEY=%FACE_SERVICE_API_KEY% -v "%CD%\models:/srv/models:ro" -v "%CD%\data:/srv/data" nhom3-face || goto :err
+set "API_KEY=%FACE_SERVICE_API_KEY%"
+docker run -d --name nhom3-face --restart unless-stopped -p 127.0.0.1:8001:8000 --env-file quality-demo.env -e DETECTOR_BACKEND=retinaface -e MATCH_THRESHOLD=0.40 -e VECTOR_TTL_SECONDS=300 -e API_KEY -v "%CD%\models:/srv/models:ro" -v "%CD%\data:/srv/data" nhom3-face || goto :err
+set "API_KEY="
 
 rem ---------- Liveness (Nhom 4) - cong 8000 ----------
 echo.
