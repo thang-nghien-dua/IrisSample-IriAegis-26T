@@ -40,7 +40,7 @@ test('hợp đồng: thao tác UI chạm đủ 38 Web operations và payload/res
   await page.getByRole('button', { name: 'Lưu tài khoản', exact: true }).click()
   await page.getByRole('link', { name: 'Quản trị kiểm thử', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Quản trị kiểm thử', exact: true })).toBeVisible()
-  await page.goto('/#/app/admins'); await page.getByText('Lọc và sắp xếp', { exact: true }).click()
+  await page.goto('/#/app/admins')
   await page.getByLabel('Lọc vai trò', { exact: true }).selectOption('SUPER_ADMIN')
   await page.getByLabel('Sắp xếp', { exact: true }).selectOption('-full_name')
 
@@ -51,7 +51,7 @@ test('hợp đồng: thao tác UI chạm đủ 38 Web operations và payload/res
   await page.getByRole('dialog').getByLabel('Mã giảng viên phụ trách', { exact: true }).fill('ADM1')
   await page.getByRole('dialog').getByLabel('Trạng thái môn', { exact: true }).selectOption('ASSIGNED')
   await page.getByRole('button', { name: 'Lưu môn học', exact: true }).click()
-  await page.getByText('Lọc và sắp xếp', { exact: true }).click()
+  await page.getByText('Lọc theo giảng viên', { exact: true }).click()
   await page.getByLabel('Mã giảng viên phụ trách', { exact: true }).fill('ADM1')
   await page.getByLabel('Sắp xếp', { exact: true }).selectOption('-subject_name')
   await page.getByRole('link', { name: 'Môn kiểm thử API', exact: true }).click()

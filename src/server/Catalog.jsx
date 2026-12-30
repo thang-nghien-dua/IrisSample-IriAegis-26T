@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Badge,
   Button,
@@ -29,6 +29,8 @@ import EnrollDialog from "./EnrollDialog.jsx";
 import {
   roleLabel,
   ROLE_OPTIONS,
+  SEMESTER_LABELS,
+  semesterState,
   statusLabel,
   timeSlotLabel,
 } from "./labels.js";
@@ -82,13 +84,13 @@ const fields = {
   courses: [
     ["subject_id", "Mã môn học", "text", true],
     ["subject_name", "Tên môn học", "text", true],
-    ["time_slot", "Lịch học", "text"],
     ["instructor_id", "Mã giảng viên phụ trách", "text"],
     ["subject_status", "Trạng thái môn", "select"],
-    ["semester_start_date", "Bắt đầu học kỳ", "date"],
-    ["semester_end_date", "Kết thúc học kỳ", "date"],
     ["credits", "Số tín chỉ", "number"],
     ["description", "Mô tả", "textarea"],
+    ["time_slot", "Lịch học", "text"],
+    ["semester_start_date", "Bắt đầu học kỳ", "date"],
+    ["semester_end_date", "Kết thúc học kỳ", "date"],
   ],
   admins: [
     ["full_name", "Họ tên", "text", true],
@@ -98,6 +100,11 @@ const fields = {
     ["phone", "Số điện thoại", "tel"],
     ["password", "Mật khẩu ban đầu", "password", true],
   ],
+};
+// Form môn học chia hai nhóm; tiêu đề đứng trước ô đầu tiên của nhóm (UX-010).
+const FIELD_GROUPS = {
+  subject_id: "Thông tin môn",
+  time_slot: "Lịch học và học kỳ",
 };
 // Môn cũ có thể đang mang trạng thái lạ: vẫn hiện ra để người dùng biết và chọn lại.
 function subjectStatusOptions(current) {
@@ -359,8 +366,11 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
               !(legacySource && key === "admin_id"),
           )
           .map(([key, label, type, required], index) => (
+            <Fragment key={key}>
+            {entity === "courses" && FIELD_GROUPS[key] && (
+              <h3 className="server-form-group">{FIELD_GROUPS[key]}</h3>
+            )}
             <Field
-              key={key}
               label={label}
               {...(type === "select"
                 ? {
@@ -409,6 +419,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                         : undefined
               }
             />
+            </Fragment>
           ))}
         {entity === "admins" && !legacySource && (
           <Field
@@ -453,6 +464,32 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
   );
 }
 
+function FilterSelect({ label, options, ...props }) {
+  return (
+    <select {...props} className="ui-input" aria-label={label}>
+      {options.map(([value, text]) => (
+        <option key={value} value={value}>
+          {text}
+        </option>
+      ))}
+    </select>
+  );
+}
+// Email dài thì xuống dòng ngay trước @ thay vì bị cắt (UX-016, UX-034).
+function EmailText({ value }) {
+  const [name, ...domain] = String(value || "Chưa cập nhật").split("@");
+  return (
+    <span className="server-cell-email">
+      {name}
+      {domain.length > 0 && (
+        <>
+          <wbr />@{domain.join("@")}
+        </>
+      )}
+    </span>
+  );
+}
+
 export function ServerCatalog({ entity, params }) {
   const config = entities[entity],
     { api, actor } = useServer();
@@ -462,28 +499,48 @@ export function ServerCatalog({ entity, params }) {
   const [sort, setSort] = useState(params.get("sort") || ""),
     [status, setStatus] = useState(params.get("status") || ""),
     [instructor, setInstructor] = useState(params.get("instructor_id") || ""),
+    [semester, setSemester] = useState(params.get("semester") || ""),
+    [photo, setPhoto] = useState(params.get("has_photo") || ""),
     [role, setRole] = useState(params.get("role") || "");
   const [form, setForm] = useState(null),
     [removing, setRemoving] = useState(null),
     [importing, setImporting] = useState(false),
     [message, setMessage] = useState("");
-  const filters = {
+  const serverFilters = {
     sort,
     ...(entity === "courses"
-      ? { ...(legacySource ? {} : { status }), instructor_id: instructor }
+      ? { instructor_id: instructor }
       : entity === "admins"
         ? { role }
-        : {}),
+        : { has_photo: photo }),
   };
-  // BUG-WEB-ADM-006: server Nhóm 1 bỏ qua tham số role, nên khi lọc vai trò Web tải đủ danh sách rồi tự lọc và chia trang.
-  const byRole = entity === "admins" && !!role;
+  const filters = {
+    ...serverFilters,
+    ...(entity === "courses" ? { status, semester } : {}),
+  };
+  // Server Nhóm 1 bỏ qua tham số role (BUG-WEB-ADM-006) và không lọc môn theo trạng thái, học kỳ,
+  // nên với các bộ lọc này Web tải đủ danh sách rồi tự lọc và chia trang.
+  const local =
+    entity === "admins"
+      ? !!role
+      : entity === "courses" && !!(status || semester);
   const listPath = (page) =>
     config.path +
-    queryString({ q: search, ...page, ...filters, sort: sortValue(sort) });
-  const paged = useResource(byRole ? null : listPath({ limit: 25, offset })),
-    all = useAllPages(byRole ? listPath() : null, config.key);
-  const matches = all.data?.items.filter((row) => row.role === role);
-  const resource = byRole
+    queryString({
+      q: search,
+      ...page,
+      ...serverFilters,
+      sort: sortValue(sort),
+    });
+  const paged = useResource(local ? null : listPath({ limit: 25, offset })),
+    all = useAllPages(local ? listPath() : null, config.key);
+  const matches = all.data?.items.filter((row) =>
+    entity === "admins"
+      ? row.role === role
+      : (!status || row.subject_status === status) &&
+        (!semester || semesterState(row, new Date()) === semester),
+  );
+  const resource = local
     ? {
         ...all,
         data: matches && {
@@ -492,6 +549,41 @@ export function ServerCatalog({ entity, params }) {
         },
       }
     : paged;
+  // Server bản cũ bỏ qua has_photo và không trả trường này, khi đó ẩn bộ lọc để không lọc sai.
+  const [photoFilter, setPhotoFilter] = useState(!!photo);
+  const hasPhotoField =
+    entity === "students" &&
+    !!resource.data?.items.some((row) => "has_photo" in row);
+  useEffect(() => {
+    if (hasPhotoField) setPhotoFilter(true);
+  }, [hasPhotoField]);
+  const filtered = !!(
+    search ||
+    photo ||
+    role ||
+    status ||
+    semester ||
+    instructor
+  );
+  function clearFilters() {
+    setQuery("");
+    setSearch("");
+    setOffset(0);
+    setPhoto("");
+    setRole("");
+    setStatus("");
+    setSemester("");
+    setInstructor("");
+    window.history.replaceState(
+      null,
+      "",
+      `#/app/${entity}${queryString({ sort })}`,
+    );
+  }
+  const change = (set) => (event) => {
+    set(event.target.value);
+    setOffset(0);
+  };
   const returnPath = `#/app/${entity}${queryString({ q: search, offset, ...filters })}`;
   const remember = (q, next) => {
     setSearch(q);
@@ -542,7 +634,7 @@ export function ServerCatalog({ entity, params }) {
         </p>
       )}
       <form
-        className="server-search"
+        className="server-search server-search--filters"
         onSubmit={(event) => {
           event.preventDefault();
           remember(query, 0);
@@ -556,65 +648,83 @@ export function ServerCatalog({ entity, params }) {
         <Button variant="secondary" type="submit">
           Tìm kiếm
         </Button>
-      </form>
-      <details className="server-filters">
-        <summary>Lọc và sắp xếp</summary>
-        <div className="portal-form">
-          <Field
-            label="Sắp xếp"
-            as="select"
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              setOffset(0);
-            }}
-            options={[
-              { value: "", label: "Mặc định của server" },
-              ...sortKeys.flatMap(([value, label]) => [
-                { value, label: `${label} tăng dần` },
-                { value: `-${value}`, label: `${label} giảm dần` },
-              ]),
-            ]}
-          />
+        <div className="server-inline-filters">
           {entity === "courses" && (
             <>
-              {!legacySource && (
-                <Field
-                  label="Trạng thái môn"
-                  value={status}
-                  onChange={(e) => {
-                    setStatus(e.target.value);
-                    setOffset(0);
-                  }}
-                />
-              )}
-              <Field
-                label="Mã giảng viên phụ trách"
-                value={instructor}
-                onChange={(e) => {
-                  setInstructor(e.target.value);
-                  setOffset(0);
-                }}
+              <FilterSelect
+                label="Lọc học kỳ"
+                value={semester}
+                onChange={change(setSemester)}
+                options={[
+                  ["", "Mọi học kỳ"],
+                  ...Object.entries(SEMESTER_LABELS),
+                ]}
+              />
+              <FilterSelect
+                label="Lọc trạng thái"
+                value={status}
+                onChange={change(setStatus)}
+                options={[
+                  ["", "Mọi trạng thái"],
+                  ...Object.entries(SUBJECT_STATUSES),
+                ]}
               />
             </>
           )}
-          {entity === "admins" && actor.role === "SUPER_ADMIN" && (
-            <Field
-              label="Lọc vai trò"
-              as="select"
-              value={role}
-              onChange={(e) => {
-                setRole(e.target.value);
-                setOffset(0);
-              }}
+          {photoFilter && (
+            <FilterSelect
+              label="Lọc theo ảnh"
+              value={photo}
+              onChange={change(setPhoto)}
               options={[
-                { value: "", label: "Tất cả vai trò" },
-                ...ROLE_OPTIONS,
+                ["", "Ảnh: tất cả"],
+                ["true", "Có thông tin ảnh"],
+                ["false", "Chưa đăng ký ảnh"],
               ]}
             />
           )}
+          {entity === "admins" && actor.role === "SUPER_ADMIN" && (
+            <FilterSelect
+              label="Lọc vai trò"
+              value={role}
+              onChange={change(setRole)}
+              options={[
+                ["", "Mọi vai trò"],
+                ...ROLE_OPTIONS.map(({ value, label }) => [value, label]),
+              ]}
+            />
+          )}
+          <FilterSelect
+            label="Sắp xếp"
+            value={sort}
+            onChange={change(setSort)}
+            options={[
+              ["", "Sắp xếp mặc định"],
+              ...sortKeys.flatMap(([value, label]) => [
+                [value, `${label} tăng dần`],
+                [`-${value}`, `${label} giảm dần`],
+              ]),
+            ]}
+          />
+          {filtered && (
+            <Button variant="quiet" onClick={clearFilters}>
+              Xóa lọc
+            </Button>
+          )}
         </div>
-      </details>
+      </form>
+      {entity === "courses" && (
+        <details className="server-filters">
+          <summary>Lọc theo giảng viên</summary>
+          <div className="portal-form">
+            <Field
+              label="Mã giảng viên phụ trách"
+              value={instructor}
+              onChange={change(setInstructor)}
+            />
+          </div>
+        </details>
+      )}
       <ResourceState resource={resource}>
         {(data) => (
           <>
@@ -660,9 +770,7 @@ export function ServerCatalog({ entity, params }) {
                         </small>
                       </span>
                     ) : (
-                      <span className="server-cell-email" title={row.email || undefined}>
-                        {row.email || "Chưa cập nhật"}
-                      </span>
+                      <EmailText value={row.email} />
                     ),
                 },
                 ...(entity === "students"
@@ -747,19 +855,19 @@ export function ServerCatalog({ entity, params }) {
               empty={
                 <EmptyState
                   title={
-                    search
+                    filtered
                       ? "Không tìm thấy kết quả"
                       : `Chưa có ${config.single}`
                   }
                   action={
-                    (mayCreate || search) && (
+                    (mayCreate || filtered) && (
                       <Button
                         variant="secondary"
                         onClick={() =>
-                          search ? (setQuery(""), remember("", 0)) : setForm({})
+                          filtered ? clearFilters() : setForm({})
                         }
                       >
-                        {search ? "Xóa tìm kiếm" : `Thêm ${config.single}`}
+                        {filtered ? "Xem tất cả" : `Thêm ${config.single}`}
                       </Button>
                     )
                   }

@@ -13,7 +13,8 @@ const CAN_SEND = ['ready', 'unchecked', 'failed']
 export default function EnrollDialog({ id, path, onChanged, onClose }) {
   const { api } = useServer(), task = useTask()
   const [text, setText] = useState(''), [status, setStatus] = useState('Enrolled'), [rows, setRows] = useState(null)
-  const { ids, duplicates } = parseStudentIds(text)
+  const { ids, total, duplicates, repeated } = parseStudentIds(text)
+  const tooMany = total > MAX_ENROLL ? `Đang có ${total} mã, tính cả mã trùng. Tối đa ${MAX_ENROLL} mã mỗi lần.` : ''
   const count = value => (rows || []).filter(row => row.state === value).length
   const pending = (rows || []).filter(row => CAN_SEND.includes(row.state)), started = rows?.some(row => ['done', 'failed'].includes(row.state))
   const enroll = (studentId, signal) => api.request(path, { method: 'POST', body: { student_id: studentId, enrollment_status: status || null }, signal })
@@ -21,8 +22,8 @@ export default function EnrollDialog({ id, path, onChanged, onClose }) {
     event.preventDefault()
     task.run(async signal => {
       if (!ids.length) throw new Error('Nhập ít nhất một mã sinh viên.')
-      if (ids.length > MAX_ENROLL) throw new Error(`Tối đa ${MAX_ENROLL} mã mỗi lần, đang có ${ids.length} mã.`)
-      if (ids.length === 1) { await enroll(ids[0], signal); onChanged(); onClose(); return }
+      if (tooMany) throw new Error(tooMany)
+      if (total === 1) { await enroll(ids[0], signal); onChanged(); onClose(); return }
       const roster = await readAllPages(api, path, { signal, rowKey: 'student_id' })
       const names = new Map(roster.items.map(row => [row.student_id, row.full_name])), checked = [], queue = ids.map((studentId, index) => ({ studentId, index }))
       const worker = async () => {
@@ -62,7 +63,7 @@ export default function EnrollDialog({ id, path, onChanged, onClose }) {
     ? <>{!started && <Button variant="secondary" disabled={task.busy} onClick={() => setRows(null)}>Sửa danh sách</Button>}
       {started && <Button variant={pending.length ? 'secondary' : 'primary'} disabled={task.busy} onClick={onClose}>Đóng</Button>}
       {(pending.length > 0 || !started) && <Button busy={task.busy} disabled={!pending.length} onClick={send}>{started && !task.busy ? `Thử lại ${pending.length} mã` : `Ghi danh ${pending.length} sinh viên`}</Button>}</>
-    : <><Button variant="secondary" disabled={task.busy} onClick={onClose}>Hủy</Button><Button type="submit" form="enrollment" busy={task.busy}>{ids.length > 1 ? 'Kiểm tra danh sách' : 'Ghi danh'}</Button></>}>
+    : <><Button variant="secondary" disabled={task.busy} onClick={onClose}>Hủy</Button><Button type="submit" form="enrollment" disabled={!!tooMany} busy={task.busy}>{total > 1 ? 'Kiểm tra danh sách' : 'Ghi danh'}</Button></>}>
     <RequestError error={task.error} />
     {rows ? <>
       <p role="status">{started ? `${count('done')} đã ghi danh · ` : `${count('ready') + count('unchecked')} có thể ghi danh · `}{count('enrolled')} đã có trong môn · {count('missing')} không tìm thấy{count('failed') ? ` · ${count('failed')} chưa ghi danh được` : ''}{duplicates ? ` · ${duplicates} mã trùng đã bỏ` : ''}</p>
@@ -73,7 +74,8 @@ export default function EnrollDialog({ id, path, onChanged, onClose }) {
       ]} />
     </> : <form id="enrollment" className="portal-form" onSubmit={check}>
       <Field label="Mã sinh viên đã có" as="textarea" rows={5} autoFocus required value={text} onChange={event => setText(event.target.value)}
-        hint={`Mỗi dòng một mã, hoặc cách nhau bằng dấu phẩy. Tối đa ${MAX_ENROLL} mã.${ids.length > 1 ? ` Đang có ${ids.length} mã${duplicates ? `, đã bỏ ${duplicates} mã trùng` : ''}.` : ''}`} />
+        error={tooMany || undefined} hint={`Mỗi dòng một mã, hoặc cách nhau bằng dấu phẩy. Tối đa ${MAX_ENROLL} mã.${total > 1 ? ` Đang có ${total} mã.` : ''}`} />
+      {duplicates > 0 && <Notice tone="warning" title="Có mã bị trùng">{`${repeated.slice(0, 5).join(', ')}${repeated.length > 5 ? ` và ${repeated.length - 5} mã khác` : ''} nhập nhiều lần. Mỗi mã chỉ được ghi danh một lần.`}</Notice>}
       <Field label="Trạng thái ghi danh" value={status} onChange={event => setStatus(event.target.value)} hint="Mặc định Enrolled; dùng giá trị thống nhất với server." />
     </form>}
   </Dialog>

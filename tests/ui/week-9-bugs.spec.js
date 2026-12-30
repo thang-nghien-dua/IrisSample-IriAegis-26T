@@ -59,7 +59,6 @@ test('BUG-WEB-ADM-006: lọc vai trò đúng cả khi server bỏ qua tham số 
     return route.fulfill({ json: { items: state.admins.slice(offset, offset + limit), total: state.admins.length, limit, offset } })
   })
   await open(page, '/#/app/admins')
-  await page.getByText('Lọc và sắp xếp', { exact: true }).click()
   const filter = page.getByLabel('Lọc vai trò', { exact: true })
   await filter.selectOption('ADMIN')
   await expect(page.getByText('1–25 / 130')).toBeVisible()

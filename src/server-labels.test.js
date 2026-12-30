@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lessonsOn, roleLabel, timeSlotLabel } from './server/labels.js'
+import { auditAction, auditActor, auditTarget } from './server/audit.js'
+import { lessonsOn, nextLessons, roleLabel, semesterState, timeSlotLabel } from './server/labels.js'
 import { parseStudentIds } from './server/enrollment.js'
 import { importSummary } from './server/validation.js'
 
@@ -26,9 +27,35 @@ test('lịch dạy hôm nay đúng thứ, trong học kỳ, xếp theo giờ', (
   assert.deepEqual(lessonsOn([{ subject_id: 'CN', time_slot: 'Chủ nhật - 07:30 đến 09:30' }], new Date(2026, 11, 27)).length, 1)
 })
 
+test('lịch dài chỉ hiện hai buổi sắp tới hoặc đang diễn ra', () => {
+  const lessons = ['07:00-09:00', '09:00-11:00', '13:00-15:00'].map(text => ({ slot: { start: text.slice(0, 5), end: text.slice(6) } }))
+  const starts = (hour, minute = 0) => nextLessons(lessons, new Date(2026, 11, 30, hour, minute)).map(item => item.slot.start)
+  assert.deepEqual(starts(6), ['07:00', '09:00'])
+  assert.deepEqual(starts(8, 59), ['07:00', '09:00'])
+  assert.deepEqual(starts(9), ['09:00', '13:00'])
+  assert.deepEqual(starts(20), ['09:00', '13:00'])
+  assert.equal(nextLessons(lessons.slice(0, 1), new Date(2026, 11, 30, 20)).length, 1)
+})
+
+test('trạng thái học kỳ tính cả ngày đầu và ngày cuối', () => {
+  const state = (semester_start_date, semester_end_date) => semesterState({ semester_start_date, semester_end_date }, new Date(2026, 11, 30, 23))
+  assert.equal(state('30/12/2026', '30/12/2026'), 'current')
+  assert.equal(state('31/12/2026', null), 'upcoming')
+  assert.equal(state('01/09/2026', '29/12/2026'), 'ended')
+  assert.equal(state(null, ''), 'none')
+})
+
+test('nhật ký thao tác đổi mã sang tiếng Việt, mã lạ giữ nguyên', () => {
+  assert.equal(auditAction('STUDENT_UPDATE'), 'Sửa sinh viên')
+  assert.equal(auditAction('MA_MOI'), 'MA_MOI')
+  assert.equal(auditActor({ actor_type: 'SYSTEM', actor_id: 'x' }), 'Hệ thống')
+  assert.equal(auditTarget({ target_type: 'ENROLLMENT', target_id: 'WEB301/SV1' }), 'Sinh viên SV1 · Môn WEB301')
+  assert.equal(auditTarget({ target_type: 'SUBJECT', target_id: 'UNKNOWN' }), 'Môn không xác định')
+})
+
 test('danh sách mã ghi danh nhận nhiều kiểu ngăn cách và lọc trùng', () => {
-  assert.deepEqual(parseStudentIds(' SV1\r\nSV2, SV3;SV1\n\n'), { ids: ['SV1', 'SV2', 'SV3'], duplicates: 1 })
-  assert.deepEqual(parseStudentIds(''), { ids: [], duplicates: 0 })
+  assert.deepEqual(parseStudentIds(' SV1\r\nSV2, SV3;SV1\n\n'), { ids: ['SV1', 'SV2', 'SV3'], total: 4, duplicates: 1, repeated: ['SV1'] })
+  assert.deepEqual(parseStudentIds(''), { ids: [], total: 0, duplicates: 0, repeated: [] })
 })
 
 test('tổng số dòng CSV đếm mỗi dòng lỗi một lần', () => {
