@@ -4,7 +4,7 @@ import { Camera, Info, RefreshCcw } from '../ui/icons'
 import { detectionRegion } from '../face-detection.js'
 import { getCoverCrop } from '../camera-crop.js'
 import { antiSpoof, detectDeepfake, detectSpoofObject, flashChallenge, normalizeBox } from './client.js'
-import { DeepfakeFrames } from './deepfake-frames.js'
+import { DeepfakeFrames, deepfakeEnabled } from './deepfake-frames.js'
 import { assertStreamSecurity, checkStreamSecurity, streamSecurityEnabled } from './stream-security.js'
 import { ObjectScanner, spoofObjectMessage } from './object-scan.js'
 import { LIVENESS_LIMITS, LivenessStateMachine } from './liveness-state-machine.js'
@@ -171,7 +171,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       }
       const [passive, deepfake] = await Promise.all([
         verifier({ frame, bbox, width: video.videoWidth, height: video.videoHeight }, { signal: controller.signal }),
-        detectDeepfake(motionFrames, { signal: controller.signal }),
+        rt.checkDeepfake ? detectDeepfake(motionFrames, { signal: controller.signal }) : { skipped: true },
       ])
       if (requestEpoch !== rt.epoch || controller.signal.aborted) return
       evidence.deepfake = deepfake
@@ -263,7 +263,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       rt.model = model; rt.logic = new LivenessStateMachine(performance.now()); rt.eyes = new EyeCalibration()
       rt.lastAcceptedAt = performance.now()
       rt.canvas = initialCanvas; rt.fullCanvas = document.createElement('canvas'); rt.backgroundCanvas = document.createElement('canvas')
-      rt.motion = new DeepfakeFrames()
+      rt.motion = new DeepfakeFrames(); rt.checkDeepfake = deepfakeEnabled()
       setStatus(rt.logic.snapshot())
       const schedule = () => {
         if (epoch !== rt.epoch || rt.finishing) return
@@ -379,7 +379,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
           if (snapshot.recalibrate) rt.eyes.reset()
           // Mất dấu hoặc đổi người thì bỏ khung hình cũ, không trộn hai người vào một lượt chấm deepfake.
           if (snapshot.state === 'waiting') rt.motion.clear()
-          else if (['blink', 'turn'].includes(snapshot.state) && sample.count === 1) rt.motion.capture(video, now)
+          else if (rt.checkDeepfake && ['blink', 'turn'].includes(snapshot.state) && sample.count === 1) rt.motion.capture(video, now)
           const diagnostic = { ...sample, motion: snapshot.motion, restartReason: snapshot.restartReason, delegate: rt.delegate,
             frameSource: rt.frameSource, processingMs: rt.processingMs }
           if (snapshot.state === 'failed') { setMetrics(diagnostic); failRound(snapshot.message); return }
@@ -499,7 +499,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
           {metrics?.cameraState && <p>Camera: {metrics.cameraState}</p>}
           {flashReport && <p>Flash: shift {flashReport.shift?.toFixed(2) ?? '—'} / {FLASH_LIMITS.averageShift.toFixed(2)} · Đạt {flashReport.aligned ?? '—'}/{flashReport.colors.length} màu · Mẫu: {Object.entries(flashReport.counts).map(([key, count]) => `${key} ${count}`).join(', ')}</p>}
           {flashReport && <button type="button" className="btn secondary" onClick={downloadMeasurement}>Tải số đo ánh sáng (.json)</button>}
-          {result && <p>Dịch vụ: {result.kind || '—'} · REAL {result.real_score ?? '—'}{result.match_similarity != null ? ` · Giống ${result.match_similarity}` : ''} · Flash shift {result.web_liveness?.flash?.shift?.toFixed(2) ?? '—'} · Deepfake {result.web_liveness?.deepfake?.fake_score ?? '—'}</p>}
+          {result && <p>Dịch vụ: {result.kind || '—'} · REAL {result.real_score ?? '—'}{result.match_similarity != null ? ` · Giống ${result.match_similarity}` : ''} · Flash shift {result.web_liveness?.flash?.shift?.toFixed(2) ?? '—'} · Deepfake {result.web_liveness?.deepfake?.skipped ? 'đang tắt' : result.web_liveness?.deepfake?.fake_score ?? '—'}</p>}
         </details>}
         {diagnostics && !embedded && <a className="passive-test-link" href="#/camera/passive">Thử riêng API phân loại ảnh</a>}
       </section>

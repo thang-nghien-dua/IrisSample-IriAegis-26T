@@ -2,6 +2,13 @@
 // chụp mỗi 150 ms trong lúc chớp mắt và quay đầu, giữ tối đa 12 khung hình gần nhất.
 export const DEEPFAKE_LIMITS = Object.freeze({ interval: 150, maxFrames: 12, minFrames: 2, expand: .25 })
 
+// TẠM TẮT từ 30/12/2026 theo yêu cầu của Nhóm 4: model task1.5 chặn nhầm người thật.
+// Bật lại: đặt VITE_DEEPFAKE_CHECK=on trong .env.local rồi chạy lại web (hoặc build lại).
+// Chỉ bản chạy Playwright (VITE_STREAM_SECURITY_TEST=1) mới đọc cờ window, để test được cả hai trạng thái.
+export function deepfakeEnabled(win = globalThis.window, env = import.meta.env) {
+  return env?.VITE_DEEPFAKE_CHECK === 'on' || (env?.VITE_STREAM_SECURITY_TEST === '1' && win?.__aegisDeepfake === 'on')
+}
+
 /** Khung mặt nới 25% mỗi phía, kẹp trong ảnh; cùng cách cắt với _crop_and_preprocess của Nhóm 4. */
 export function deepfakeCrop(bbox, width, height) {
   const padX = bbox.w * DEEPFAKE_LIMITS.expand, padY = bbox.h * DEEPFAKE_LIMITS.expand

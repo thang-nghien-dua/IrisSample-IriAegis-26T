@@ -11,7 +11,8 @@ test.beforeEach(async ({ browserName, page }) => {
   test.skip(browserName === 'webkit', 'Cần camera giả của Chrome.')
   await page.route('**/liveness-api/api/v1/ai/anti-spoof', route => route.fulfill({ json: real }))
 })
-const run = async (page, options) => { await fullCameraFixture(page, { diagnostics: false, ...options }); await page.goto('/#/camera') }
+// Web đang tạm tắt deepfake; các test chấm deepfake bật lại bằng cờ chỉ có ở bản test.
+const run = async (page, { check = true, ...options } = {}) => { if (check) await page.addInitScript(() => { window.__aegisDeepfake = 'on' }); await fullCameraFixture(page, { diagnostics: false, ...options }); await page.goto('/#/camera') }
 
 test('task1.5: nháy đúng 4 màu server chọn và gửi chuỗi khung hình chấm deepfake', async ({ page }, info) => {
   await run(page, { colors }); let body = ''
@@ -30,6 +31,20 @@ test('task1.5: server báo deepfake thì không nhận ảnh dù MiniVision tr�
   await expect(page.getByRole('alert')).toContainText('Phát hiện dấu hiệu deepfake')
   await expect(page.getByRole('status')).toContainText('Chưa xác thực được ảnh')
   await page.screenshot({ path: info.outputPath('deepfake-rejected.png'), fullPage: true })
+})
+test('task1.5: đang tạm tắt deepfake thì không gọi API đó, vẫn đủ 3 bước và MiniVision', async ({ page }) => {
+  await run(page, { check: false, colors, deepfake: { ...notDeepfake, is_fake: true, fake_score: .93 } })
+  let deepfakeCalls = 0, passiveCalls = 0, result = real
+  await page.route('**/ai/detect-deepfake', route => { deepfakeCalls++; return route.fallback() })
+  await page.route('**/ai/anti-spoof', route => { passiveCalls++; return route.fulfill({ json: result }) })
+  await startFull(page); await completeActive(page, expect)
+  await expect(page.getByRole('status')).toContainText('Đã hoàn tất kiểm tra')
+  expect(await page.evaluate(() => window.flashSeen)).toEqual(['orange', 'teal', 'purple', 'lime'])
+  expect([deepfakeCalls, passiveCalls]).toEqual([0, 1])
+  result = { success: true, result: { is_real: false, real_score: .1, spoof_score: .9 } }
+  await page.reload(); await startFull(page); await completeActive(page, expect)
+  await expect(page.getByRole('status')).toContainText('Chưa xác thực được ảnh')
+  expect([deepfakeCalls, passiveCalls]).toEqual([0, 2])
 })
 test('task1.5: server chưa bật deepfake (0 cặp ảnh) thì báo lỗi, không cho qua', async ({ page }) => {
   await run(page, { deepfake: { ...notDeepfake, fake_score: 0, num_pairs: 0, pair_scores: [] } })
