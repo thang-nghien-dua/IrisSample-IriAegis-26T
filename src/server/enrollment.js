@@ -4,5 +4,6 @@ export const MAX_ENROLL = 100
 export function parseStudentIds(text) {
   const all = String(text || '').split(/[\s,;]+/).filter(Boolean)
   const ids = [...new Set(all)]
-  return { ids, duplicates: all.length - ids.length }
+  const repeated = ids.filter(id => all.indexOf(id) !== all.lastIndexOf(id))
+  return { ids, total: all.length, duplicates: all.length - ids.length, repeated }
 }

@@ -14,7 +14,7 @@ export async function fixture(page) {
   const state = { actor: { ...actor }, writes: [], seen: new Set(), violations: [], checkins: [], failAttendance: false, finishJobs: true, jobResult: null, expireNext: false,
     students: Array.from({ length: 30 }, (_, index) => ({ student_id: `SV${String(index + 1).padStart(3, '0')}`, full_name: `Sinh viên kiểm thử ${String(index + 1).padStart(2, '0')}`, email: `sv${index + 1}@test.local`, phone: '0901234567' })),
     subjects: [{ subject_id: 'WEB301', subject_name: 'Phát triển ứng dụng Web', time_slot: 'Thứ 2 (07:30 - 09:30)', instructor_id: 'ADM1', subject_status: 'ASSIGNED' }],
-    admins: [{ ...actor }], backups: [], restored: [], faceVerify: null, identify: [], identifyTurn: 0, recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
+    admins: [{ ...actor }], backups: [], restored: [], faceVerify: null, identify: [], identifyTurn: 0, audits: [], recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
   state.memberships.set('WEB301', new Set(state.students.map(row => row.student_id)))
   await page.route('**/api/v1/**', async route => {
     // Group 4 uses the same version suffix under an independent proxy prefix.
@@ -63,7 +63,11 @@ export async function fixture(page) {
       if (method === 'POST') { members.add(body.student_id); return reply({ ...body, subject_id: id }, 201) }
       if (method === 'DELETE') { members.delete(decodeURIComponent(memberPath[2])); return route.fulfill({ status: 204 }) }
     }
-    if (path === '/students' && method === 'GET') return reply(pageData(state.students))
+    if (path === '/audit-events') {
+      const rows = state.audits.filter(row => ['action', 'result', 'actor_id'].every(key => !url.searchParams.get(key) || row[key] === url.searchParams.get(key)))
+      return reply(pageData(rows))
+    }
+    if (path === '/students' && method === 'GET') return reply(pageData(state.students.filter(row => !url.searchParams.get('has_photo') || String(row.has_photo) === url.searchParams.get('has_photo'))))
     if (path === '/students' && method === 'POST') {
       const row = { ...body }; delete row.checkin_password; delete row.subject_id
       state.students.unshift(row); if (body.subject_id) state.memberships.get(body.subject_id)?.add(body.student_id)

@@ -30,3 +30,22 @@ export function lessonsOn(subjects, date) {
     return !(start && day < start.getTime()) && !(end && day > end.getTime())
   }).sort((a, b) => a.slot.start.localeCompare(b.slot.start))
 }
+
+// Danh sách dài thì chỉ hiện hai buổi sắp tới (hoặc đang diễn ra) để ô tìm kiếm không bị đẩy xuống.
+export const TODAY_LIMIT = 2
+export function nextLessons(lessons, date) {
+  const now = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  const next = lessons.findIndex(({ slot }) => slot.end > now)
+  const start = Math.min(next < 0 ? lessons.length : next, Math.max(0, lessons.length - TODAY_LIMIT))
+  return lessons.slice(start, start + TODAY_LIMIT)
+}
+
+// Server chỉ có ngày bắt đầu/kết thúc, không có tên học kỳ, nên lọc theo thời gian.
+export const SEMESTER_LABELS = { current: 'Đang diễn ra', upcoming: 'Sắp bắt đầu', ended: 'Đã kết thúc', none: 'Chưa có thời gian' }
+export function semesterState(row, date) {
+  const start = parseSemesterDate(row.semester_start_date), end = parseSemesterDate(row.semester_end_date)
+  if (!start && !end) return 'none'
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  if (start && day < start.getTime()) return 'upcoming'
+  return end && day > end.getTime() ? 'ended' : 'current'
+}

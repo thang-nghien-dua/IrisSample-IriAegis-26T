@@ -40,6 +40,13 @@ test('UX-019, 023: lọc đã/chưa ghi nhận trên cả lớp, báo cáo mở 
   const roster = page.getByRole('table', { name: 'Danh sách điểm danh' }), rows = roster.locator('tbody tr')
   await expect(page.getByRole('button', { name: 'Tất cả (30)', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(rows).toHaveCount(25)
+  const progress = page.getByRole('region', { name: 'Tiến độ điểm danh' })
+  await expect(progress).toContainText('Sĩ số30Đã ghi nhận2Chưa ghi nhận28')
+  await expect(rows.filter({ hasText: 'SV002' })).toContainText('Đã ghi nhận 07:30:00')
+  for (const width of [360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 }); expect(await noOverflow(page)).toBe(true)
+    await page.screenshot({ path: info.outputPath(`attendance-${width}.png`) })
+  }
   await page.getByRole('button', { name: 'Đã ghi nhận (2)', exact: true }).click()
   await expect(rows).toHaveCount(2); await expect(roster).toContainText('SV030')
   await page.getByRole('button', { name: 'Chưa ghi nhận (28)', exact: true }).click()
@@ -52,6 +59,7 @@ test('UX-019, 023: lọc đã/chưa ghi nhận trên cả lớp, báo cáo mở 
   await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click()
   await page.getByRole('button', { name: 'Điểm danh sinh viên khác', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Chưa ghi nhận (27)', exact: true })).toBeVisible()
+  await expect(progress).toContainText('Đã ghi nhận3Chưa ghi nhận27')
   expect(state.checkins.at(-1)).toMatchObject({ student_id: 'SV001', checkin_date: '2026-11-17' })
 })
 
@@ -60,6 +68,9 @@ test('UX-006, 007, 008: lịch dạy hôm nay, thẻ lớp 9 mỗi trang, tìm v
   const state = await fixture(page); state.subjects.push(...subjects(12, 'Thứ 6 - 13:00 đến 15:00')); state.subjects[1].time_slot = 'Thứ 6 - 07:30 đến 09:30'; state.subjects[2].semester_end_date = '20/12/2026'
   await login(page)
   const today = page.getByRole('region', { name: /Lịch dạy hôm nay/ })
+  await expect(today.getByRole('listitem')).toHaveCount(2)
+  await page.screenshot({ path: info.outputPath('home-collapsed.png') })
+  await today.getByRole('button', { name: 'Xem tất cả 11 môn', exact: true }).click()
   await expect(today.getByRole('listitem')).toHaveCount(11)
   await expect(today.getByRole('listitem').first()).toContainText('07:30–09:30')
   await expect(today).not.toContainText('MON02')
@@ -92,6 +103,13 @@ test('UX-014, 015: kiểm tra danh sách mã, chỉ ghi danh mã hợp lệ, th�
   await expect(page.locator('.server-details')).toContainText('27 sinh viên')
   await page.getByRole('button', { name: 'Ghi danh sinh viên', exact: true }).click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Mã sinh viên đã có', { exact: false }).fill('SV028\nSV028')
+  await expect(dialog).toContainText('SV028 nhập nhiều lần.')
+  await expect(dialog.getByRole('button', { name: 'Kiểm tra danh sách', exact: true })).toBeEnabled()
+  await page.screenshot({ path: info.outputPath('enroll-duplicate.png'), animations: 'disabled' })
+  await dialog.getByLabel('Mã sinh viên đã có', { exact: false }).fill('SV028\n'.repeat(101))
+  await expect(dialog).toContainText('Đang có 101 mã, tính cả mã trùng. Tối đa 100 mã mỗi lần.')
+  await expect(dialog.getByRole('button', { name: 'Kiểm tra danh sách', exact: true })).toBeDisabled()
   await dialog.getByLabel('Mã sinh viên đã có', { exact: false }).fill('SV028\nSV029, SV030;SV028\nSV001 KHONGCO')
   await dialog.getByRole('button', { name: 'Kiểm tra danh sách', exact: true }).click()
   await expect(dialog.getByRole('status')).toHaveText('3 có thể ghi danh · 1 đã có trong môn · 1 không tìm thấy · 1 mã trùng đã bỏ')
@@ -129,6 +147,71 @@ test('UX-016, 017, 034, 035: nhãn ảnh, cột không vỡ khi tên dài, đế
   await dialog.getByLabel('File CSV UTF-8').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('student_id,full_name\nSV101,Nguyen A\n,Tran B\nSV103,Le C') })
   await expect(dialog.getByText(/3 dòng · 2 hợp lệ · 1 lỗi/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Gửi file để xử lý' })).toBeDisabled()
+})
+
+test('UX-016: lọc theo ảnh gửi has_photo cho server, ẩn bộ lọc khi server chưa hỗ trợ', async ({ page }, info) => {
+  const state = await fixture(page)
+  await login(page); await page.goto('/#/app/students')
+  await expect(page.getByRole('row').filter({ hasText: 'MSSV: SV001' })).toBeVisible()
+  await expect(page.getByLabel('Lọc theo ảnh', { exact: true })).toHaveCount(0)
+  state.students.forEach((row, index) => { row.has_photo = index < 3; row.photo_path = index < 3 ? 'a.png' : null })
+  state.students[0].email = 'nguyenthihoangphuongthao.cntt.k22@student.example.edu.vn'
+  await page.reload()
+  const filter = page.getByLabel('Lọc theo ảnh', { exact: true })
+  await expect(filter).toBeVisible()
+  for (const width of [360, 390, 768, 1024, 1280, 1536]) {
+    await page.setViewportSize({ width, height: 900 }); expect(await noOverflow(page)).toBe(true)
+    if (width >= 768) expect((await page.locator('tbody [data-column="email"]').first().boundingBox()).width).toBeGreaterThan(120)
+    await page.screenshot({ path: info.outputPath(`students-${width}.png`) })
+  }
+  await filter.selectOption('true'); await expect(page.getByText('1–3 / 3')).toBeVisible()
+  await filter.selectOption('false'); await expect(page.getByText('1–25 / 27')).toBeVisible()
+  await page.getByRole('button', { name: 'Xóa lọc', exact: true }).click()
+  await expect(page.getByText('1–25 / 30')).toBeVisible()
+  expect(state.violations).toEqual([])
+})
+
+test('UX-009: lọc môn theo học kỳ và trạng thái', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2026-12-30T08:00:00+07:00'))
+  const state = await fixture(page); state.subjects.push(...subjects(30, null))
+  state.subjects[1].semester_end_date = '20/12/2026'; state.subjects[2].semester_start_date = '01/12/2026'
+  await login(page); await page.goto('/#/app/courses')
+  await page.getByLabel('Lọc học kỳ', { exact: true }).selectOption('ended')
+  await expect(page.getByText('1–1 / 1')).toBeVisible(); await expect(page.getByRole('row').filter({ hasText: 'MON01' })).toBeVisible()
+  await page.getByLabel('Lọc trạng thái', { exact: true }).selectOption('ASSIGNED')
+  await expect(page.getByRole('heading', { name: 'Không tìm thấy kết quả' })).toBeVisible()
+  await page.getByLabel('Lọc học kỳ', { exact: true }).selectOption('')
+  await expect(page.getByRole('row').filter({ hasText: 'WEB301' })).toBeVisible()
+  await page.getByLabel('Lọc trạng thái', { exact: true }).selectOption('ACTIVE')
+  await expect(page.getByText('1–25 / 30')).toBeVisible()
+  await page.getByRole('button', { name: 'Sau', exact: true }).click(); await expect(page.getByText('26–30 / 30')).toBeVisible()
+  for (const width of [360, 390, 768, 1280, 1536]) {
+    await page.setViewportSize({ width, height: 900 }); expect(await noOverflow(page)).toBe(true)
+    await page.screenshot({ path: info.outputPath(`courses-filter-${width}.png`) })
+  }
+  await page.getByRole('button', { name: 'Thêm môn học', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Lịch học và học kỳ' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('course-form.png'), animations: 'disabled' })
+  expect(state.violations).toEqual([])
+})
+
+test('UX-031: nhật ký thao tác lọc và phân trang, giảng viên không xem được', async ({ page }, info) => {
+  const state = await fixture(page)
+  state.audits = Array.from({ length: 30 }, (_, index) => ({ event_id: `e${index}`, request_id: `r${index}`, actor_type: index === 1 ? 'SYSTEM' : 'ADMIN', actor_id: index % 2 ? 'ADM1' : 'GV1', action: index ? 'STUDENT_UPDATE' : 'ENROLLMENT_CREATE', target_type: index ? 'STUDENT' : 'ENROLLMENT', target_id: index ? `SV${index}` : 'WEB301/SV001', result: index === 2 ? 'FAILURE' : 'SUCCESS', occurred_at: '2026-12-28T08:00:00.000000Z' }))
+  await login(page); await page.goto('/#/app/audit')
+  const table = page.getByRole('table', { name: 'Nhật ký thao tác' })
+  await expect(table).toContainText('Sinh viên SV001 · Môn WEB301'); await expect(page.getByText('1–25 / 30')).toBeVisible()
+  for (const width of [360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 }); expect(await noOverflow(page)).toBe(true)
+    await page.screenshot({ path: info.outputPath(`audit-${width}.png`) })
+  }
+  await page.getByLabel('Kết quả', { exact: true }).selectOption('FAILURE'); await expect(page.getByText('1–1 / 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Xóa lọc', exact: true }).click()
+  await page.getByLabel('Mã người thực hiện', { exact: true }).fill('GV1'); await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
+  await expect(page.getByText('1–15 / 15')).toBeVisible()
+  expect(state.violations).toEqual([])
+  state.actor.role = 'ADMIN'; await page.reload()
+  await expect(page.getByRole('heading', { name: 'Không có quyền truy cập' })).toBeVisible()
 })
 
 test('BUG-WEB-004: sinh viên chưa có email thì danh sách ghi Chưa cập nhật', async ({ page }, info) => {

@@ -3,7 +3,7 @@ import { Button, EmptyState, PageHeader, SearchField } from '../ui'
 import { queryString } from './client.js'
 import { Pager, ResourceState } from './common.jsx'
 import { useAllPages, useResource } from './hooks.js'
-import { lessonsOn, timeSlotLabel } from './labels.js'
+import { lessonsOn, nextLessons, TODAY_LIMIT, timeSlotLabel } from './labels.js'
 import { useServer } from './Session.jsx'
 import { SubjectCount } from './SubjectCount.jsx'
 
@@ -14,15 +14,17 @@ const attendanceLink = id => `#/app/attendance?course=${encodeURIComponent(id)}`
 function TodayLessons() {
   const { actor } = useServer()
   const resource = useAllPages('/subjects', 'subject_id'), now = new Date()
-  const lessons = lessonsOn(resource.data?.items || [], now)
+  const lessons = lessonsOn(resource.data?.items || [], now), [expanded, setExpanded] = useState(false)
+  const long = lessons.length > TODAY_LIMIT, shown = long && !expanded ? nextLessons(lessons, now) : lessons
   return <section className="server-today" aria-labelledby="server-today-title">
     <h2 id="server-today-title">Lịch dạy hôm nay <small>{now.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' })}</small></h2>
     <ResourceState resource={resource}>{() => lessons.length
-      ? <ul>{lessons.map(({ row, slot }) => <li key={row.subject_id}>
+      ? <><ul id="server-today-list">{shown.map(({ row, slot }) => <li key={row.subject_id}>
         <time>{slot.start}–{slot.end}</time>
         <div><strong>{row.subject_name}</strong><small>{row.subject_id} · <SubjectCount id={row.subject_id} count={row.student_count} fallback="Chưa có sĩ số" />{actor.role === 'SUPER_ADMIN' && row.instructor_id ? ` · GV ${row.instructor_id}` : ''}</small></div>
         <a className="ui-button ui-button--primary" href={attendanceLink(row.subject_id)} aria-label={`Điểm danh ${row.subject_name}`}>Điểm danh</a>
       </li>)}</ul>
+        {long && <Button variant="quiet" aria-expanded={expanded} aria-controls="server-today-list" onClick={() => setExpanded(value => !value)}>{expanded ? 'Thu gọn' : `Xem tất cả ${lessons.length} môn`}</Button>}</>
       : <p className="ui-hint">Hôm nay không có lịch dạy. Môn chưa nhập lịch học sẽ không hiện ở đây.</p>}</ResourceState>
   </section>
 }

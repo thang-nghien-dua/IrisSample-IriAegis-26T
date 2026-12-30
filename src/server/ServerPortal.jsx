@@ -11,6 +11,7 @@ import { ServerEmail, ServerProfile, ServerSettings } from './Operations.jsx'
 import { ServerHome } from './Home.jsx'
 import { useConnection } from './use-connection.js'
 import ServerBackups from './Backups.jsx'
+import ServerAuditLog from './AuditLog.jsx'
 import { RequestError, Unavailable } from './common.jsx'
 import './server.css'
 
@@ -23,11 +24,12 @@ function Content({ path }) {
   useEffect(() => { setLeaving(false) }, [actor?.admin_id])
   if (restoring) return <div className="aegis-ui"><LoadingState label="Đang khôi phục phiên đăng nhập…" /></div>
   if (!actor) return <ServerAuth key={page} page={page} />
-  const nav = [['home', 'Môn phụ trách', Home], ['courses', 'Môn học', BookOpen], ['students', 'Sinh viên', Users], ['attendance', 'Điểm danh', CalendarCheck], ['reports', 'Lịch sử & báo cáo', ClipboardList], ['email', 'Gửi báo cáo', Mail], ...(actor.role === 'SUPER_ADMIN' ? [['admins', 'Tài khoản & phân quyền', ShieldCheck], ['backups', 'Sao lưu & khôi phục', Database]] : []), ['profile', 'Hồ sơ của tôi', UserCircle], ['settings', 'Kết nối', Settings2]]
+  const nav = [['home', 'Môn phụ trách', Home], ['courses', 'Môn học', BookOpen], ['students', 'Sinh viên', Users], ['attendance', 'Điểm danh', CalendarCheck], ['reports', 'Lịch sử & báo cáo', ClipboardList], ['email', 'Gửi báo cáo', Mail], ...(actor.role === 'SUPER_ADMIN' ? [['admins', 'Tài khoản & phân quyền', ShieldCheck], ['backups', 'Sao lưu & khôi phục', Database], ['audit', 'Nhật ký thao tác', ClipboardList]] : []), ['profile', 'Hồ sơ của tôi', UserCircle], ['settings', 'Kết nối', Settings2]]
   let content
   if (actor.is_first_login === 1) content = <ServerProfile required />
   else if (page === 'admins' && actor.role !== 'SUPER_ADMIN') content = <><PageHeader title="Không có quyền truy cập" /><Unavailable title="Chỉ Quản trị hệ thống được quản lý tài khoản">Xem và sửa thông tin của bạn tại <a href="#/app/profile">Hồ sơ của tôi</a>.</Unavailable></>
   else if (page === 'backups') content = actor.role === 'SUPER_ADMIN' ? <ServerBackups /> : <><PageHeader title="Không có quyền truy cập" /><Unavailable title="Chỉ Quản trị hệ thống được sao lưu và khôi phục">Liên hệ Quản trị hệ thống nếu cần khôi phục dữ liệu.</Unavailable></>
+  else if (page === 'audit') content = actor.role === 'SUPER_ADMIN' ? <ServerAuditLog /> : <><PageHeader title="Không có quyền truy cập" /><Unavailable title="Chỉ Quản trị hệ thống được xem nhật ký thao tác">Liên hệ Quản trị hệ thống nếu cần tra cứu.</Unavailable></>
   else if (['courses', 'students', 'admins'].includes(page)) content = id ? <ServerDetail key={`${page}-${id}`} entity={page} id={id} params={params} /> : <ServerCatalog key={page} entity={page} params={params} />
   else if (page === 'attendance') content = <ServerAttendance key={query} params={params} />
   else if (page === 'reports') content = <ServerReports key={query} params={params} />

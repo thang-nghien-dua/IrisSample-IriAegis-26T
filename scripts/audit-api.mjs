@@ -42,6 +42,7 @@ export const coverage = {
   'POST /admins/{admin_id}/face': ['Admins.jsx', 'Đăng ký hoặc thay ảnh khuôn mặt'],
   'GET /admins/{admin_id}/photo': ['Admins.jsx', 'Tải ảnh qua Bearer token'],
   'POST /admins/{admin_id}/face/verify': ['Admins.jsx', 'So khớp 1:1 với khuôn mặt đã đăng ký'],
+  'GET /audit-events': ['AuditLog.jsx', 'Nhật ký thao tác, chỉ Quản trị hệ thống'],
   'GET /system/backups': ['Backups.jsx', 'Danh sách bản sao lưu'],
   'POST /system/backups': ['Backups.jsx', 'Tạo bản sao lưu kèm ghi chú'],
   'GET /system/backups/{backup_id}': ['Backups.jsx', 'Tải file JSON nguyên bản'],

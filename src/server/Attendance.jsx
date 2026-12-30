@@ -254,6 +254,10 @@ export function ServerAttendance({ params }) {
             <ResourceState resource={students}>
               {(data) => (
                 <>
+                  <AttendanceProgress
+                    total={data.total}
+                    recorded={known ? recorded : null}
+                  />
                   <div
                     className="attendance-status-filters"
                     role="group"
@@ -301,20 +305,30 @@ export function ServerAttendance({ params }) {
                           ),
                         },
                         {
-                          key: "actions",
-                          label: "Thao tác",
+                          key: "status",
+                          label: "Trạng thái",
                           render: (row) =>
                             checked.has(row.student_id) ? (
                               <span className="attendance-receipt">
-                                <span>
-                                  Đã ghi nhận
+                                <Badge tone="success">
+                                  Đã ghi nhận{" "}
                                   <time>
                                     {checked.get(row.student_id).checkin_time ||
                                       "—"}
                                   </time>
-                                </span>
+                                </Badge>
                               </span>
+                            ) : known ? (
+                              <Badge tone="warning">Chưa ghi nhận</Badge>
                             ) : (
+                              "…"
+                            ),
+                        },
+                        {
+                          key: "actions",
+                          label: "Thao tác",
+                          render: (row) =>
+                            checked.has(row.student_id) ? null : (
                               <Button
                                 variant="secondary"
                                 disabled={
@@ -387,6 +401,32 @@ export function ServerAttendance({ params }) {
         />
       )}
     </>
+  );
+}
+function AttendanceProgress({ total, recorded }) {
+  const known = recorded !== null;
+  return (
+    <section className="attendance-progress" aria-label="Tiến độ điểm danh">
+      <dl>
+        <div>
+          <dt>Sĩ số</dt>
+          <dd>{total}</dd>
+        </div>
+        <div className="is-recorded">
+          <dt>Đã ghi nhận</dt>
+          <dd>{known ? recorded : "…"}</dd>
+        </div>
+        <div className="is-missing">
+          <dt>Chưa ghi nhận</dt>
+          <dd>{known ? total - recorded : "…"}</dd>
+        </div>
+      </dl>
+      <progress
+        aria-label="Đã ghi nhận"
+        max={total || 1}
+        value={known ? recorded : 0}
+      />
+    </section>
   );
 }
 function AttendanceStep({ student, course, date, onBack }) {
