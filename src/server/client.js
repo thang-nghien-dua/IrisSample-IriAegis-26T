@@ -73,7 +73,12 @@ export function createApiClient({ baseURL, fetcher = globalThis.fetch, getTokens
       catch (failure) { if (failure.status === 401) { setTokens(null); onExpired() }; throw failure }
     }
   }
-  return { request, baseURL: base }
+  // Token tạm của bước quét mặt: gửi đúng một lần, không tự làm mới phiên và không đụng tới phiên đang lưu.
+  async function requestWithToken(path, { token, ...options } = {}) {
+    if (typeof token !== 'string' || !token.trim()) throw new ApiError('Thiếu token xác thực cho yêu cầu này.', 0, 'MISSING_TOKEN')
+    return send(path, { ...options, token })
+  }
+  return { request, requestWithToken, baseURL: base }
 }
 export function queryString(values = {}) {
   const params = new URLSearchParams()

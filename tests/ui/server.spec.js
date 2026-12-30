@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { URL } from 'node:url'
 
-import { actor, fixture, login, pickSubject, png } from './server-fixture.js'
+import { fixture, login, pickSubject, png, resumeSession } from './server-fixture.js'
 
 test('server: login/restore, CRUD đúng payload, 204, giữ tìm kiếm khi quay lại', async ({ page }, info) => {
   const state = await fixture(page); await login(page)
@@ -125,7 +125,7 @@ test('server: hồ sơ có photo_path nhưng server báo PHOTO_NOT_FOUND thì hi
 })
 
 test('server: giảng viên phải chọn môn khi tạo sinh viên từ danh sách chung', async ({ page }, info) => {
-  const state = await fixture(page); state.actor.role = 'ADMIN'; await login(page)
+  const state = await fixture(page); state.actor.role = 'ADMIN'; await resumeSession(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/#/app/students')
   await page.getByRole('button', { name: 'Thêm sinh viên', exact: true }).click()
@@ -322,9 +322,7 @@ test('server: đăng nhập lỗi không dùng dữ liệu mẫu, ADMIN chỉ c�
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click(); await expect(page.getByText('Email hoặc mật khẩu không chính xác.', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Lịch dạy hôm nay' })).toHaveCount(0)
   await page.unroute('**/api/v1/auth/login')
-  await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { access_token: 'teacher', refresh_token: 'refresh', admin: { ...actor, role: 'ADMIN' } } }))
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Môn học phụ trách' })).toBeVisible()
-  state.actor.role = 'ADMIN'
+  state.actor.role = 'ADMIN'; await resumeSession(page)
   await expect(page.getByRole('link', { name: /Tài khoản & phân quyền/ })).toHaveCount(0)
   await page.goto('/#/app/admins')
   await expect(page.getByRole('heading', { name: 'Không có quyền truy cập', exact: true })).toBeVisible()

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { createApiClient, normalizeBaseURL, unwrap } from './client.js'
 import { readBaseURL } from './config.js'
 import { loginBody } from './contract.js'
+import { FACE_LOGIN_PATH, FACE_LOGIN_TIMEOUT, NO_FACE_ENROLLED_MESSAGE, readFaceLogin } from './face-login.js'
 
 const Context = createContext(null)
 function readTokens() { try { return JSON.parse(sessionStorage.getItem('aegis.server-session') || 'null') } catch { return null } }
@@ -28,12 +29,34 @@ export function ServerProvider({ children }) {
     return () => controller.abort()
   }, [api])
   async function login(identifier, password, signal) {
-    const result = await api.request('/auth/login', { method: 'POST', public: true, signal, body: loginBody(identifier, password) })
+    let result
+    try { result = await api.request('/auth/login', { method: 'POST', public: true, signal, body: loginBody(identifier, password) }) }
+    catch (error) { throw error.code === 'FACE_NOT_REGISTERED' ? new Error(NO_FACE_ENROLLED_MESSAGE, { cause: error }) : error }
     if (result.student) throw new Error(STUDENT_MESSAGE)
+    // Bỏ phiên cũ còn sót: chưa quét đúng mặt thì tải lại trang cũng không vào được.
+    setTokens(null); setSessionError('')
+    if (result.requires_face_verification) {
+      if (!result.face_verify_token) throw new Error('Phản hồi đăng nhập thiếu token xác thực khuôn mặt.')
+      return { faceToken: result.face_verify_token, account: result.admin || {} }
+    }
     if (!result.access_token || !result.refresh_token) throw new Error('Phản hồi đăng nhập thiếu token.')
+    const account = result.admin || unwrap(await api.requestWithToken('/auth/me', { token: result.access_token, signal }), 'admin')
+    // Server cấp token ngay cho giảng viên chưa đăng ký khuôn mặt, nên web phải tự chặn. Super Admin chỉ cần mật khẩu.
+    if (account.role !== 'SUPER_ADMIN') throw new Error(NO_FACE_ENROLLED_MESSAGE)
+    openSession(result, account)
+    return null
+  }
+  function openSession(result, account) {
     setTokens({ access_token: result.access_token, refresh_token: result.refresh_token })
-    const account = result.admin || unwrap(await api.request('/auth/me', { signal }), 'admin')
     setActor(account); setSessionError('')
+  }
+  /** Bước 2: gửi ảnh vừa qua đủ 3 bước kèm token tạm. Chỉ lưu phiên khi server báo khớp. */
+  async function verifyFaceLogin(faceToken, image, signal) {
+    const body = new FormData(); body.set('image', image, 'face.jpg')
+    const result = readFaceLogin(await api.requestWithToken(FACE_LOGIN_PATH, { method: 'POST', token: faceToken, body, signal, timeout: FACE_LOGIN_TIMEOUT }))
+    const account = result.admin || unwrap(await api.requestWithToken('/auth/me', { token: result.access_token, signal }), 'admin')
+    if (signal?.aborted) throw new DOMException('Đã hủy', 'AbortError')
+    openSession(result, account)
   }
   async function refreshActor() { setActor(unwrap(await api.request('/auth/me'), 'admin')) }
   function clearSession() { setTokens(null); setActor(null); setSessionError(''); window.location.hash = '/app/login' }
@@ -45,5 +68,5 @@ export function ServerProvider({ children }) {
     const next = normalizeBaseURL(value)
     localStorage.setItem('aegis.api-base', next); clearSession(); setBase(next)
   }
-  return <Context.Provider value={{ api, baseURL, configure, actor, restoring, sessionError, login, logout, clearSession, refreshActor }}>{children}</Context.Provider>
+  return <Context.Provider value={{ api, baseURL, configure, actor, restoring, sessionError, login, verifyFaceLogin, logout, clearSession, refreshActor }}>{children}</Context.Provider>
 }

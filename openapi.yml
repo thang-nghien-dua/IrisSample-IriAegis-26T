@@ -979,6 +979,8 @@ paths:
       description: |
         Xác thực bằng `email` (hoặc `username` / `admin_id`) và `password`.
         Mật khẩu lưu trong bảng `admin` được băm bằng `SHA-256` (đồng bộ với `DatabaseHelper.java` trên Android).
+        Giảng viên (`ADMIN`) đã đăng ký khuôn mặt chỉ nhận `requires_face_verification: true` và `face_verify_token`
+        (hiệu lực 300 giây); token chính thức lấy ở `POST /auth/face-verify`.
       requestBody:
         required: true
         content:
@@ -1029,6 +1031,75 @@ paths:
                   message: Email hoặc mật khẩu không chính xác.
         '422':
           description: Thiếu trường email hoặc password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: implemented
+  /auth/face-verify:
+    post:
+      tags:
+      - Authentication
+      summary: Xác thực khuôn mặt giảng viên, cấp token chính thức (đăng nhập bước 2)
+      description: |
+        Gửi `face_verify_token` nhận từ `POST /auth/login` trong header `Authorization: Bearer`. Token dùng một lần,
+        sai quá 5 lần thì bị hủy. API chỉ so một tấm ảnh; web phải làm đủ 3 bước kiểm tra người thật trước khi gọi.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - image
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Khuôn mặt khớp, đăng nhập hoàn tất
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verified:
+                    type: boolean
+                  matched:
+                    type: boolean
+                  status:
+                    type: string
+                  score:
+                    type: number
+                  threshold:
+                    type: number
+                  access_token:
+                    type: string
+                  refresh_token:
+                    type: string
+                  token_type:
+                    type: string
+                  expires_in:
+                    type: integer
+                  admin:
+                    type: object
+        '401':
+          description: INVALID_TOKEN (token tạm sai hoặc hết hạn), TOO_MANY_FACE_ATTEMPTS (sai 5 lần, token bị hủy)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: FACE_VERIFICATION_FAILED (details.remaining_attempts), FACE_QUALITY_FAILED (details.reason), FACE_NOT_DETECTED, MULTIPLE_FACES, INVALID_IMAGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: FACE_SERVICE_ERROR, dịch vụ nhận diện không phản hồi
           content:
             application/json:
               schema:
