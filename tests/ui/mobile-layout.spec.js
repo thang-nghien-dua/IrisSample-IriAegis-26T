@@ -116,3 +116,63 @@ test('drawer từ trái, accordion, backdrop và theme Android', async ({ page }
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
 })
+
+for (const width of [390, 360, 768, 1440]) {
+  test.describe('#56 giao diện ' + width + 'px', () => {
+    // Khởi tạo viewport trước khi tải trang để WebKit vẽ đúng vùng tương tác.
+    test.use({ viewport: { width, height: width === 360 ? 640 : 844 } })
+
+    test('danh sách và hộp thoại quản lý', async ({ page }, info) => {
+      test.slow()
+      const state = await fixture(page)
+      state.backups.push({ backup_id: 'bkp_20261222_131500_ab12cd', created_at: '2026-12-22T13:15:00Z',
+        created_by: 'ADM1', note: 'Sao lưu trước kỳ thi cuối học kỳ', size_bytes: 20480, counts: {} })
+      await serverLogin(page)
+      for (const [route, action] of [
+        ['admins', 'Sửa ADM1'],
+        ['backups', 'Tạo bản sao lưu'],
+        ['courses', 'Thêm môn học'],
+        ['students', 'Thêm sinh viên'],
+      ]) {
+        await page.goto('/#/app/' + route)
+        const open = page.getByRole('button', { name: action, exact: true })
+        await expect(open).toBeVisible()
+        for (const modal of [false, true]) {
+          if (modal) await open.click()
+          const scope = page.locator(modal ? 'dialog[open]' : 'body')
+          await expect(scope).toBeVisible()
+          await scope.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+          const label = route + (modal ? '-form-' : '-') + width
+          await page.screenshot({ path: info.outputPath(label + '.png'), scale: 'css', animations: 'disabled' })
+          const clipped = await scope.evaluate(root => {
+            const controls = [root, ...root.querySelectorAll('button, label:not(.ui-sr-only), h1, h2, h3')]
+            return controls.filter(el => {
+              const rect = el.getBoundingClientRect()
+              return rect.width && (rect.left < -1 || rect.right > window.innerWidth + 1 ||
+                el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
+            }).map(el => el.tagName + ' ' + el.className + ' ' + el.textContent.slice(0, 40))
+          })
+          expect.soft(clipped, label).toEqual([])
+          if (modal) {
+            if (width < 768) {
+              const box = await scope.boundingBox()
+              expect.soft(box.width, label).toBeCloseTo(width, 0)
+            }
+            const body = scope.locator('.ui-dialog-body')
+            await body.evaluate(el => { el.scrollTop = el.scrollHeight })
+            const submit = scope.locator('.ui-dialog-footer button').last()
+            const bounds = await submit.boundingBox()
+            expect(bounds.y, label).toBeGreaterThanOrEqual(0)
+            expect(bounds.y + bounds.height, label).toBeLessThanOrEqual(page.viewportSize().height + 1)
+            await expect.poll(() => submit.evaluate(el => {
+              const rect = el.getBoundingClientRect()
+              return el.contains(el.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+            }), label).toBe(true)
+            await page.keyboard.press('Escape')
+            await expect(scope).toHaveCount(0)
+          }
+        }
+      }
+    })
+  })
+}
