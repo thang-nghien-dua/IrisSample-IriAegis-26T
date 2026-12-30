@@ -50,6 +50,10 @@ Mở **Docker Desktop**, đợi chữ **"Engine running"**, rồi mở thư mụ
 - Kiểm tra từng server: http://127.0.0.1:5000/api/v1/health, http://127.0.0.1:8001/health, http://127.0.0.1:8000/docs.
 - Nếu Windows hiện "Windows protected your PC" thì bấm **More info → Run anyway**. Mở file `.bat` bằng Notepad để xem nó chạy lệnh gì.
 
+### Dùng server chung của Nhóm 1 (không chạy server trên máy)
+
+Mở Docker Desktop rồi bấm đúp `CHAY-WEB-SERVER-NHOM-1.bat`. File này chạy web nối vào `https://api.fieldline.online` và tự bật liveness Nhóm 4 (cổng 8000), không cần `CHAY-HE-THONG.bat`. Muốn cập nhật code thì chạy `git pull` trước. Dữ liệu trên server này nhiều nhóm dùng chung: không khôi phục sao lưu, không xóa dữ liệu của nhóm khác.
+
 ## 4. Chỉ thử camera (không cần server Nhóm 1)
 
 - **Camera + liveness Nhóm 4:** chạy `CHAY-SERVER-NHOM-4.bat` (chỉ cần Docker) và `CHAY-WEB.bat`, vào http://127.0.0.1:5173/#/camera:
