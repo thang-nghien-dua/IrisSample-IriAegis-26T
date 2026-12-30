@@ -1,4 +1,4 @@
-/* global localStorage, window */
+/* global localStorage, sessionStorage, window */
 import { Buffer } from 'node:buffer'
 import { URL } from 'node:url'
 import { randomUUID } from 'node:crypto'
@@ -16,6 +16,7 @@ export async function fixture(page) {
     subjects: [{ subject_id: 'WEB301', subject_name: 'Phát triển ứng dụng Web', time_slot: 'Thứ 2 (07:30 - 09:30)', instructor_id: 'ADM1', subject_status: 'ASSIGNED' }],
     admins: [{ ...actor }], backups: [], restored: [], faceVerify: null, identify: [], identifyTurn: 0, recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
   state.memberships.set('WEB301', new Set(state.students.map(row => row.student_id)))
+  state.faceLogin = []; state.faceLoginTokens = []
   await page.route('**/api/v1/**', async route => {
     // Group 4 uses the same version suffix under an independent proxy prefix.
     if (new URL(route.request().url()).pathname.startsWith('/liveness-api/')) return route.fallback()
@@ -40,6 +41,14 @@ export async function fixture(page) {
     }
     if ((state.expireNext || state.expired) && method === 'GET' && !path.startsWith('/auth')) { state.expireNext = false; state.expired = true; return reply({ error: { code: 'INVALID_TOKEN', message: 'Token hết hạn' } }, 401) }
     if (path === '/health') return reply({ status: 'healthy' })
+    // Giảng viên đã đăng ký khuôn mặt chỉ nhận token tạm, như server Nhóm 1. state.faceLogin là hàng đợi lỗi { code, message, details, status = 422 } của bước 2.
+    if (path === '/auth/login' && state.actor.role === 'ADMIN' && state.actor.has_face_embedding) return reply({ requires_face_verification: true, face_verify_token: 'face-token', token_type: 'Bearer', expires_in: 300, admin: state.actor })
+    if (path === '/auth/face-verify') {
+      state.faceLoginTokens.push(request.headers().authorization)
+      const next = state.faceLogin.shift()
+      if (next) { const { status = 422, ...error } = next; return reply({ error }, status) }
+      return reply({ verified: true, matched: true, status: 'MATCHED', score: .91, threshold: .4, access_token: 'access-test', refresh_token: 'refresh-test', token_type: 'Bearer', expires_in: 3600, admin: state.actor })
+    }
     if (path === '/auth/login') return reply({ access_token: 'access-test', refresh_token: 'refresh-test', admin: state.actor })
     if (path === '/auth/refresh') { state.expired = false; return reply({ access_token: 'access-renewed', token_type: 'Bearer', expires_in: 3600 }) }
     if (path === '/auth/me') return reply({ admin: state.actor })
@@ -158,6 +167,11 @@ export async function fixture(page) {
 export async function pickSubject(scope, label, id) {
   await scope.getByLabel(label, { exact: false }).fill(id)
   await scope.getByRole('option').filter({ hasText: id }).click()
+}
+// Test không nói về đăng nhập: vào thẳng bằng phiên giảng viên có sẵn, khỏi chạy lại bước quét mặt.
+export async function resumeSession(page) {
+  await page.addInitScript(() => { sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'access-test', refresh_token: 'refresh-test' })) })
+  await page.goto('/#/app/home'); await page.reload(); await expect(page.getByRole('heading', { name: 'Môn học phụ trách' })).toBeVisible()
 }
 export async function login(page, identifier = 'hoang@test.local') {
   await page.goto('/#/app/login'); await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible()

@@ -6,6 +6,7 @@ import { operations, duplicates } from './openapi-contract.mjs'
 export const coverage = {
   'GET /health': ['Auth.jsx', 'Kết nối → Kiểm tra kết nối'],
   'POST /auth/login': ['Session.jsx', 'Đăng nhập bằng email hoặc mã'],
+  'POST /auth/face-verify': ['face-login.js', 'Đăng nhập giảng viên bước 2: gửi ảnh vừa qua 3 bước kèm token tạm'],
   'POST /auth/refresh': ['client.js', 'Tự làm mới token sau 401'],
   'GET /auth/me': ['Session.jsx', 'Khôi phục phiên'],
   'POST /auth/logout': ['Session.jsx', 'Đăng xuất'],

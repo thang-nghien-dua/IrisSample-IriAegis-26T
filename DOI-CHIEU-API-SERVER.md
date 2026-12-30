@@ -14,7 +14,7 @@ Ngày cập nhật: **02/12/2026**. Nguồn chính: `openapi.yml` trong reposito
 | Khuôn mặt Admin | POST `/admins/{admin_id}/face`, POST `.../face/verify`, GET `.../photo` | Chi tiết quản trị viên, Hồ sơ của tôi |
 | Sao lưu, khôi phục | `/system/backups`, `/system/restore` | Sao lưu & khôi phục (Super Admin) |
 
-- `openapi.yml` được bổ sung các operation và trường trên từ `docs/openapi.yml` của Nhóm 1, thành 50 operation Web; phần cũ giữ nguyên. Không dùng `POST /auth/face-verify` vì `/admins/{admin_id}/face/verify` đã làm được cho chính mình.
+- `openapi.yml` được bổ sung các operation và trường trên từ `docs/openapi.yml` của Nhóm 1, thành 50 operation Web; phần cũ giữ nguyên. `POST /auth/face-verify` chỉ dùng cho bước 2 khi giảng viên đăng nhập; xác thực trong Hồ sơ vẫn dùng `/admins/{admin_id}/face/verify`.
 - File sao lưu phải tải về nguyên byte. Đọc rồi ghi lại JSON bằng JavaScript đổi `1.0` thành `1`, server sẽ báo sai `checksum_sha256`.
 - Khôi phục ghi đè bản ghi có trong bản sao lưu, không xóa bản ghi thêm sau đó.
 - Server giới hạn tải lên 16 MB (`MAX_CONTENT_LENGTH_MB`), nên file sao lưu lớn hơn chỉ khôi phục được từ bản lưu trên server.
@@ -77,6 +77,7 @@ Với path trùng, công cụ giữ cả hai định nghĩa để kiểm tra. C�
 |---|---|---|---|
 | `GET /health` | implemented | Không có body/query riêng | Kết nối → Kiểm tra kết nối — [source](src/server/Auth.jsx) |
 | `POST /auth/login` | implemented | `email`, `username`, `password` | Đăng nhập bằng email hoặc mã — [source](src/server/Session.jsx) |
+| `POST /auth/face-verify` | implemented | Bearer `face_verify_token`, ảnh `image` | Đăng nhập giảng viên bước 2, sau khi đủ 3 bước — [source](src/server/face-login.js) |
 | `POST /auth/refresh` | implemented | `refresh_token` | Tự làm mới token sau 401 — [source](src/server/client.js) |
 | `GET /auth/me` | implemented | Không có body/query riêng | Khôi phục phiên — [source](src/server/Session.jsx) |
 | `POST /auth/logout` | planned | `refresh_token` | Đăng xuất — [source](src/server/Session.jsx) |

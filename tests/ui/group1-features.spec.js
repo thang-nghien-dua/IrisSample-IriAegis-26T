@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import { Buffer } from 'node:buffer'
 import { test, expect } from '@playwright/test'
-import { BACKUP_FILE, fixture, login, png } from './server-fixture.js'
+import { BACKUP_FILE, fixture, login, png, resumeSession } from './server-fixture.js'
 
 const teacher = { admin_id: 'ADM2', full_name: 'Trần Giảng Viên', email: 'gv@test.local', role: 'ADMIN', admin_code: 'GV02', is_active: true, has_face_embedding: false }
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
@@ -127,7 +127,7 @@ test('sao lưu: tạo, tải nguyên bản, khôi phục phải gõ xác nhận,
 })
 
 test('giảng viên không vào được trang sao lưu, sửa hồ sơ mình không thấy vai trò', async ({ page }) => {
-  const state = await fixture(page); state.actor = { ...teacher }; state.admins = [{ ...teacher }]; await login(page)
+  const state = await fixture(page); state.actor = { ...teacher }; state.admins = [{ ...teacher }]; await resumeSession(page)
   await expect(page.getByRole('link', { name: 'Sao lưu & khôi phục' })).toHaveCount(0)
   await page.goto('/#/app/backups'); await expect(page.getByText('Chỉ Quản trị hệ thống được sao lưu và khôi phục')).toBeVisible()
   await page.goto('/#/app/profile'); await page.getByRole('button', { name: 'Chỉnh sửa hồ sơ', exact: true }).click()
