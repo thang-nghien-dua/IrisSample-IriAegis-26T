@@ -38,8 +38,12 @@ export const antiSpoofVerifier = ({ frame, bbox }, { signal }) => antiSpoof(fram
  * chính lượt đó, dùng để gửi server; signal bị hủy khi tắt camera hoặc đóng màn.
  * Lượt không đạt thì báo lý do. Sau roundDelayMs quay lại bước 1.
  * Lỗi camera/bảo mật luồng vẫn dừng hẳn như chế độ thường.
+ *
+ * autoCapture: một người, một lượt (đăng nhập). Đạt đủ các bước thì tự gọi onCapture với cùng
+ * tham số như continuous, không có nút "Sử dụng ảnh này". onCapture ném lỗi thì hiện lỗi đó
+ * và người dùng phải quét lại từ bước 1; ảnh cũ không gửi lại được.
  */
-export default function FullLivenessCamera({ embedded = false, onCapture, verifier = antiSpoofVerifier, checkingLabel = 'Đang gửi ảnh cho dịch vụ xác thực', continuous = false, roundDelayMs = 2500 }) {
+export default function FullLivenessCamera({ embedded = false, onCapture, verifier = antiSpoofVerifier, checkingLabel = 'Đang gửi ảnh cho dịch vụ xác thực', continuous = false, autoCapture = false, roundDelayMs = 2500 }) {
   const diagnostics = cameraDiagnosticsEnabled()
   const videoRef = useRef(null), runtime = useRef({ epoch: 0 })
   const [status, setStatus] = useState({ state: 'idle', message: 'Sẵn sàng xác thực' })
@@ -194,12 +198,20 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         rt.rearmTimer = setTimeout(() => rt.rearm(), roundDelayMs)
         return
       }
+      if (autoCapture && verdict.is_real) {
+        // Giữ controller để hủy xác thực hoặc đóng màn thì hủy luôn request so khuôn mặt.
+        rt.controller = controller
+        await onCapture?.(image, { ...verdict, web_liveness: evidence }, { frame, signal: controller.signal })
+        if (requestEpoch !== rt.epoch) return
+        rt.controller = null
+      }
       setResult({ ...verdict, web_liveness: evidence })
       setStatus({ state: verdict.is_real ? 'real' : 'fake', message: verdict.is_real ? 'Đã hoàn thành kiểm tra liveness' : 'Dịch vụ xác thực không chấp nhận ảnh này' })
     } catch (failure) {
       if (requestEpoch !== runtime.current.epoch || controller?.signal.aborted) return
-      if (continuous) rt.retryRound(failure.message)
-      else fail(failure.message)
+      if (continuous) { rt.retryRound(failure.message); return }
+      if (autoCapture) setPhoto(null)
+      fail(failure.message)
     }
   }
 
@@ -489,7 +501,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         {/* Số đo ánh sáng chỉ có ích khi lỗi ở camera/flash; dừng do server thì ẩn. */}
         {status.state === 'failed' && !status.byServer && flashReport && <button type="button" className="camera-support-link" onClick={downloadFlashSupport}>Lưu thông tin lỗi</button>}
         {status.state === 'fake' && <p className="error" role="alert">{result?.message || 'Ảnh chưa đạt kiểm tra người thật. Hãy dùng khuôn mặt trực tiếp và thử lại.'}</p>}
-        {photo && onCapture && !continuous && <button type="button" className="btn primary" disabled={status.state !== 'real'} onClick={() => { if (status.state === 'real' && result?.is_real) onCapture(photo, result) }}>Sử dụng ảnh này</button>}
+        {photo && onCapture && !continuous && !autoCapture && <button type="button" className="btn primary" disabled={status.state !== 'real'} onClick={() => { if (status.state === 'real' && result?.is_real) onCapture(photo, result) }}>Sử dụng ảnh này</button>}
         {diagnostics && <details className="liveness-details" open={showDetails} onToggle={event => setShowDetails(event.currentTarget.open)}><summary>Thông tin kiểm tra</summary>
           <p>Luồng liveness trên Web; chưa đối sánh danh tính hoặc ràng buộc xác thực vào API điểm danh.</p>
           {cameraLock && (!cameraLock.exposure || !cameraLock.whiteBalance) && <p>Camera không xác nhận khóa đủ phơi sáng/cân bằng trắng. Vẫn đo phản xạ; chưa xác nhận tương đương phần cứng Android.</p>}
