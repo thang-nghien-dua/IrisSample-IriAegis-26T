@@ -4,6 +4,10 @@
 
 Mục này thay cho mọi chỗ bên dưới nói về nháy đỏ/xanh và ngưỡng `0,018 / 0,002 / 0,002`. Nguồn: `Long965/IrisSample-IriAegis-26T` @ `078f168`, thư mục `liveness_backend/Doc`.
 
+> **Từ 30/12/2026: bước deepfake đang TẠM TẮT theo yêu cầu của Nhóm 4**, vì model `task1.5` chặn nhầm người thật 8/8 lần (`final_score` 0,71-0,93, ngưỡng 0,6353). Web không chụp chuỗi khung hình và không gọi `/ai/detect-deepfake`; kết quả ghi `web_liveness.deepfake = { skipped: true }`. Chớp mắt, quay đầu, nháy màu và MiniVision vẫn bắt buộc. Trong lúc tắt, Web **không chặn được video deepfake**.
+>
+> **Bật lại** khi Nhóm 4 sửa xong: đặt `VITE_DEEPFAKE_CHECK=on` trong `.env.local` rồi chạy lại web.
+
 Vẫn đủ 3 bước: **chớp mắt → quay đầu → nháy màu**, sau đó server chấm **MiniVision + deepfake**.
 
 | Phần | Cách làm trên Web |
@@ -11,7 +15,7 @@ Vẫn đủ 3 bước: **chớp mắt → quay đầu → nháy màu**, sau đó
 | Màu nháy | Ngay trước khi nháy, gọi `GET /api/v1/liveness/challenge` lấy 3-4 màu ngẫu nhiên trong bộ 12 màu, nháy đúng thứ tự, mỗi màu ít nhất 450 ms |
 | Chấm nháy | `src/liveness/flash-challenge.js` tính theo `evaluate_multicolor_flash_cycle` của Nhóm 4, giữ nguyên ngưỡng: đạt ít nhất N-1 màu, dịch chuyển trung bình ≥ 0,35, phông nền không được đổi màu mạnh hơn mặt |
 | Deepfake | Trong lúc chớp mắt và quay đầu, `deepfake-frames.js` chụp 150 ms/ảnh, giữ tối đa 12 ảnh, cắt mặt nới 25% rồi gửi `POST /api/v1/ai/detect-deepfake` (`frames`, `pair_gap=1`) |
-| Kết luận | Chỉ đạt khi MiniVision trả REAL và deepfake trả `is_fake: false`. Kết quả nằm ở `web_liveness.deepfake` |
+| Kết luận | Chỉ đạt khi MiniVision trả REAL và (khi bật deepfake) deepfake trả `is_fake: false`. Kết quả nằm ở `web_liveness.deepfake` |
 
 - **Không dùng `POST /api/v1/verify-liveness`** như hướng dẫn của Nhóm 4: API này đòi sinh viên và ảnh mẫu có sẵn trong `attendance.db` của họ, còn sinh viên của Web nằm ở server Nhóm 1. Vì vậy phần nháy được chấm trên trình duyệt, `challenge_token` chưa được server kiểm tra lại.
 - **Server phải có `onnxruntime`.** `requirements.txt` của Nhóm 4 thiếu thư viện này; khi thiếu, API deepfake vẫn trả `is_fake: false` với `num_pairs: 0`. Web coi 0 cặp ảnh là lỗi, không cho qua. Dockerfile của nhóm mình đã cài sẵn. Kiểm tra: `/health` phải có `deepfake_detector_loaded: true`.

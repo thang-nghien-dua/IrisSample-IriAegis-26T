@@ -1,13 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detectDeepfake, flashChallenge } from './liveness/client.js'
-import { DeepfakeFrames, deepfakeCrop } from './liveness/deepfake-frames.js'
+import { DeepfakeFrames, deepfakeCrop, deepfakeEnabled } from './liveness/deepfake-frames.js'
 
 // Nhóm 4 task1.5: màu nháy do server chọn và chấm deepfake.
 const reply = (json, status = 200) => async (url, options) => { reply.last = { url, options }; return new Response(JSON.stringify(json), { status }) }
 const colors = [{ id: 'orange', name: 'Cam', hex: '#FF6A00', rgb: [255, 106, 0] }, { id: 'teal', name: 'Xanh ngọc', hex: '#00C896', rgb: [0, 200, 150] }, { id: 'indigo', name: 'Chàm', hex: '#6A00FF', rgb: [106, 0, 255] }]
 const jpeg = () => new Blob(['x'], { type: 'image/jpeg' })
 const verdict = extra => ({ success: true, result: { is_fake: false, is_suspicious: false, fake_score: .12, threshold: .6353, num_pairs: 1, pair_scores: [.12], ...extra } })
+
+test('deepfake: mặc định tắt, chỉ bật bằng VITE_DEEPFAKE_CHECK=on; cờ window chỉ có tác dụng ở bản test', () => {
+  const win = { __aegisDeepfake: 'on' }
+  assert.equal(deepfakeEnabled(win, {}), false)
+  assert.equal(deepfakeEnabled({}, { VITE_DEEPFAKE_CHECK: 'off' }), false)
+  assert.equal(deepfakeEnabled({}, { VITE_DEEPFAKE_CHECK: 'on' }), true)
+  assert.equal(deepfakeEnabled({}, { VITE_STREAM_SECURITY_TEST: '1' }), false)
+  assert.equal(deepfakeEnabled(win, { VITE_STREAM_SECURITY_TEST: '1' }), true)
+})
 
 test('challenge: giữ đúng thứ tự màu server trả; chuỗi màu hỏng thì không nháy', async () => {
   const result = await flashChallenge({ baseURL: '/liveness-api', fetcher: reply({ success: true, colors }) })
