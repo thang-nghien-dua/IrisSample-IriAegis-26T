@@ -274,8 +274,12 @@
 .portal-layout .ui-dialog.server-student-edit-dialog {
   display: flex;
   flex-direction: column;
-  width: min(640px, calc(100vw - 32px));
   overflow: hidden;
+}
+@media (min-width: 768px) {
+  .portal-layout .ui-dialog.server-student-edit-dialog {
+    width: min(640px, calc(100vw - 32px));
+  }
 }
 .portal-layout .server-student-edit-dialog .ui-dialog-heading,
 .portal-layout .server-student-edit-dialog .ui-dialog-footer {
