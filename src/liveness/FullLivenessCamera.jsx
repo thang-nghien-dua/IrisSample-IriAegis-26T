@@ -12,6 +12,7 @@ import { FRAME_QUALITY_LIMITS, sampleFrameQuality } from './frame-quality.js'
 import { EyeCalibration, LANDMARK_MODEL, readLandmarks } from './landmark-input.js'
 import { FLASH_LIMITS, FlashSampler, lockCamera, sampleBackground, sampleFaceCore } from './flash-challenge.js'
 import FaceGuide from './FaceGuide.jsx'
+import FlashSurround from './FlashSurround.jsx'
 import { isFaceInsideGuide } from './face-guide.js'
 import logo from '../assets/android/ic_app_logo.png'
 import { cameraDiagnosticsEnabled } from '../ui/development.js'
@@ -45,7 +46,7 @@ export const antiSpoofVerifier = ({ frame, bbox }, { signal }) => antiSpoof(fram
  */
 export default function FullLivenessCamera({ embedded = false, onCapture, verifier = antiSpoofVerifier, checkingLabel = 'Đang gửi ảnh cho dịch vụ xác thực', continuous = false, autoCapture = false, roundDelayMs = 2500 }) {
   const diagnostics = cameraDiagnosticsEnabled()
-  const videoRef = useRef(null), runtime = useRef({ epoch: 0 })
+  const videoRef = useRef(null), viewportRef = useRef(null), runtime = useRef({ epoch: 0 })
   const [status, setStatus] = useState({ state: 'idle', message: 'Sẵn sàng xác thực' })
   const [photo, setPhoto] = useState(null), [result, setResult] = useState(null), [error, setError] = useState('')
   const [flashColor, setFlashColor] = useState('off'), [flashColors, setFlashColors] = useState([]), [metrics, setMetrics] = useState(null), [cameraLock, setCameraLock] = useState(null)
@@ -486,7 +487,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
     {!embedded && <header className="topbar"><div className="brand"><span className="brand-icon"><img src={logo} alt="" /></span><span>IriAegis</span></div><a href="#/app">Mở quản lý</a></header>}
     <Container className="main">{!embedded && <div className="heading"><h1>Xác thực khuôn mặt</h1></div>}
       <section className="camera-card" aria-label="Kiểm tra liveness">
-        <div className={'viewport' + (photo ? ' has-photo' : '')}>
+        <div ref={viewportRef} className={'viewport' + (photo ? ' has-photo' : '')}>
           <video ref={videoRef} autoPlay muted playsInline disablePictureInPicture className={hasCamera ? 'visible' : ''} />
           {photo && <img src={photo} alt="Ảnh sau kiểm tra liveness" />}
           {!hasCamera && !photo && <div className="camera-placeholder"><Camera size={32} aria-hidden="true" /></div>}
@@ -495,7 +496,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         </div>
         <div className="card-bottom"><div className="detect-status" role="status" aria-live="polite"><Info size={18} aria-hidden="true" /><strong>{message}</strong></div>
           {error && <p className="error" role="alert">{errorMessage}</p>}
-          {!running && !photo && !status.byServer && <>{status.state === 'idle' && <p className="liveness-brightness-hint">Đảm bảo khuôn mặt đủ sáng khi xác thực.</p>}<label className="full-liveness-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý dùng ánh sáng nhiều màu và gửi ảnh để xác thực.</label></>}
+          {!running && !photo && !status.byServer && <>{status.state === 'idle' && <p className="liveness-brightness-hint">Đảm bảo khuôn mặt đủ sáng. Tăng độ sáng màn hình, đưa mặt gần và giữ yên khi màn hình nháy màu.</p>}<label className="full-liveness-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />Tôi đồng ý dùng ánh sáng nhiều màu và gửi ảnh để xác thực.</label></>}
           <div className="actions">{status.state === 'paused' && <button type="button" className="btn primary" onClick={() => runtime.current.rearm?.()}><RefreshCcw size={18}/> Quét tiếp</button>}{running ? <button type="button" className="btn secondary" onClick={() => { releaseResources(); setStatus({ state: 'idle', message: continuous ? 'Đã tắt camera' : 'Đã hủy xác thực' }); setPhoto(null); setResult(null); setError('') }}>{continuous ? 'Tắt camera' : 'Hủy xác thực'}</button> : !status.byServer && <button type="button" className={'btn ' + (status.state === 'real' && onCapture ? 'secondary' : 'primary')} disabled={!consent} onClick={start}>{status.state === 'idle' ? <Camera size={18}/> : <RefreshCcw size={18}/>} {continuous ? (status.state === 'idle' ? 'Bắt đầu điểm danh' : 'Mở lại camera') : status.state === 'idle' ? 'Bắt đầu xác thực' : 'Xác thực lại'}</button>}</div>
         </div>
         {/* Số đo ánh sáng chỉ có ích khi lỗi ở camera/flash; dừng do server thì ẩn. */}
@@ -516,6 +517,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
         {diagnostics && !embedded && <a className="passive-test-link" href="#/camera/passive">Thử riêng API phân loại ảnh</a>}
       </section>
     </Container>
+    {activeColor && <FlashSurround color={activeColor} viewportRef={viewportRef} />}
     {activeColor && <button type="button" className="liveness-flash-stop" onClick={() => fail('Đã dừng kiểm tra ánh sáng. Bạn có thể thử lại.')}>Dừng kiểm tra ánh sáng</button>}
   </div>
 }

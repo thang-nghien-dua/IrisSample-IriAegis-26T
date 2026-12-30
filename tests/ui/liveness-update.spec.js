@@ -64,6 +64,15 @@ test('group 4 update: perimeter stimulus has a transparent face opening and same
   expect(raster.perimeter).toEqual([...FLASH_COLORS.find(color => color.id === raster.color).rgb, 255])
   const bounds = await page.locator('.viewport').boundingBox()
   expect(raster.width).toBeCloseTo(bounds.width); expect(raster.height).toBeCloseTo(bounds.height)
+  // Màu phủ cả cửa sổ để đủ sáng trên laptop, không che khung camera.
+  const surround = page.locator('.liveness-flash-surround')
+  const cover = await surround.boundingBox(), screen = page.viewportSize()
+  expect(cover.width).toBeGreaterThanOrEqual(screen.width); expect(cover.height).toBeGreaterThanOrEqual(screen.height)
+  const hits = await surround.evaluate((element, box) => {
+    const path = element.querySelector('path'), inside = (x, y) => path.isPointInFill(new window.DOMPoint(x, y))
+    return { corner: inside(2, 2), camera: inside(box.x + box.width / 2, box.y + box.height / 2) }
+  }, bounds)
+  expect(hits).toEqual({ corner: true, camera: false })
   await page.screenshot({ path: info.outputPath('perimeter-flash.png') })
   await expect(page.getByRole('status')).toContainText('Đã hoàn tất kiểm tra')
 })
