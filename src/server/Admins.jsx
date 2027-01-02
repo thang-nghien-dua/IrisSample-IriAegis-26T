@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Button, Dialog, Field, Notice } from "../ui";
+import CameraApp from "../App.jsx";
 import { FaceCamera } from "../camera";
 import { useServer } from "./Session.jsx";
 import { useTask } from "./use-task.js";
 import { RequestError, ServerConfirm, Unavailable } from "./common.jsx";
 import { roleLabel, ROLE_OPTIONS } from "./labels.js";
 import { adminUpdateBody } from "./contract.js";
-import { PhotoField, ProfilePhoto } from "./ProfilePhoto.jsx";
+import { ProfilePhoto } from "./ProfilePhoto.jsx";
 import {
   adminFaceErrorMessage,
   phoneValue,
@@ -246,7 +247,7 @@ export function AdminFacePanel({ admin, onChanged, showPhoto = true }) {
                 setMode("register");
               }}
             >
-              {registered ? "Thay ảnh khuôn mặt" : "Đăng ký khuôn mặt"}
+              {registered ? "Thay khuôn mặt" : "Đăng ký khuôn mặt"}
             </Button>
             {registered && (
               <Button
@@ -279,73 +280,80 @@ export function AdminFacePanel({ admin, onChanged, showPhoto = true }) {
   );
 }
 
+/** Chỉ lưu ảnh của lượt vừa qua đủ 3 bước, không nhận ảnh chọn từ máy. Server không tự kiểm tra người thật. */
 function RegisterFace({ admin, onSaved, onClose }) {
   const { api } = useServer(),
     task = useTask();
-  const [photo, setPhoto] = useState(null),
-    [error, setError] = useState("");
+  // scan = { preview, frame }: ảnh xem trước (lật gương) và khung hình gốc gửi server.
+  const [scan, setScan] = useState(null);
+  const save = () =>
+    task.run(async (signal) => {
+      const body = new FormData();
+      body.set("photo", scan.frame, "face.jpg");
+      try {
+        await api.request(`${adminUrl(admin.admin_id)}/face`, {
+          method: "POST",
+          body,
+          signal,
+          timeout: FACE_TIMEOUT,
+        });
+      } catch (failure) {
+        if (signal.aborted) throw failure;
+        throw new Error(adminFaceErrorMessage(failure), { cause: failure });
+      }
+      onSaved();
+    });
   return (
     <Dialog
       open
-      title={
-        admin.has_face_embedding ? "Thay ảnh khuôn mặt" : "Đăng ký khuôn mặt"
-      }
+      title={admin.has_face_embedding ? "Thay khuôn mặt" : "Đăng ký khuôn mặt"}
       description={admin.full_name || admin.admin_id}
       className="server-student-edit-dialog"
       onClose={() => {
         if (!task.busy) onClose();
       }}
       footer={
-        <>
-          <Button variant="secondary" disabled={task.busy} onClick={onClose}>
-            Hủy
-          </Button>
-          <Button
-            disabled={!photo}
-            busy={task.busy}
-            onClick={() =>
-              task.run(async (signal) => {
-                setError("");
-                const body = new FormData();
-                body.set(
-                  "photo",
-                  photo,
-                  photo.type === "image/png" ? "face.png" : "face.jpg",
-                );
-                try {
-                  await api.request(`${adminUrl(admin.admin_id)}/face`, {
-                    method: "POST",
-                    body,
-                    signal,
-                    timeout: FACE_TIMEOUT,
-                  });
-                } catch (failure) {
-                  if (signal.aborted) throw failure;
-                  setError(adminFaceErrorMessage(failure));
-                  return;
-                }
-                onSaved();
-              })
-            }
-          >
-            Lưu khuôn mặt
-          </Button>
-        </>
+        scan && (
+          <>
+            <Button
+              variant="secondary"
+              disabled={task.busy}
+              onClick={() => {
+                task.setError("");
+                setScan(null);
+              }}
+            >
+              Quét lại
+            </Button>
+            <Button busy={task.busy} onClick={save}>
+              Lưu khuôn mặt
+            </Button>
+          </>
+        )
       }
     >
-      <PhotoField
-        api={api}
-        file={photo}
-        onChange={(next) => {
-          setPhoto(next);
-          setError("");
-        }}
-        error={error}
-        onError={setError}
-        url={`${adminUrl(admin.admin_id)}/photo`}
-        photoPath={admin.photo_path}
-        alt={`Ảnh khuôn mặt của ${admin.full_name || admin.admin_id}`}
-      />
+      {scan ? (
+        <div className="portal-form">
+          <RequestError error={task.error} />
+          <img
+            className="server-photo"
+            src={scan.preview}
+            alt="Ảnh khuôn mặt vừa quét"
+          />
+        </div>
+      ) : (
+        <div className="server-face-scan">
+          <p className="ui-hint">Chủ tài khoản phải trực tiếp quét mặt.</p>
+          <CameraApp
+            embedded
+            livenessRequired
+            autoCapture
+            onCapture={(preview, _evidence, { frame }) =>
+              setScan({ preview, frame })
+            }
+          />
+        </div>
+      )}
     </Dialog>
   );
 }
