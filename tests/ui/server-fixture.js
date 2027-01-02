@@ -96,7 +96,7 @@ export async function fixture(page) {
     if (path === '/students' && method === 'POST') {
       const row = { ...body }; delete row.checkin_password; delete row.subject_id
       state.students.unshift(row); if (body.subject_id) state.memberships.get(body.subject_id)?.add(body.student_id)
-      return reply(row, 201)
+      return reply(state.invitationStatus ? { status: 'created', student_id: row.student_id, student: row, invitation_status: state.invitationStatus } : row, 201)
     }
     const photoPath = path.match(/^\/students\/[^/]+\/photo$/)
     if (photoPath && method === 'GET' && state.photoError) return reply({ error: state.photoError.error }, state.photoError.status)

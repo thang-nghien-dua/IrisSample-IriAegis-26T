@@ -90,7 +90,7 @@ Với path trùng, công cụ giữ cả hai định nghĩa để kiểm tra. C�
 | `POST /auth/change-password` | planned | `current_password`, `new_password` | Hồ sơ / lần đăng nhập đầu — [source](src/server/Operations.jsx) |
 | `POST /auth/register` | planned | `email`, `password`, `full_name`, `admin_id`, `admin_code`, `phone`, `role` | Super Admin → tạo tài khoản, chọn vai trò — [source](src/server/Catalog.jsx) |
 | `GET /students` | Có định nghĩa trùng | `limit`, `offset`, `q`, `sort` | Danh sách, tìm kiếm, sắp xếp, phân trang — [source](src/server/Catalog.jsx) |
-| `POST /students` | Có định nghĩa trùng | `student_id`, `full_name`, `email`, `phone`, `checkin_password`, `subject_id` | Thêm sinh viên, có thể ghi danh ngay — [source](src/server/Catalog.jsx) |
+| `POST /students` | Có định nghĩa trùng | `student_id`, `full_name`, `email`, `phone`, `class_name`, `subject_id` | Thêm sinh viên, có thể ghi danh ngay. Web không gửi `checkin_password`; đọc `invitation_status` để báo email tài khoản đã gửi được chưa — [source](src/server/Catalog.jsx) |
 | `GET /students/{student_id}/photo` | planned | Không có body/query riêng | Tải ảnh qua Bearer token — [source](src/server/Catalog.jsx) |
 | `POST /students/{student_id}/photo` | planned | `file` | Chụp/chọn và upload JPEG/PNG — [source](src/server/Catalog.jsx) |
 | `GET /subjects` | planned | `limit`, `offset`, `q`, `sort`, `status`, `instructor_id` | Tìm, lọc `instructor_id`, sắp xếp, phân trang; không gửi `status` vì route Nhóm 1 hiện bỏ qua tham số này — [source](src/server/Catalog.jsx) |
