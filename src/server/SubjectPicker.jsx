@@ -20,9 +20,12 @@ export function SubjectPicker({ value, onChange, emptyLabel = 'Chọn môn học
   const current = known || (linked.data ? unwrap(linked.data, 'subject') : null)
   const selected = value ? current ? optionLabel(current) : value : ''
   useEffect(() => {
-    const timer = setTimeout(() => { setSearch((text || '').trim()); setOffset(0) }, 250)
+    // Từ khóa không đổi thì giữ nguyên trang đang tải, kể cả khi vừa mở mà cuộn ngay.
+    const next = (text || '').trim()
+    if (next === search) return
+    const timer = setTimeout(() => { setSearch(next); setOffset(0) }, 250)
     return () => clearTimeout(timer)
-  }, [text])
+  }, [text, search])
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()

@@ -1,6 +1,6 @@
 # Điểm danh bằng mã QR
 
-Server: Nhóm 1, `server/app/qr_routes.py`. Web: `src/server/QrAttendance.jsx` (giảng viên), `src/server/StudentPortal.jsx` và `QrScanner.jsx` (sinh viên), `src/server/qr.js` (đọc mã, câu báo lỗi).
+Server: Nhóm 1, `server/app/qr_routes.py`. Web: `src/server/QrAttendance.jsx` (giảng viên), `src/server/student/Checkin.jsx` và `QrScanner.jsx` (sinh viên), `src/server/qr.js` (đọc mã, câu báo lỗi).
 
 ## Mã QR chứa gì
 

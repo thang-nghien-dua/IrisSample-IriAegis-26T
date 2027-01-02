@@ -31,6 +31,20 @@ test('UX-001, 018, 033: một ô chọn môn vừa tìm vừa cuộn, khóa nút
   expect(state.violations).toEqual([])
 })
 
+test('UX-018: vừa mở danh sách môn đã cuộn ngay vẫn tải đủ trang kế', async ({ page }) => {
+  const state = await fixture(page); state.subjects.push(...subjects(40, null)); await login(page)
+  await page.goto('/#/app/attendance')
+  // Bấm và cuộn ngay trong trang để kịp trước 250ms chờ gõ của ô tìm.
+  await page.getByRole('button', { name: 'Chọn buổi học', exact: true }).evaluate(async button => {
+    const until = async find => { let found; while (!(found = find())) await new Promise(done => window.setTimeout(done, 2)); return found }
+    button.click(); (await until(() => document.querySelector('[role=combobox]'))).click()
+    await until(() => document.querySelectorAll('[role=option]').length === 25)
+    const list = document.querySelector('[role=listbox]'); list.scrollTop = list.scrollHeight
+  })
+  await page.waitForTimeout(400)
+  await expect(page.getByRole('option')).toHaveCount(41)
+})
+
 test('UX-019, 023: lọc đã/chưa ghi nhận trên cả lớp, báo cáo mở điểm danh đúng ngày', async ({ page }, info) => {
   const state = await fixture(page)
   state.checkins = ['SV002', 'SV030'].map((id, i) => ({ checkin_id: i + 1, student_id: id, subject_id: 'WEB301', checkin_date: '2026-11-17', checkin_time: '07:30:00' }))

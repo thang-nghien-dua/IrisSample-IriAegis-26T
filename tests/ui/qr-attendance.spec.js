@@ -73,8 +73,11 @@ test('QR sinh viên: mở từ camera điện thoại, đăng nhập, đủ 3 b�
   await studentLogin(page)
   await expect(page.getByRole('heading', { name: 'Quét khuôn mặt' })).toBeVisible()
   expect(page.url()).not.toContain('IRIQR1')
+  // Thanh trên của khung không che tiêu đề và thời gian còn lại.
+  const bar = await page.locator('.portal-appbar').boundingBox()
+  await expect.poll(async () => (await page.getByRole('heading', { name: 'Quét khuôn mặt' }).boundingBox()).y).toBeGreaterThanOrEqual(bar.y + bar.height)
   expect(state.writes.find(row => row.path === '/student/me/qr-scan').body).toEqual({ code: qrCode(100) })
-  await page.screenshot({ path: info.outputPath('qr-sinh-vien-quet-mat.png'), fullPage: true })
+  await page.screenshot({ path: info.outputPath('qr-sinh-vien-quet-mat.png') })
   await startFull(page); await completeActive(page, expect)
   await expect(page.getByText('Khuôn mặt không khớp với tài khoản. Còn 4 lần thử.')).toBeVisible({ timeout: 15000 })
   state.qrErrors = {}
