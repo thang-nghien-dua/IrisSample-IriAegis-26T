@@ -4,6 +4,7 @@ import { timeSlotLabel } from "./labels.js";
 import { SubjectCount } from "./SubjectCount.jsx";
 import { SubjectPicker } from "./SubjectPicker.jsx";
 import { LiveAttendance } from "./LiveAttendance.jsx";
+import { QrAttendance } from "./QrAttendance.jsx";
 import { useEffect, useRef, useState } from "react";
 import {
   Badge,
@@ -25,7 +26,7 @@ import { useAllPages, useResource, useStepFocus } from "./hooks.js";
 import { queryString, unwrap } from "./client.js";
 import { Pager, RequestError, ResourceState } from "./common.jsx";
 import SessionContext from "../ui/SessionContext.jsx";
-import { Camera, Info, Pencil } from "../ui/icons";
+import { Camera, Info, Pencil, QrCode } from "../ui/icons";
 
 // Tìm không phân biệt hoa thường và dấu tiếng Việt.
 const searchText = (value) =>
@@ -49,7 +50,8 @@ export function ServerAttendance({ params }) {
     [filter, setFilter] = useState("all"),
     [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(null),
-    [live, setLive] = useState(false),
+    // live: "face" (điểm danh trực tiếp) hoặc "qr" (mở mã QR cho lớp).
+    [live, setLive] = useState(""),
     [sessionOpen, setSessionOpen] = useState(false);
   const opener = useRef(null),
     workflowHash = useRef(""),
@@ -94,7 +96,7 @@ export function ServerAttendance({ params }) {
   function restoreList() {
     restoreFocus.current = "waiting";
     setSelected(null);
-    setLive(false);
+    setLive("");
     receipts.reload();
   }
   useEffect(() => {
@@ -121,7 +123,8 @@ export function ServerAttendance({ params }) {
       if (window.location.hash !== workflowHash.current) return;
       const entry = window.history.state?.aegisAttendance;
       if (entry) setSelected(entry);
-      else if (window.history.state?.aegisLive) setLive(true);
+      else if (window.history.state?.aegisLive)
+        setLive(window.history.state.aegisLive);
       else restoreList();
     };
     window.addEventListener("popstate", onPop);
@@ -142,11 +145,11 @@ export function ServerAttendance({ params }) {
     );
     setSelected(row);
   }
-  function openLive(event) {
+  function openLive(event, mode) {
     opener.current = event.currentTarget;
     workflowHash.current = window.location.hash;
-    window.history.pushState({ aegisLive: true }, "", window.location.href);
-    setLive(true);
+    window.history.pushState({ aegisLive: mode }, "", window.location.href);
+    setLive(mode);
   }
   function leave() {
     if (
@@ -158,7 +161,7 @@ export function ServerAttendance({ params }) {
   }
   return (
     <>
-      <div className="attendance-workspace" hidden={!!selected || live}>
+      <div className="attendance-workspace" hidden={!!selected || !!live}>
         <div ref={listHeading} tabIndex={-1}>
           <PageHeader title="Điểm danh" />
         </div>
@@ -203,28 +206,37 @@ export function ServerAttendance({ params }) {
         </SessionContext>
         {!sessionOpen && course ? (
           <>
-            <Button
-              className="attendance-live-button"
-              icon={Camera}
-              aria-describedby={
-                date !== today() ? "attendance-live-today" : undefined
-              }
-              disabled={
-                date !== today() ||
-                receipts.loading ||
-                !!receipts.error ||
-                !roster.length
-              }
-              onClick={openLive}
-            >
-              Điểm danh trực tiếp
-            </Button>
+            <div className="attendance-live-actions">
+              {[
+                ["face", "Điểm danh trực tiếp", Camera],
+                ["qr", "Mở mã QR", QrCode],
+              ].map(([mode, label, icon]) => (
+                <Button
+                  key={mode}
+                  className="attendance-live-button"
+                  variant={mode === "qr" ? "secondary" : "primary"}
+                  icon={icon}
+                  aria-describedby={
+                    date !== today() ? "attendance-live-today" : undefined
+                  }
+                  disabled={
+                    date !== today() ||
+                    receipts.loading ||
+                    !!receipts.error ||
+                    !roster.length
+                  }
+                  onClick={(event) => openLive(event, mode)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
             {date !== today() && (
               <small
                 id="attendance-live-today"
                 className="portal-block-muted attendance-live-hint"
               >
-                Điểm danh trực tiếp chỉ dùng cho hôm nay. Ngày khác dùng điểm
+                Điểm danh trực tiếp và mã QR chỉ dùng cho hôm nay. Ngày khác dùng điểm
                 danh từng người hoặc thủ công.
               </small>
             )}
@@ -378,7 +390,15 @@ export function ServerAttendance({ params }) {
           <EmptyState title="Chọn môn để điểm danh" />
         ) : null}
       </div>
-      {live && (
+      {live === "qr" && (
+        <QrAttendance
+          course={course}
+          subjectName={subjectName}
+          schedule={timeSlotLabel(subjectRow?.time_slot)}
+          onBack={leave}
+        />
+      )}
+      {live === "face" && (
         <LiveAttendance
           course={course}
           date={date}

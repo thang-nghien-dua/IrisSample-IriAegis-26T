@@ -56,6 +56,8 @@ export default function ServerAuth({ page = 'login' }) {
         await api.request('/auth/reset-password', { method: 'POST', public: true, signal, body: resetBody(email.trim(), token.trim(), password, repeat) }); setSent(true); setPassword(''); setRepeat(''); return
       }
       const next = await login(email.trim(), password, signal)
+      // Sinh viên giữ nguyên địa chỉ: nếu vừa mở từ mã QR thì mã còn nằm trong đó.
+      if (next?.student) return
       if (next) { setPassword(''); setPending(next); return }
       window.location.hash = '/app/home'
     })
@@ -63,12 +65,12 @@ export default function ServerAuth({ page = 'login' }) {
   return <div className="aegis-ui portal-auth"><main className="portal-auth-main"><div className="portal-auth-form">
     <a className="portal-auth-brand" href="#/app/login"><img src={logo} alt="" />IriAegis</a>
     {pending ? <FaceLogin pending={pending} onRestart={message => { setPending(null); task.setError(message) }} /> : <>
-    <p className="portal-auth-tagline">Hệ thống quản lý lớp học và điểm danh</p>
+    <p className="portal-auth-tagline">{page === 'qr' ? 'Đăng nhập tài khoản sinh viên để điểm danh' : 'Hệ thống quản lý lớp học và điểm danh'}</p>
     <h1>{forgot ? 'Quên mật khẩu' : reset ? 'Đặt lại mật khẩu' : 'Đăng nhập'}</h1>
     <RequestError error={task.error || sessionError} />
     {sent && <Notice tone="success">{forgot ? `Nếu email tồn tại, mã đặt lại đã được gửi. Mã có hiệu lực ${expires} giây.` : 'Đã cập nhật mật khẩu. Bạn có thể đăng nhập lại.'}</Notice>}
     <form className="portal-form" onSubmit={submit}>
-      <Field label={forgot || reset ? 'Email' : 'Email hoặc mã tài khoản'} type={forgot || reset ? 'email' : 'text'} autoComplete="username" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} required />
+      <Field label={forgot || reset || page === 'qr' ? 'Email' : 'Email hoặc mã tài khoản'} type={forgot || reset ? 'email' : 'text'} autoComplete="username" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} required />
       {reset && <Field label="Mã đặt lại từ email" value={token} onChange={e => setToken(e.target.value)} required />}
       {!forgot && <Field label={reset ? 'Mật khẩu mới' : 'Mật khẩu'} type="password" autoComplete={reset ? 'new-password' : 'current-password'} minLength={reset ? 6 : undefined} hint={reset ? 'Tối thiểu 6 ký tự' : undefined} value={password} onChange={e => setPassword(e.target.value)} required />}
       {reset && <Field label="Nhập lại mật khẩu" type="password" autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required />}

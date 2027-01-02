@@ -451,25 +451,22 @@ test('server: báo cáo tự cập nhật lượt và dừng khi rời tab', asy
   expect(requests).toBe(before)
 })
 
-test('server: tài khoản sinh viên bị chặn khi đăng nhập và khi khôi phục phiên', async ({ page }) => {
-  await fixture(page)
-  const student = { student_id: 'SV001', email: 'sv1@test.local', status: 'ACTIVE' }
-  const message = page.getByText('Tài khoản sinh viên không dùng được trên web này. Vui lòng đăng nhập bằng ứng dụng điện thoại.', { exact: true })
-  const session = () => page.evaluate(() => window.sessionStorage.getItem('aegis.server-session'))
-  await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { access_token: 'student', refresh_token: 'refresh', token_type: 'Bearer', expires_in: 3600, student } }))
-  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { student } }))
+test('server: tài khoản sinh viên chỉ thấy màn điểm danh QR, không vào được màn quản lý', async ({ page }) => {
+  const state = await fixture(page)
+  state.student = { student_id: 'SV001', full_name: 'Sinh viên kiểm thử 01', email: 'sv1@test.local', role: 'STUDENT' }
   await page.goto('/#/app/login')
   await page.getByLabel('Email', { exact: false }).fill('sv1@test.local'); await page.getByLabel(/^Mật khẩu/).fill('matkhau')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await expect(message).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Môn học phụ trách' })).toHaveCount(0)
-  expect(await session()).toBeNull()
-  // Phiên sinh viên còn lưu từ bản web cũ cũng phải bị xóa khi tải lại trang.
-  await page.evaluate(() => window.sessionStorage.setItem('aegis.server-session', JSON.stringify({ access_token: 'student', refresh_token: 'refresh' })))
-  await page.reload()
-  await expect(message).toBeVisible()
+  const heading = page.getByRole('heading', { name: 'Điểm danh bằng mã QR' })
+  await expect(heading).toBeVisible()
+  for (const route of ['students', 'admins', 'backups', 'home']) {
+    await page.evaluate(value => { window.location.hash = `/app/${value}` }, route)
+    await expect(heading).toBeVisible()
+    await expect(page.getByRole('navigation')).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible()
-  expect(await session()).toBeNull()
+  expect(await page.evaluate(() => [window.localStorage.getItem('aegis.student-session'), window.sessionStorage.getItem('aegis.server-session')])).toEqual([null, null])
 })
 
 test('server: báo cáo theo ngày và CSV vẫn giữ lượt của sinh viên đã hủy ghi danh', async ({ page }, info) => {

@@ -21,6 +21,10 @@ Ngày cập nhật: **02/12/2026**. Nguồn chính: `openapi.yml` trong reposito
 - Xác thực khuôn mặt Admin chỉ so khớp ảnh, chưa qua liveness.
 - `tests/ui/server-contract.spec.js` đang hỏng từ trước đợt này (còn theo giao diện cũ), nên không dùng làm bằng chứng cho 50 operation.
 
+## 0b. Cập nhật 02/01/2027: điểm danh QR
+
+Đối chiếu với `main` của Nhóm 1, commit `f1dd578`. Thêm 5 operation vào `openapi.yml`: ba API `/attendance/qr/sessions*` cho giảng viên, `/student/me/qr-scan` và `/student/me/qr-checkin` cho sinh viên. Tài khoản sinh viên đăng nhập web chỉ thấy màn điểm danh QR. Cơ chế: [docs/diem-danh-qr.md](docs/diem-danh-qr.md).
+
 ## 1. Kết quả
 
 - Có **38 operation dành cho Web**: một operation là một cặp HTTP method + URL, không phải một màn hình.

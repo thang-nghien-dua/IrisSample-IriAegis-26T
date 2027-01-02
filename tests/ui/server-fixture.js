@@ -9,6 +9,7 @@ export const actor = { admin_id: 'ADM1', full_name: 'Lê Huy Hoàng', email: 'ho
 export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgaPj/HwAEggJ/59habAAAAABJRU5ErkJggg==', 'base64')
 // Có số 1.0 và xuống dòng: chỉ giữ nguyên khi Web tải file mà không đọc rồi ghi lại JSON.
 export const BACKUP_FILE = '{\n  "format_version": "1.0",\n  "created_at": "2026-12-22T13:15:00Z",\n  "tables": { "students": [{ "face_embedding": [1.0] }] }\n}'
+export const qrCode = window => `IRIQR1.${'a'.repeat(32)}.${window}.${'b'.repeat(64)}`
 export async function fixture(page) {
   await page.addInitScript(() => { localStorage.setItem('aegis.api-base', window.location.origin + '/api/v1') })
   const state = { actor: { ...actor }, writes: [], seen: new Set(), violations: [], checkins: [], failAttendance: false, finishJobs: true, jobResult: null, expireNext: false,
@@ -17,6 +18,7 @@ export async function fixture(page) {
     admins: [{ ...actor }], backups: [], restored: [], faceVerify: null, identify: [], identifyTurn: 0, audits: [], recipients: [{ email_id: 1, subject_id: 'WEB301', email_address: 'daotao@test.local', recipient_name: 'Phòng đào tạo', is_selected: true }], memberships: new Map() }
   state.memberships.set('WEB301', new Set(state.students.map(row => row.student_id)))
   state.faceLogin = []; state.faceLoginTokens = []
+  Object.assign(state, { student: null, qrErrors: {}, qrWindow: 100, qrAlready: false })
   await page.route('**/api/v1/**', async route => {
     // Group 4 uses the same version suffix under an independent proxy prefix.
     if (new URL(route.request().url()).pathname.startsWith('/liveness-api/')) return route.fallback()
@@ -49,8 +51,11 @@ export async function fixture(page) {
       if (next) { const { status = 422, ...error } = next; return reply({ error }, status) }
       return reply({ verified: true, matched: true, status: 'MATCHED', score: .91, threshold: .4, access_token: 'access-test', refresh_token: 'refresh-test', token_type: 'Bearer', expires_in: 3600, admin: state.actor })
     }
+    // state.student: tài khoản vừa đăng nhập là sinh viên, server trả `student` thay cho `admin`.
+    if (path === '/auth/login' && state.student) return reply({ access_token: 'student-access', refresh_token: 'student-refresh', token_type: 'Bearer', expires_in: 3600, student: state.student })
     if (path === '/auth/login') return reply({ access_token: 'access-test', refresh_token: 'refresh-test', admin: state.actor })
     if (path === '/auth/refresh') { state.expired = false; return reply({ access_token: 'access-renewed', token_type: 'Bearer', expires_in: 3600 }) }
+    if (path === '/auth/me' && state.student) return reply({ student: state.student })
     if (path === '/auth/me') return reply({ admin: state.actor })
     if (path === '/auth/logout') return reply({ message: 'Đăng xuất thành công' })
     if (path === '/auth/forgot-password') return reply({ message: 'Nếu email tồn tại, mã đã gửi.', expires_in: 120 })
@@ -72,6 +77,17 @@ export async function fixture(page) {
       if (method === 'POST') { members.add(body.student_id); return reply({ ...body, subject_id: id }, 201) }
       if (method === 'DELETE') { members.delete(decodeURIComponent(memberPath[2])); return route.fulfill({ status: 204 }) }
     }
+    // Điểm danh QR: state.qrErrors[path] là một lỗi { code, message, details, status }, giữ nguyên tới khi test xóa. Mã đổi sau mỗi lần tải.
+    const qrError = Object.entries(state.qrErrors).find(([key]) => path.startsWith(key))?.[1]
+    if (qrError) { const { status, ...error } = qrError; return reply({ error }, status) }
+    if (path === '/attendance/qr/sessions' || (/^\/attendance\/qr\/sessions\/[^/]+$/.test(path) && method === 'GET')) {
+      const recent = state.checkins.slice(-5).reverse().map(row => ({ student_id: row.student_id, full_name: state.students.find(item => item.student_id === row.student_id).full_name, checkin_time: row.checkin_time }))
+      return reply({ qr_session_id: 'a'.repeat(32), subject_id: 'WEB301', subject_name: state.subjects[0].subject_name, code: qrCode(++state.qrWindow), refresh_in: 1, rotate_seconds: 15,
+        expires_at: '2026-12-30T01:15:00Z', checked_in: state.checkins.length, enrolled: state.students.length, recent }, method === 'POST' ? 201 : 200)
+    }
+    if (/^\/attendance\/qr\/sessions\/[^/]+\/close$/.test(path)) return reply({ closed: true })
+    if (path === '/student/me/qr-scan') return reply({ ticket: 'f'.repeat(64), ticket_seconds: 120, subject_id: 'WEB301', subject_name: state.subjects[0].subject_name, already_checked_in: state.qrAlready })
+    if (path === '/student/me/qr-checkin') return reply({ status: 'created', subject_id: 'WEB301', subject_name: state.subjects[0].subject_name, checkin_date: '2026-12-30', checkin_time: '08:05:00' }, 201)
     if (path === '/audit-events') {
       const rows = state.audits.filter(row => ['action', 'result', 'actor_id'].every(key => !url.searchParams.get(key) || row[key] === url.searchParams.get(key)))
       return reply(pageData(rows))

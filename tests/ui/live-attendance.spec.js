@@ -157,7 +157,7 @@ test('trực tiếp: chỉ dùng cho hôm nay, ngày khác khóa nút và nói l
   await fixture(page); await login(page)
   await page.goto('/#/app/attendance?course=WEB301&date=2026-01-05')
   await expect(page.getByRole('button', { name: 'Điểm danh trực tiếp', exact: true })).toBeDisabled()
-  await expect(page.getByText('Điểm danh trực tiếp chỉ dùng cho hôm nay', { exact: false })).toBeVisible()
+  await expect(page.getByText('Điểm danh trực tiếp và mã QR chỉ dùng cho hôm nay', { exact: false })).toBeVisible()
 })
 
 test('trực tiếp: lượt không đạt báo lý do, camera vẫn mở rồi tự cho thử lại', async ({ page }) => {
