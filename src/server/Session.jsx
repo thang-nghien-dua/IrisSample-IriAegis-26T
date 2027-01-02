@@ -5,26 +5,34 @@ import { loginBody } from './contract.js'
 import { FACE_LOGIN_PATH, FACE_LOGIN_TIMEOUT, NO_FACE_ENROLLED_MESSAGE, readFaceLogin } from './face-login.js'
 
 const Context = createContext(null)
-function readTokens() { try { return JSON.parse(sessionStorage.getItem('aegis.server-session') || 'null') } catch { return null } }
-// /auth/login và /auth/me của Nhóm 1 dùng chung cho sinh viên (trả `student` thay cho `admin`); web chỉ dành cho giảng viên và quản trị.
-const STUDENT_MESSAGE = 'Tài khoản sinh viên không dùng được trên web này. Vui lòng đăng nhập bằng ứng dụng điện thoại.'
+const SESSION_KEY = 'aegis.server-session', STUDENT_SESSION_KEY = 'aegis.student-session'
+// Phiên sinh viên để ở localStorage: camera điện thoại mở mỗi mã QR trong một tab mới, sessionStorage thì lần nào cũng phải đăng nhập lại
+// và mã 15 giây sẽ hết hạn. Phiên giảng viên vẫn chỉ sống trong một tab.
+function readTokens() { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(STUDENT_SESSION_KEY) || 'null') } catch { return null } }
 export const useServer = () => useContext(Context)
 export function ServerProvider({ children }) {
-  const tokens = useRef(readTokens()), [actor, setActor] = useState(null), [baseURL, setBase] = useState(readBaseURL)
+  const tokens = useRef(readTokens()), [actor, setActor] = useState(null), [student, setStudent] = useState(null), [baseURL, setBase] = useState(readBaseURL)
   const [restoring, setRestoring] = useState(!!tokens.current), [sessionError, setSessionError] = useState('')
   function setTokens(value) {
     tokens.current = value
-    try { value ? sessionStorage.setItem('aegis.server-session', JSON.stringify(value)) : sessionStorage.removeItem('aegis.server-session') } catch { /* Memory session remains usable. */ }
+    try {
+      sessionStorage.removeItem(SESSION_KEY)
+      if (value?.student) localStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(value))
+      else if (value) sessionStorage.setItem(SESSION_KEY, JSON.stringify(value))
+      else localStorage.removeItem(STUDENT_SESSION_KEY)
+    } catch { /* Memory session remains usable. */ }
   }
   const api = useMemo(() => createApiClient({ baseURL, getTokens: () => tokens.current, setTokens,
-    onExpired: () => { setActor(null); setSessionError('Phiên đã hết hạn. Vui lòng đăng nhập lại.') } }), [baseURL])
+    onExpired: () => { setActor(null); setStudent(null); setSessionError('Phiên đã hết hạn. Vui lòng đăng nhập lại.') } }), [baseURL])
   useEffect(() => {
     if (!tokens.current) return
     const controller = new AbortController()
     api.request('/auth/me', { signal: controller.signal }).then(data => {
       if (controller.signal.aborted) return
-      if (data.student) { setTokens(null); setSessionError(STUDENT_MESSAGE); return }
-      setActor(unwrap(data, 'admin')); setSessionError('')
+      // /auth/login và /auth/me của Nhóm 1 dùng chung cho sinh viên: trả `student` thay cho `admin`.
+      if (data.student) setStudent(data.student)
+      else setActor(unwrap(data, 'admin'))
+      setSessionError('')
     }).catch(error => { if (!controller.signal.aborted) setSessionError(error.message) }).finally(() => { if (!controller.signal.aborted) setRestoring(false) })
     return () => controller.abort()
   }, [api])
@@ -32,7 +40,6 @@ export function ServerProvider({ children }) {
     let result
     try { result = await api.request('/auth/login', { method: 'POST', public: true, signal, body: loginBody(identifier, password) }) }
     catch (error) { throw error.code === 'FACE_NOT_REGISTERED' ? new Error(NO_FACE_ENROLLED_MESSAGE, { cause: error }) : error }
-    if (result.student) throw new Error(STUDENT_MESSAGE)
     // Bỏ phiên cũ còn sót: chưa quét đúng mặt thì tải lại trang cũng không vào được.
     setTokens(null); setSessionError('')
     if (result.requires_face_verification) {
@@ -40,6 +47,12 @@ export function ServerProvider({ children }) {
       return { faceToken: result.face_verify_token, account: result.admin || {} }
     }
     if (!result.access_token || !result.refresh_token) throw new Error('Phản hồi đăng nhập thiếu token.')
+    if (result.student) {
+      // Sinh viên chỉ vào được màn điểm danh QR (StudentPortal), không thấy màn quản lý.
+      setTokens({ access_token: result.access_token, refresh_token: result.refresh_token, student: true })
+      setStudent(result.student)
+      return { student: true }
+    }
     const account = result.admin || unwrap(await api.requestWithToken('/auth/me', { token: result.access_token, signal }), 'admin')
     // Server cấp token ngay cho giảng viên chưa đăng ký khuôn mặt, nên web phải tự chặn. Super Admin chỉ cần mật khẩu.
     if (account.role !== 'SUPER_ADMIN') throw new Error(NO_FACE_ENROLLED_MESSAGE)
@@ -59,7 +72,7 @@ export function ServerProvider({ children }) {
     openSession(result, account)
   }
   async function refreshActor() { setActor(unwrap(await api.request('/auth/me'), 'admin')) }
-  function clearSession() { setTokens(null); setActor(null); setSessionError(''); window.location.hash = '/app/login' }
+  function clearSession() { setTokens(null); setActor(null); setStudent(null); setSessionError(''); window.location.hash = '/app/login' }
   async function logout(signal) {
     await api.request('/auth/logout', { method: 'POST', signal, body: { refresh_token: tokens.current?.refresh_token } })
     clearSession()
@@ -68,5 +81,5 @@ export function ServerProvider({ children }) {
     const next = normalizeBaseURL(value)
     localStorage.setItem('aegis.api-base', next); clearSession(); setBase(next)
   }
-  return <Context.Provider value={{ api, baseURL, configure, actor, restoring, sessionError, login, verifyFaceLogin, logout, clearSession, refreshActor }}>{children}</Context.Provider>
+  return <Context.Provider value={{ api, baseURL, configure, actor, student, restoring, sessionError, login, verifyFaceLogin, logout, clearSession, refreshActor }}>{children}</Context.Provider>
 }

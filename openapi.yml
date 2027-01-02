@@ -109,6 +109,64 @@ components:
         model:
           type: string
           enum: [mbf, r50]
+    QrSession:
+      type: object
+      required: [qr_session_id, subject_id, subject_name, code, refresh_in, rotate_seconds, expires_at, checked_in, enrolled, recent]
+      properties:
+        qr_session_id: {type: string}
+        subject_id: {type: string}
+        subject_name: {type: string}
+        code:
+          type: string
+          description: Mã IRIQR1 gồm mã phiên, số chu kỳ 15 giây và chữ ký HMAC-SHA256. Hiển thị nguyên chuỗi dưới dạng QR.
+        refresh_in:
+          type: integer
+          description: Số giây còn lại trước khi cần tải lại mã.
+        rotate_seconds: {type: integer, enum: [15]}
+        expires_at:
+          type: string
+          format: date-time
+          description: Thời điểm phiên hết hạn theo UTC.
+        checked_in: {type: integer, minimum: 0}
+        enrolled: {type: integer, minimum: 0}
+        recent:
+          type: array
+          maxItems: 5
+          description: Các lượt điểm danh mới nhất, xếp từ mới đến cũ.
+          items:
+            type: object
+            required: [student_id, full_name, checkin_time]
+            properties:
+              student_id: {type: string}
+              full_name: {type: string}
+              checkin_time: {type: string, example: '18:30:00'}
+    QrTicket:
+      type: object
+      required: [ticket, ticket_seconds, subject_id, subject_name, already_checked_in]
+      properties:
+        ticket:
+          type: string
+          description: Chỉ có hiệu lực với sinh viên đã quét mã và phiên QR đang mở.
+        ticket_seconds: {type: integer, enum: [120]}
+        subject_id: {type: string}
+        subject_name: {type: string}
+        already_checked_in: {type: boolean}
+    QrCheckin:
+      type: object
+      required: [status, subject_id, subject_name, checkin_date, checkin_time]
+      properties:
+        status: {type: string, enum: [created, already_exists]}
+        subject_id: {type: string}
+        subject_name: {type: string}
+        checkin_date:
+          type: string
+          format: date
+          description: Ngày bắt đầu ca học theo lịch (YYYY-MM-DD), kể cả khi điểm danh sau nửa đêm trong ca qua ngày.
+          example: '2026-12-01'
+        checkin_time:
+          type: string
+          description: Giờ điểm danh thực tế theo giờ Việt Nam (HH:MM:SS).
+          example: '00:05:00'
     ErrorResponse:
       type: object
       required:
@@ -871,6 +929,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EmailRecipientRecord'
+  headers:
+    QrCacheControl:
+      schema: {type: string, enum: [no-store]}
   parameters:
     Limit:
       name: limit
@@ -901,6 +962,36 @@ components:
       schema:
         type: string
   responses:
+    QrUnauthorized:
+      description: MISSING_TOKEN hoặc INVALID_TOKEN
+      headers:
+        Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    QrForbidden:
+      description: FORBIDDEN
+      headers:
+        Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    QrUnavailable:
+      description: Không thể xác thực hoặc Redis không khả dụng. Máy chủ từ chối yêu cầu.
+      headers:
+        Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+    QrTooManyAttempts:
+      description: TOO_MANY_ATTEMPTS sau năm lần xác thực khuôn mặt thất bại trong cùng phiên QR.
+      headers:
+        Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
     Unauthorized:
       description: Thiếu hoặc sai token (`MISSING_TOKEN`, `INVALID_TOKEN`, token hết hạn)
       content:
@@ -3575,6 +3666,304 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
       x-status: implemented
+  /attendance/qr/sessions:
+    post:
+      tags: [QR Attendance]
+      summary: Mở phiên QR cho môn học
+      description: |
+        Dành cho giảng viên phụ trách môn hoặc SUPER_ADMIN. Nếu cùng người mở và cùng môn đã có phiên đang mở, máy chủ trả lại phiên đó.
+        Phiên kéo dài tối đa 30 phút và kết thúc chậm nhất khi hết khung điểm danh.
+        Máy chủ dùng giờ Việt Nam, đúng thứ và học kỳ, kể cả ca qua nửa đêm.
+        Chỉ cho phép từ lúc bắt đầu đến hết 15 phút đầu hoặc sau giờ kết thúc đến hết 15 phút tiếp theo.
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      servers:
+      - url: /api/v1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject_id]
+              properties:
+                subject_id: {type: string}
+      responses:
+        '201':
+          description: Phiên mới hoặc phiên đang mở
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrSession'
+        '400':
+          description: INVALID_SUBJECT
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/QrUnauthorized'
+        '403':
+          $ref: '#/components/responses/QrForbidden'
+        '404':
+          description: SUBJECT_NOT_FOUND
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NOT_CLASS_TIME nếu thiếu lịch, lịch không hợp lệ hoặc ngoài khung điểm danh.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/QrUnavailable'
+  /attendance/qr/sessions/{id}:
+    get:
+      tags: [QR Attendance]
+      summary: Lấy mã QR hiện tại và các lượt điểm danh gần nhất
+      description: |
+        Dành cho giảng viên phụ trách môn hoặc SUPER_ADMIN. Gọi lại sau refresh_in giây.
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      servers:
+      - url: /api/v1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Giá trị qr_session_id khi mở phiên.
+        schema: {type: string}
+      responses:
+        '200':
+          description: Phiên đang mở
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrSession'
+        '401':
+          $ref: '#/components/responses/QrUnauthorized'
+        '403':
+          $ref: '#/components/responses/QrForbidden'
+        '404':
+          description: QR_CLOSED
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NOT_CLASS_TIME
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/QrUnavailable'
+  /attendance/qr/sessions/{id}/close:
+    post:
+      tags: [QR Attendance]
+      summary: Đóng phiên QR
+      description: |
+        Dành cho giảng viên phụ trách môn hoặc SUPER_ADMIN. Đóng phiên làm mất hiệu lực mọi ticket của phiên. Gọi lại vẫn thành công.
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      servers:
+      - url: /api/v1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Giá trị qr_session_id khi mở phiên.
+        schema: {type: string}
+      responses:
+        '200':
+          description: Đã đóng phiên
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [closed]
+                properties:
+                  closed: {type: boolean, enum: [true]}
+        '401':
+          $ref: '#/components/responses/QrUnauthorized'
+        '403':
+          $ref: '#/components/responses/QrForbidden'
+        '503':
+          $ref: '#/components/responses/QrUnavailable'
+  /student/me/qr-scan:
+    post:
+      tags: [QR Attendance]
+      summary: Quét mã QR để nhận ticket
+      description: |
+        Chỉ STUDENT. Máy chủ xác định sinh viên từ token và chấp nhận mã của chu kỳ hiện tại hoặc ngay trước đó.
+        Sinh viên phải đăng ký môn và có mẫu khuôn mặt R50. Quét mã chưa ghi nhận điểm danh.
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      servers:
+      - url: /api/v1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        '200':
+          description: Ticket có hiệu lực tối đa 120 giây
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrTicket'
+        '400':
+          description: QR_INVALID
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/QrUnauthorized'
+        '403':
+          description: FORBIDDEN hoặc NOT_ENROLLED
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NOT_CLASS_TIME hoặc FACE_NOT_REGISTERED
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '410':
+          description: QR_EXPIRED
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/QrTooManyAttempts'
+        '503':
+          $ref: '#/components/responses/QrUnavailable'
+  /student/me/qr-checkin:
+    post:
+      tags: [QR Attendance]
+      summary: Xác thực khuôn mặt và ghi nhận điểm danh
+      description: |
+        Chỉ STUDENT. Gửi multipart/form-data gồm ticket của chính sinh viên và ảnh image (JPEG/PNG tối đa 5 MiB).
+        Máy chủ gọi Face-service R50 từ ảnh, kiểm tra chất lượng, xác thực 1:1 cùng model. Không chấp nhận JSON chỉ có vector; không trả vector hay điểm tương đồng.
+        Khi khuôn mặt không khớp, có thể thử lại với ticket cũ còn hạn. Tối đa năm lần sai mỗi sinh viên trong một phiên.
+        Mỗi sinh viên chỉ có một bản ghi cho mỗi môn trong ngày. Bản ghi đã bị xóa mềm sẽ không được tạo lại.
+      x-status: implemented
+      security:
+      - BearerAuth: []
+      servers:
+      - url: /api/v1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [ticket, image]
+              properties:
+                ticket: {type: string}
+                image: {type: string, format: binary, description: JPEG hoặc PNG tối đa 5 MiB}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Đã điểm danh, status là already_exists, kể cả khi gửi lại ticket đã dùng thành công.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrCheckin'
+        '201':
+          description: Đã tạo bản ghi, status là created.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrCheckin'
+        '401':
+          $ref: '#/components/responses/QrUnauthorized'
+        '403':
+          description: FORBIDDEN hoặc NOT_ENROLLED
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: FACE_NOT_REGISTERED, NOT_CLASS_TIME hoặc CHECKIN_CANCELLED
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '410':
+          description: TICKET_EXPIRED
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: INVALID_FACE, FACE_NOT_MATCHED, FACE_NOT_DETECTED, MULTIPLE_FACES, FACE_QUALITY_FAILED (details.reason). Khi không khớp, error.details.attempts_left cho biết số lần còn lại.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: FACE_NOT_MATCHED
+                  message: Khuôn mặt không khớp.
+                  details: {attempts_left: 4}
+        '429':
+          $ref: '#/components/responses/QrTooManyAttempts'
+        '503':
+          $ref: '#/components/responses/QrUnavailable'
   /audit-events:
     get:
       tags:
