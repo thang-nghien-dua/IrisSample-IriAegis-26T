@@ -37,6 +37,7 @@ import {
 import { SubjectCount } from "./SubjectCount.jsx";
 import { entityBody, legacySource, sortValue } from "./contract.js";
 import { SubjectPicker } from "./SubjectPicker.jsx";
+import { InstructorPicker } from "./InstructorPicker.jsx";
 import {
   normalizeTimeSlot,
   phoneValue,
@@ -84,7 +85,7 @@ const fields = {
   courses: [
     ["subject_id", "Mã môn học", "text", true],
     ["subject_name", "Tên môn học", "text", true],
-    ["instructor_id", "Mã giảng viên phụ trách", "text"],
+    ["instructor_id", "Giảng viên phụ trách", "instructor"],
     ["subject_status", "Trạng thái môn", "select"],
     ["credits", "Số tín chỉ", "number"],
     ["description", "Mô tả", "textarea"],
@@ -199,10 +200,6 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
       entity === "courses" &&
       actor.role === "SUPER_ADMIN" &&
       instructorId !== (row?.instructor_id || "");
-    // Server Nhóm 1 chưa hỗ trợ bỏ trống giảng viên của môn đã phân công.
-    if (checksInstructor && editing && !instructorId)
-      errors.instructor_id =
-        "Không thể bỏ trống giảng viên đã phân công. Hãy nhập mã giảng viên khác.";
     setInvalid(errors);
     if (Object.keys(errors).length) {
       reject(errors);
@@ -229,7 +226,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
           if (error.status !== 404) throw error;
           reject({
             instructor_id:
-              "Mã giảng viên không tồn tại. Vui lòng kiểm tra lại.",
+              "Tài khoản giảng viên này không còn tồn tại. Hãy chọn người khác.",
           });
           return;
         }
@@ -370,6 +367,19 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
             {entity === "courses" && FIELD_GROUPS[key] && (
               <h3 className="server-form-group">{FIELD_GROUPS[key]}</h3>
             )}
+            {type === "instructor" ? (
+              <InstructorPicker
+                label={label}
+                value={values[key]}
+                // Server Nhóm 1 chưa hỗ trợ bỏ trống giảng viên của môn đã phân công.
+                clearable={!row?.instructor_id}
+                error={invalid[key] || undefined}
+                onChange={(next) => {
+                  setValues({ ...values, [key]: next });
+                  if (invalid[key]) setInvalid({ ...invalid, [key]: "" });
+                }}
+              />
+            ) : (
             <Field
               label={label}
               {...(type === "select"
@@ -419,6 +429,7 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                         : undefined
               }
             />
+            )}
             </Fragment>
           ))}
         {entity === "admins" && !legacySource && (
