@@ -1387,8 +1387,18 @@
   width: 100%;
   margin-top: 16px;
 }
-.aegis-ui .student-account {
-  margin-top: 24px;
-  padding-top: 12px;
-  border-top: 1px solid var(--ui-border);
+.aegis-ui .student-checkin {
+  max-width: 480px;
+  margin-inline: auto;
+}
+.aegis-ui .student-checkin-name {
+  margin: 4px 0 16px;
+  color: var(--ui-muted);
+}
+.portal-layout .student-checkin h1 {
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 650;
+  /* Thanh trên luôn dính, chừa chỗ để không che tiêu đề khi cuộn tới. */
+  scroll-margin-top: 80px;
 }

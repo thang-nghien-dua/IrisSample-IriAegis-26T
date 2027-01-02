@@ -1,7 +1,7 @@
 import { normalizeTimeSlot, parseSemesterDate, SUBJECT_STATUSES } from './validation.js'
 
 // Chỉ đổi chữ hiển thị. Mã vai trò, trạng thái và chuỗi lịch gửi server giữ nguyên.
-export const ROLE_LABELS = { SUPER_ADMIN: 'Quản trị hệ thống', ADMIN: 'Giảng viên' }
+export const ROLE_LABELS = { SUPER_ADMIN: 'Quản trị hệ thống', ADMIN: 'Giảng viên', STUDENT: 'Sinh viên' }
 export const roleLabel = role => ROLE_LABELS[role] || role || 'Chưa cập nhật'
 export const ROLE_OPTIONS = [
   { value: 'ADMIN', label: ROLE_LABELS.ADMIN },

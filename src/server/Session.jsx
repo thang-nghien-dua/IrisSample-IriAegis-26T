@@ -48,7 +48,7 @@ export function ServerProvider({ children }) {
     }
     if (!result.access_token || !result.refresh_token) throw new Error('Phản hồi đăng nhập thiếu token.')
     if (result.student) {
-      // Sinh viên chỉ vào được màn điểm danh QR (StudentPortal), không thấy màn quản lý.
+      // Sinh viên chỉ vào được khung riêng (StudentPortal), không thấy màn quản lý.
       setTokens({ access_token: result.access_token, refresh_token: result.refresh_token, student: true })
       setStudent(result.student)
       return { student: true }

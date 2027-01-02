@@ -451,7 +451,7 @@ test('server: báo cáo tự cập nhật lượt và dừng khi rời tab', asy
   expect(requests).toBe(before)
 })
 
-test('server: tài khoản sinh viên chỉ thấy màn điểm danh QR, không vào được màn quản lý', async ({ page }) => {
+test('server: tài khoản sinh viên có khung riêng, không vào được màn quản lý', async ({ page }, info) => {
   const state = await fixture(page)
   state.student = { student_id: 'SV001', full_name: 'Sinh viên kiểm thử 01', email: 'sv1@test.local', role: 'STUDENT' }
   await page.goto('/#/app/login')
@@ -459,14 +459,37 @@ test('server: tài khoản sinh viên chỉ thấy màn điểm danh QR, không 
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   const heading = page.getByRole('heading', { name: 'Điểm danh bằng mã QR' })
   await expect(heading).toBeVisible()
-  for (const route of ['students', 'admins', 'backups', 'home']) {
+  for (const route of ['students', 'admins', 'backups', 'home', 'student/khong-co']) {
     await page.evaluate(value => { window.location.hash = `/app/${value}` }, route)
     await expect(heading).toBeVisible()
-    await expect(page.getByRole('navigation')).toHaveCount(0)
   }
+  const mobile = page.viewportSize().width < 768, menu = page.getByRole('button', { name: 'Mở menu điều hướng' })
+  const nav = page.getByRole('navigation', { name: mobile ? 'Điều hướng trên điện thoại' : 'Điều hướng chính' })
+  await page.screenshot({ path: info.outputPath('sinh-vien-trang-chinh.png') })
+  const pages = { 'Lịch sử điểm danh': 'history', 'Môn đang học': 'courses', 'Thông tin cá nhân': 'profile', 'Khuôn mặt của tôi': 'face', 'Đổi mật khẩu': 'password' }
+  for (const [label, path] of Object.entries(pages)) {
+    if (mobile) await menu.click()
+    await expect(nav.getByRole('link')).toHaveText(['Điểm danh QR', ...Object.keys(pages)])
+    if (path === 'history') await page.screenshot({ path: info.outputPath('sinh-vien-menu.png'), animations: 'disabled' })
+    await nav.getByRole('link', { name: label }).click()
+    await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible()
+    expect(page.url()).toMatch(new RegExp(`#/app/student/${path}$`))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  }
+  await page.screenshot({ path: info.outputPath('sinh-vien-trang-trong.png') })
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'Đổi mật khẩu' })).toBeVisible()
+  if (mobile) await menu.click()
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Đăng xuất?' }).getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible()
   expect(await page.evaluate(() => [window.localStorage.getItem('aegis.student-session'), window.sessionStorage.getItem('aegis.server-session')])).toEqual([null, null])
+})
+
+test('server: giảng viên mở đường dẫn của sinh viên thì được báo rõ', async ({ page }) => {
+  await fixture(page); await login(page)
+  await page.goto('/#/app/student/history')
+  await expect(page.getByRole('heading', { name: 'Trang dành cho sinh viên' })).toBeVisible()
 })
 
 test('server: báo cáo theo ngày và CSV vẫn giữ lượt của sinh viên đã hủy ghi danh', async ({ page }, info) => {
