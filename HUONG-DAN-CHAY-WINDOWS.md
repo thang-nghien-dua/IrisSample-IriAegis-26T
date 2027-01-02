@@ -70,6 +70,8 @@ Mở Docker Desktop rồi bấm đúp `CHAY-WEB-SERVER-NHOM-1.bat`. File này ch
 3. Tìm dòng `https://xxxx.trycloudflare.com`, thêm **`#/app`** vào cuối (hoặc `#/camera` để chỉ thử camera).
 4. Link **ai có cũng vào được** trong lúc cửa sổ còn mở, và chết khi tắt cửa sổ hoặc máy ngủ. Chỉ gửi cho người test.
 
+**Link online cho Nhóm 6 (dùng server chung Nhóm 1):** chỉ cần bấm đúp `scripts\windows\MO-WEB-ONLINE.bat`. File này đóng gói web, chạy ở cổng 4180 rồi in ra link `https`. Máy phải bật, không ngủ và Docker phải chạy. Link đổi mỗi lần chạy lại.
+
 **Link cho Nhóm 6 test do nhóm trưởng bật**, để mọi người test chung một database. Thành viên tự bật link chỉ để thử trên điện thoại của mình.
 
 ## 6. Ảnh khuôn mặt có bị lưu không?
