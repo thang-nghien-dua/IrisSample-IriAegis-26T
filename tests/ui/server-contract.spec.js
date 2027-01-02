@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { fixture, login, png } from './server-fixture.js'
 import { audit } from '../../scripts/audit-api.mjs'
+import { FACE_REQUEST_OPERATIONS } from './face-requests-fixture.js'
 
 test('hợp đồng: thao tác UI chạm đủ 38 Web operations và payload/response đúng YAML', async ({ page }, info) => {
   test.setTimeout(90000)
@@ -140,8 +141,9 @@ test('hợp đồng: thao tác UI chạm đủ 38 Web operations và payload/res
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).last().click()
   await page.getByRole('dialog').getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible()
-  const missing = audit().web.filter(key => !state.seen.has(key))
-  await info.attach('api-coverage.json', { body: Buffer.from(JSON.stringify({ seen: [...state.seen], missing, violations: state.violations }, null, 2)), contentType: 'application/json' })
+  // Issue #103 có luồng và fixture camera riêng, kiểm tra đủ 5 operation trong student-face.spec.js.
+  const missing = audit().web.filter(key => !FACE_REQUEST_OPERATIONS.includes(key) && !state.seen.has(key))
+  await info.attach('api-coverage.json', { body: Buffer.from(JSON.stringify({ seen: [...state.seen], missing, coveredByStudentFaceSpec: FACE_REQUEST_OPERATIONS, violations: state.violations }, null, 2)), contentType: 'application/json' })
   expect(state.violations).toEqual([])
   expect(missing).toEqual([])
   expect(state.writes.find(row => row.path === '/auth/login').body).toHaveProperty('username', 'MGR1')

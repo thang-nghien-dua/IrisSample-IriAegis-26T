@@ -26,6 +26,7 @@ import { ImportJob } from "./Jobs.jsx";
 import { AdminEditForm, AdminFacePanel } from "./Admins.jsx";
 import { PhotoField, ProfilePhoto } from "./ProfilePhoto.jsx";
 import EnrollDialog from "./EnrollDialog.jsx";
+import FaceRequests from "./FaceRequests.jsx";
 import {
   roleLabel,
   ROLE_OPTIONS,
@@ -1115,6 +1116,7 @@ export function ServerDetail({ entity, id, params }) {
                       </div>
                     ))}
                   </dl>
+                  {entity === "courses" && <FaceRequests key={id} subjectId={id} />}
                   {entity === "courses" && (
                     <SubjectStudents
                       id={id}
