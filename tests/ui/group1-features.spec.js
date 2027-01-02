@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import { Buffer } from 'node:buffer'
 import { test, expect } from '@playwright/test'
-import { BACKUP_FILE, fixture, login, png, resumeSession } from './server-fixture.js'
+import { BACKUP_FILE, fixture, login, resumeSession } from './server-fixture.js'
 
 const teacher = { admin_id: 'ADM2', full_name: 'Trần Giảng Viên', email: 'gv@test.local', role: 'ADMIN', admin_code: 'GV02', is_active: true, has_face_embedding: false }
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
@@ -69,7 +69,7 @@ test('quản trị viên: chỉ gửi trường đã đổi, không tự xóa, b
   expect(state.violations).toEqual([])
 })
 
-test('khuôn mặt quản trị viên: đăng ký bằng ảnh, khớp và không khớp', async ({ page, browserName }) => {
+test('khuôn mặt quản trị viên: xác thực khớp và không khớp', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Cần camera giả của Chrome.')
   await page.addInitScript(() => {
     /* global navigator, document, setInterval */
@@ -79,11 +79,7 @@ test('khuôn mặt quản trị viên: đăng ký bằng ảnh, khớp và khôn
       return canvas.captureStream(20)
     }
   })
-  const state = await fixture(page); state.admins.push({ ...teacher }); await login(page); await page.goto('/#/app/admins/ADM2')
-  await page.getByRole('button', { name: 'Đăng ký khuôn mặt', exact: true }).click()
-  await page.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: 'mat.png', mimeType: 'image/png', buffer: png })
-  await page.getByRole('button', { name: 'Lưu khuôn mặt', exact: true }).click()
-  await expect(page.getByText('Đã đăng ký khuôn mặt.', { exact: true }).first()).toBeVisible()
+  const state = await fixture(page); state.admins.push({ ...teacher, has_face_embedding: true }); await login(page); await page.goto('/#/app/admins/ADM2')
   const verify = async () => {
     await page.getByRole('button', { name: 'Chụp ảnh', exact: true }).click()
     await page.getByRole('button', { name: 'Xác thực ảnh này', exact: true }).click()

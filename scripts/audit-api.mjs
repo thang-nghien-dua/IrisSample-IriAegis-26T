@@ -45,7 +45,7 @@ export const coverage = {
   'GET /admins/{admin_id}': ['Catalog.jsx', 'Chi tiết tài khoản theo quyền'],
   'PUT /admins/{admin_id}': ['Admins.jsx', 'Sửa tài khoản, vai trò, khóa/mở, đặt lại mật khẩu'],
   'DELETE /admins/{admin_id}': ['Catalog.jsx', 'Xóa mềm tài khoản, chỉ Super Admin'],
-  'POST /admins/{admin_id}/face': ['Admins.jsx', 'Đăng ký hoặc thay ảnh khuôn mặt'],
+  'POST /admins/{admin_id}/face': ['Admins.jsx', 'Đăng ký hoặc thay khuôn mặt bằng ảnh đã qua 3 bước'],
   'GET /admins/{admin_id}/photo': ['Admins.jsx', 'Tải ảnh qua Bearer token'],
   'POST /admins/{admin_id}/face/verify': ['Admins.jsx', 'So khớp 1:1 với khuôn mặt đã đăng ký'],
   'GET /audit-events': ['AuditLog.jsx', 'Nhật ký thao tác, chỉ Quản trị hệ thống'],
