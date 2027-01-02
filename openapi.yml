@@ -3811,6 +3811,145 @@ paths:
           $ref: '#/components/responses/QrForbidden'
         '503':
           $ref: '#/components/responses/QrUnavailable'
+  /student/me:
+    get:
+      summary: Read own Student profile
+      description: Student identity comes exclusively from the validated token. Contact email is distinct from login_email.
+        Iris metadata is unavailable; face data does not establish Iris enrollment.
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Own data only; no credential or biometric payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - student
+                properties:
+                  student:
+                    type: object
+                    required:
+                    - student_id
+                    - full_name
+                    - email
+                    - phone
+                    - login_email
+                    - iris_status
+                    properties:
+                      student_id:
+                        type: string
+                      full_name:
+                        type: string
+                        nullable: true
+                      email:
+                        type: string
+                        nullable: true
+                      phone:
+                        type: string
+                        nullable: true
+                      login_email:
+                        type: string
+                      must_change_password:
+                        type: boolean
+                        description: Server trả thêm trường này (student_routes.py) dù đặc tả Nhóm 1 chưa ghi; true là đang dùng mật khẩu tạm.
+                      iris_status:
+                        type: string
+                        enum:
+                        - UNAVAILABLE
+        '401':
+          description: Missing, expired or revoked Student session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Requires Student principal; staff tokens are rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: implemented
+      x-verification: integration-review-required
+      tags:
+      - Student self-service
+      servers:
+      - url: http://localhost:5001/api/v1
+        description: Container tích hợp test
+      - url: http://localhost:5000/api/v1
+        description: Server sau khi triển khai và migration
+  /student/me/change-password:
+    post:
+      summary: Change own Student password
+      description: The new password must differ from the current password. All existing access and refresh
+        tokens become invalid on success. Sign in again with the new password.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - old_password
+              - new_password
+              properties:
+                old_password:
+                  type: string
+                  writeOnly: true
+                new_password:
+                  type: string
+                  minLength: 6
+                  maxLength: 128
+                  writeOnly: true
+      responses:
+        '200':
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - message
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: Body must be a JSON object and the current password must be correct
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing, expired or revoked Student session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Requires Student principal; staff tokens are rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Missing, invalid or extra fields, or unchanged password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-status: implemented
+      x-verification: integration-review-required
+      tags:
+      - Student self-service
+      servers:
+      - url: http://localhost:5001/api/v1
+        description: Container tích hợp test
+      - url: http://localhost:5000/api/v1
+        description: Server sau khi triển khai và migration
   /student/me/qr-scan:
     post:
       tags: [QR Attendance]
