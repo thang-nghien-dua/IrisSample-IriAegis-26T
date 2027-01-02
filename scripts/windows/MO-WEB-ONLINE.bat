@@ -1,7 +1,7 @@
 @echo off
 if not "%~1"=="--giu-cua-so" (cmd /k ""%~f0" --giu-cua-so" & exit /b)
 setlocal
-title Web IriAegis ONLINE - DUNG DONG CUA SO NAY
+title Web IriFace ONLINE - DUNG DONG CUA SO NAY
 rem Dong goi web, chay o cong 4180 va mo link HTTPS cong khai cho nguoi test (iPhone, Android, laptop).
 rem Chi dua ban da dong goi len mang, khong dua server phat trien (cong 5173).
 if not defined API_PROXY_TARGET set "API_PROXY_TARGET=https://api.fieldline.online"
@@ -36,7 +36,7 @@ if not defined CF (
 if not defined CF (echo Chua co cloudflared. Dong cua so va chay lai file nay. & goto :err)
 
 echo [5/5] Chay web va mo link...
-start "Web IriAegis cong 4180 - DUNG DONG" /min cmd /c "npm.cmd run preview -- --host 127.0.0.1 --port 4180 --strictPort"
+start "Web IriFace cong 4180 - DUNG DONG" /min cmd /c "npm.cmd run preview -- --host 127.0.0.1 --port 4180 --strictPort"
 timeout /t 5 >nul
 curl -s -f -o nul -m 10 http://127.0.0.1:4180/ || (echo Web chua chay o cong 4180. Dong cua so web cu roi chay lai. & goto :err)
 echo.

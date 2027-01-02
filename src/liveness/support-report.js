@@ -30,7 +30,7 @@ export function flashSupportReport() {
 }
 export function downloadFlashSupport() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(flashSupportReport(), null, 2)], { type: 'application/json' }))
-  const link = document.createElement('a'); link.href = url; link.download = 'iriaegis-camera-support.json'
+  const link = document.createElement('a'); link.href = url; link.download = 'iriface-camera-support.json'
   document.body.appendChild(link); link.click(); link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

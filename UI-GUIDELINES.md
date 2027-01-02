@@ -1,4 +1,4 @@
-# IriAegis Web — Quy chuẩn giao diện và hướng dẫn cho thành viên
+# IriFace Web — Quy chuẩn giao diện và hướng dẫn cho thành viên
 
 Phiên bản nền 0.1 · Trưởng nhóm duy trì · Áp dụng cho các màn hình Web tuần 2.
 
@@ -44,7 +44,7 @@ Mẫu sinh viên chỉ dùng để minh họa cách tổ chức UI. Dữ liệu 
 - `app/src/main/res/values/colors.xml`: mint `#66CFCF`, chữ chính `#263238`, bề mặt trắng và các nhóm màu trạng thái.
 - `styles.xml`: phân cấp nút chính/phụ/xóa, form có nhãn và các kích thước tham khảo. Không chuyển dp/sp sang CSS một cách tuyệt đối.
 - `activity_student_list.xml`: danh sách sinh viên, tìm kiếm, hành động thêm và xuất dữ liệu làm cơ sở cho màn hình tham chiếu.
-- `ic_app_logo.png`: sử dụng logo nguyên bản. Icon thao tác dùng SVG riêng của IriAegis, import qua `src/ui/icons.js` để giữ một hệ icon thống nhất. Các SVG Android khác vẫn nằm trong source camera nhưng không bắt buộc chèn vào mọi màn hình.
+- `ic_app_logo.png`: sử dụng logo nguyên bản. Icon thao tác dùng SVG riêng của IriFace, import qua `src/ui/icons.js` để giữ một hệ icon thống nhất. Các SVG Android khác vẫn nằm trong source camera nhưng không bắt buộc chèn vào mọi màn hình.
 
 ### Điều chỉnh cho Web
 

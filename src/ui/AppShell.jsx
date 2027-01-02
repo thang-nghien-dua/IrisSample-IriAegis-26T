@@ -5,7 +5,7 @@ export function AppShell({ items, activeId, children, brandSubtitle = 'Thư vi�
   return <div className={`aegis-ui ${className}`}>
     <a className="ui-skip" href="#ui-main">Đi đến nội dung</a>
     <aside className="ui-sidebar">
-      <a href={items[0]?.href || '#/ui-kit'} className="ui-brand"><img src={logo} alt="" /><span>IriAegis<small>{brandSubtitle}</small></span></a>
+      <a href={items[0]?.href || '#/ui-kit'} className="ui-brand"><img src={logo} alt="" /><span>IriFace<small>{brandSubtitle}</small></span></a>
       <div className="ui-sidebar-label">{navigationLabel}</div>
       <nav aria-label={navigationLabel}>{items.map(({ id, href, label, icon: Icon }) => <a key={id} href={href} className={activeId === id ? 'is-active' : ''} aria-current={activeId === id ? 'page' : undefined}><Icon size={19} aria-hidden="true" /><span>{label}</span></a>)}</nav>
       <div className="ui-sidebar-bottom">{footer === undefined ? <><a href="#/camera">Mở prototype camera<ArrowUpRight size={17} aria-hidden="true" /></a><p>Nhóm 5 · Bản nền 0.1</p></> : footer}</div>

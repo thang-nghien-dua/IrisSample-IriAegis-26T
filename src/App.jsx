@@ -237,7 +237,7 @@ function PhotoCamera({ embedded = false, onCapture, livenessRequired = false }) 
   const faceText = { idle: 'Đang chờ camera', loading: 'Đang tải bộ phát hiện...', searching: 'Chưa thấy khuôn mặt', found: count > 1 ? `Phát hiện ${count} khuôn mặt` : 'Đã phát hiện khuôn mặt', error: 'Không tải được bộ phát hiện' }[face]
 
   return <div className={'app-shell' + (embedded ? ' embedded-camera' : '')}>
-    {!embedded && <header className="topbar"><div className="brand"><span className="brand-icon"><img src={androidLogo} alt="" /></span><span>Iri<span>Aegis</span><small>ATTENDANCE SYSTEM</small></span></div><div className="top-right"><a href="#/app">Mở quản lý</a><span className="prototype"><span/> Bản thử nghiệm</span><span className="avatar">IA</span></div></header>}
+    {!embedded && <header className="topbar"><div className="brand"><span className="brand-icon"><img src={androidLogo} alt="" /></span><span>Iri<span>Face</span><small>ATTENDANCE SYSTEM</small></span></div><div className="top-right"><a href="#/app">Mở quản lý</a><span className="prototype"><span/> Bản thử nghiệm</span><span className="avatar">IF</span></div></header>}
     <Container className="main">{!embedded && <div className="heading"><h1>Chụp ảnh khuôn mặt</h1><p>Đặt khuôn mặt vào giữa khung hình</p></div>}
       <div className="workspace"><section className="camera-card" aria-label="Chụp ảnh khuôn mặt">
         {needsLiveness && <p className="liveness-disclosure">Ảnh chụp sẽ gửi đến dịch vụ liveness.</p>}

@@ -1,7 +1,7 @@
 @echo off
 if not "%~1"=="--giu-cua-so" (cmd /k ""%~f0" --giu-cua-so" & exit /b)
 setlocal
-title Web IriAegis + server chung Nhom 1 - DUNG DONG CUA SO NAY
+title Web IriFace + server chung Nhom 1 - DUNG DONG CUA SO NAY
 rem Chay web noi vao server chung cua Nhom 1, khong can server Nhom 1 va Face-service tren may.
 rem Chi dat trong cua so nay, khong sua .env.local: CHAY-WEB.bat van noi server tren may nhu cu.
 if not defined API_PROXY_TARGET set "API_PROXY_TARGET=https://api.fieldline.online"

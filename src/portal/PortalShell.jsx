@@ -50,15 +50,15 @@ export default function PortalShell({ items, groups = STAFF_GROUPS, homeHref = '
   return <div className={`aegis-ui portal-shell portal-layout${collapsed ? ' is-rail-collapsed' : ''}`}>
     <a className="ui-skip" href="#portal-main">Đi đến nội dung</a>
     <aside className="portal-rail">
-      <a className="portal-logo" href={homeHref}><img src={logo} alt="" /><span>IriAegis</span></a>
+      <a className="portal-logo" href={homeHref}><img src={logo} alt="" /><span>IriFace</span></a>
       <nav aria-label="Điều hướng chính">{groupedLinks(items)}</nav>
       <div className="portal-rail-account"><span>{actor.name}</span><small>{roleLabel(actor.role)}</small><button type="button" title={collapsed ? 'Đăng xuất' : undefined} onClick={onLogout}><LogOut size={17} /><b>Đăng xuất</b></button></div>
     </aside>
     <div className="portal-body">
-      <header className="portal-appbar"><a className="portal-logo" href={homeHref}><img src={logo} alt="" /><span>IriAegis</span></a><div className="portal-appbar-title"><button type="button" aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} aria-expanded={!collapsed} title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={toggleRail}><MoreHorizontal size={22} /></button><span>{items.find(item => item.id === activeId)?.label}</span></div><div className="portal-appbar-actions">{settingsHref ? <a className="portal-env-tag" href={settingsHref} aria-label={`Kết nối server: ${CONNECTION_LABELS[connection]}`}>{status}</a> : <span className="portal-env-tag">{status}</span>}<button type="button" className="portal-menu-button" aria-label="Mở menu điều hướng" aria-expanded={menu} aria-haspopup="dialog" onClick={openMenu}><MoreHorizontal size={26} aria-hidden="true" /><span>Menu</span></button></div></header>
+      <header className="portal-appbar"><a className="portal-logo" href={homeHref}><img src={logo} alt="" /><span>IriFace</span></a><div className="portal-appbar-title"><button type="button" aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} aria-expanded={!collapsed} title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={toggleRail}><MoreHorizontal size={22} /></button><span>{items.find(item => item.id === activeId)?.label}</span></div><div className="portal-appbar-actions">{settingsHref ? <a className="portal-env-tag" href={settingsHref} aria-label={`Kết nối server: ${CONNECTION_LABELS[connection]}`}>{status}</a> : <span className="portal-env-tag">{status}</span>}<button type="button" className="portal-menu-button" aria-label="Mở menu điều hướng" aria-expanded={menu} aria-haspopup="dialog" onClick={openMenu}><MoreHorizontal size={26} aria-hidden="true" /><span>Menu</span></button></div></header>
       <main id="portal-main" className="ui-main" tabIndex={-1}>{children}</main>
     </div>
-    {menu && <Dialog open dialogRef={drawer} className="portal-drawer" dismissOnBackdrop title={<span className="portal-logo"><img src={logo} alt="" /><span>IriAegis</span></span>} onClose={() => closeMenu()}>
+    {menu && <Dialog open dialogRef={drawer} className="portal-drawer" dismissOnBackdrop title={<span className="portal-logo"><img src={logo} alt="" /><span>IriFace</span></span>} onClose={() => closeMenu()}>
       <nav className="portal-drawer-links" aria-label="Điều hướng trên điện thoại">{groups.map(([label, ids]) => {
         const group = items.filter(item => ids.includes(item.id))
         return group.length ? <details open key={label}><summary onClick={event => { event.preventDefault(); toggleDisclosure(event.currentTarget.parentElement) }}>{label}<ChevronRight size={17} aria-hidden="true" /></summary><div>{links(group, true)}</div></details> : null
