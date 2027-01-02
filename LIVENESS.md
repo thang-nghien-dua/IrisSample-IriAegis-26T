@@ -85,6 +85,8 @@ ML Kit không cung cấp SDK Java chạy trong trình duyệt. Web dùng [Face L
 - Chỉ phân tích frame mới qua `requestVideoFrameCallback`, fallback `requestAnimationFrame`. Watchdog độc lập vẫn hết hạn khi video không tiến frame.
 - Một phiên chủ động tối đa 25 giây; frame không tiến 1,8 giây báo gián đoạn. Nhiều mặt/mất mặt lâu trước flash xóa tiến độ. Sau flash phải phát hiện lại đúng một mặt chính diện mới được chụp.
 
+Khi nháy, màu phủ cả cửa sổ trình duyệt và chừa khung camera (`FlashSurround.jsx`), vì trên laptop khung camera quá nhỏ để hắt đủ sáng. Cách đo, số màu và các ngưỡng giữ nguyên.
+
 ### Công thức flash chuyển nguyên từ nhóm 4
 
 Với màu đỏ và xanh đã đo trên da mặt:
