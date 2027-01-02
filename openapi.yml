@@ -4057,3 +4057,217 @@ paths:
                     example: 128
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  # Issue #103: đồng bộ 5 operation từ Group 1 docs/openapi.yml @ 870e61b (02/01/2027).
+  /student/me/face:
+    get:
+      summary: STUDENT · Trạng thái khuôn mặt
+      security: [{BearerAuth: []}]
+      responses:
+        '200':
+          description: Thành công
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [registered, pending, needs_update]
+                properties:
+                  registered: {type: boolean, description: Có vector R50 dùng được để điểm danh QR.}
+                  needs_update: {type: boolean, description: Hồ sơ cũ chưa có vector R50 hợp lệ và cần cập nhật.}
+                  pending: {type: boolean}
+        '401': {$ref: '#/components/responses/QrUnauthorized'}
+        '403': {$ref: '#/components/responses/QrForbidden'}
+        '503': {$ref: '#/components/responses/QrUnavailable'}
+  /student/me/face-request:
+    post:
+      summary: STUDENT · Thay yêu cầu chờ duyệt, hết hạn sau 24 giờ
+      description: Đăng ký lần đầu hoặc cập nhật hồ sơ cũ sang R50. Đã có R50 hợp lệ thì trả 409. Server kiểm tra ảnh bằng Face-service; vector điện thoại bị bỏ qua.
+      security: [{BearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: {type: string, format: binary, description: JPEG tối đa 5 MiB}
+                face_embedding_512: {type: string, description: 'Trường cũ tùy chọn; server bỏ qua, không lưu vector client.'}
+                face_embedding_512_model: {type: string, description: 'Trường cũ tùy chọn; server luôn trích xuất R50.'}
+              additionalProperties: false
+      responses:
+        '202':
+          description: Thành công
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pending]
+                properties:
+                  pending: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/QrUnauthorized'}
+        '403': {$ref: '#/components/responses/QrForbidden'}
+        '409':
+          description: FACE_ALREADY_REGISTERED
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '422':
+          description: 'VALIDATION_ERROR, FACE_QUALITY_FAILED (details.reason), FACE_NOT_DETECTED, MULTIPLE_FACES, INVALID_IMAGE'
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '429':
+          description: RATE_LIMITED (5 lần/ngày theo giờ Việt Nam)
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '503': {$ref: '#/components/responses/QrUnavailable'}
+  /subjects/{subject_id}/face-requests:
+    parameters:
+    - name: subject_id
+      in: path
+      required: true
+      schema: {type: string}
+    get:
+      summary: Giảng viên phụ trách hoặc SUPER_ADMIN · Danh sách chờ của lớp
+      security: [{BearerAuth: []}]
+      responses:
+        '200':
+          description: Thành công
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [request_id, student_id, full_name, requested_at, has_reference_photo, replaces_existing]
+                      properties:
+                        request_id: {type: string}
+                        student_id: {type: string}
+                        full_name: {type: string}
+                        requested_at: {type: string, format: date-time}
+                        has_reference_photo: {type: boolean, description: Có ảnh hiện tại để giảng viên đối chiếu.}
+                        replaces_existing: {type: boolean, description: Yêu cầu cập nhật hồ sơ cũ sang R50.}
+        '401': {$ref: '#/components/responses/QrUnauthorized'}
+        '403': {$ref: '#/components/responses/QrForbidden'}
+        '404':
+          description: Không tìm thấy môn học hoặc yêu cầu
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '503': {$ref: '#/components/responses/QrUnavailable'}
+  /subjects/{subject_id}/face-requests/{request_id}/photo:
+    parameters:
+    - name: subject_id
+      in: path
+      required: true
+      schema: {type: string}
+    - name: request_id
+      in: path
+      required: true
+      schema: {type: string}
+    get:
+      summary: Giảng viên phụ trách hoặc SUPER_ADMIN · Xem ảnh JPEG
+      security: [{BearerAuth: []}]
+      responses:
+        '200':
+          description: Ảnh chờ duyệt
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/QrUnauthorized'}
+        '403': {$ref: '#/components/responses/QrForbidden'}
+        '404':
+          description: Không tìm thấy môn học hoặc yêu cầu
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '503': {$ref: '#/components/responses/QrUnavailable'}
+  /subjects/{subject_id}/face-requests/decision:
+    parameters:
+    - name: subject_id
+      in: path
+      required: true
+      schema: {type: string}
+    post:
+      summary: Giảng viên phụ trách hoặc SUPER_ADMIN · Duyệt hoặc từ chối từng yêu cầu
+      description: Chỉ lưu ảnh đã duyệt và vector R50 do Face-service trích xuất từ ảnh đó khi duyệt thành công. Hồ sơ khuôn mặt thay đổi trong lúc chờ trả FACE_ALREADY_REGISTERED. Trùng ảnh hoặc khuôn mặt trả FACE_DUPLICATE.
+      security: [{BearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approve: {type: array, items: {type: string}, uniqueItems: true}
+                reject: {type: array, items: {type: string}, uniqueItems: true}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Thành công
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approved, rejected, failed]
+                properties:
+                  approved: {type: array, items: {type: string}}
+                  rejected: {type: array, items: {type: string}}
+                  failed:
+                    type: array
+                    items:
+                      type: object
+                      required: [student_id, reason]
+                      properties:
+                        student_id: {type: string, nullable: true}
+                        reason: {type: string}
+        '400':
+          description: INVALID_JSON
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/QrUnauthorized'}
+        '403': {$ref: '#/components/responses/QrForbidden'}
+        '404':
+          description: Không tìm thấy môn học hoặc yêu cầu
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '422':
+          description: VALIDATION_ERROR
+          headers:
+            Cache-Control: {$ref: '#/components/headers/QrCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '503': {$ref: '#/components/responses/QrUnavailable'}

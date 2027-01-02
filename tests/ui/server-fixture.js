@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer'
 import { URL } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
+import { initFaceRequests, handleFaceRequestFixture } from './face-requests-fixture.js'
 import { matchOperation, requestErrors, responseErrors } from '../../scripts/openapi-contract.mjs'
 
 export const actor = { admin_id: 'ADM1', full_name: 'Lê Huy Hoàng', email: 'hoang@test.local', role: 'SUPER_ADMIN', is_first_login: 0 }
@@ -19,11 +20,12 @@ export async function fixture(page) {
   state.memberships.set('WEB301', new Set(state.students.map(row => row.student_id)))
   state.faceLogin = []; state.faceLoginTokens = []
   Object.assign(state, { student: null, qrErrors: {}, qrWindow: 100, qrAlready: false })
+  initFaceRequests(state)
   await page.route('**/api/v1/**', async route => {
     // Group 4 uses the same version suffix under an independent proxy prefix.
     if (new URL(route.request().url()).pathname.startsWith('/liveness-api/')) return route.fallback()
     const request = route.request(), url = new URL(request.url()), path = url.pathname.replace('/api/v1', ''), method = request.method(), multipart = request.headers()['content-type']?.includes('multipart/form-data')
-    const raw = request.postData(), body = request.headers()['content-type']?.includes('json') ? request.postDataJSON() : multipart ? Object.fromEntries([...raw.matchAll(/name="([^"\r\n]+)"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)(?=\r\n--)/g)].map(match => [match[1], ['file', 'image'].includes(match[1]) || (match[1] === 'photo' && path.startsWith('/admins/')) ? 'binary' : match[2]])) : undefined
+    const raw = request.postData(), body = request.headers()['content-type']?.includes('json') ? request.postDataJSON() : multipart ? Object.fromEntries([...raw.matchAll(/name="([^"\r\n]+)"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)(?=\r\n--)/g)].map(match => [match[1], ['file', 'image'].includes(match[1]) || (match[1] === 'photo' && (path.startsWith('/admins/') || path === '/student/me/face-request')) ? 'binary' : match[2]])) : undefined
     const operation = matchOperation(method, path)
     if (operation) state.seen.add(`${method} ${operation.path}`)
     const errors = requestErrors(method, path, { query: url.searchParams, body, multipart })
@@ -34,6 +36,8 @@ export async function fixture(page) {
     }
     if (errors.length) return reply({ error: { code: 'CONTRACT_MISMATCH', message: errors.join('; ') } }, 422)
     if (method !== 'GET') state.writes.push({ path, method, body: multipart ? raw : body, fields: multipart ? body : undefined })
+    const faceResponse = handleFaceRequestFixture({ state, route, path, method, body, reply, token: request.headers().authorization })
+    if (faceResponse) return faceResponse
     const pageData = items => {
       const q = url.searchParams.get('q')?.toLowerCase(), offset = Number(url.searchParams.get('offset') || 0), limit = Number(url.searchParams.get('limit') || 25)
       let filtered = q ? items.filter(row => Object.values(row).join(' ').toLowerCase().includes(q)) : items
