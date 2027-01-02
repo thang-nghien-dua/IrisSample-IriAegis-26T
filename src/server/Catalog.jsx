@@ -36,6 +36,7 @@ import {
 } from "./labels.js";
 import { SubjectCount } from "./SubjectCount.jsx";
 import { entityBody, legacySource, sortValue } from "./contract.js";
+import { invitationNotice } from "./invitation.js";
 import { SubjectPicker } from "./SubjectPicker.jsx";
 import { InstructorPicker } from "./InstructorPicker.jsx";
 import {
@@ -80,7 +81,6 @@ const fields = {
     ["email", "Email", "email"],
     ["phone", "Số điện thoại", "tel"],
     ["class_name", "Lớp", "text"],
-    ["checkin_password", "Mật khẩu điểm danh mới", "password"],
   ],
   courses: [
     ["subject_id", "Mã môn học", "text", true],
@@ -359,7 +359,6 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                 key === "instructor_id" &&
                 actor.role !== "SUPER_ADMIN"
               ) &&
-              !(editing && key === "checkin_password") &&
               !(legacySource && key === "admin_id"),
           )
           .map(([key, label, type, required], index) => (
@@ -426,7 +425,9 @@ export function ServerEntityForm({ entity, row, subjectId, onSaved, onClose }) {
                       ? "Để trống để server tự sinh mã."
                       : key === "password"
                         ? "Tối thiểu 6 ký tự"
-                        : undefined
+                        : entity === "students" && key === "email" && !editing
+                          ? "Tài khoản và mật khẩu đăng nhập sẽ được gửi về email này. Để trống thì chưa tạo tài khoản."
+                          : undefined
               }
             />
             )}
@@ -516,7 +517,8 @@ export function ServerCatalog({ entity, params }) {
   const [form, setForm] = useState(null),
     [removing, setRemoving] = useState(null),
     [importing, setImporting] = useState(false),
-    [message, setMessage] = useState("");
+    [message, setMessage] = useState(""),
+    [invitation, setInvitation] = useState(null);
   const serverFilters = {
     sort,
     ...(entity === "courses"
@@ -643,6 +645,9 @@ export function ServerCatalog({ entity, params }) {
         <p role="status" className="server-feedback">
           {message}
         </p>
+      )}
+      {invitation && (
+        <Notice {...invitation} onDismiss={() => setInvitation(null)} />
       )}
       <form
         className="server-search server-search--filters"
@@ -909,13 +914,16 @@ export function ServerCatalog({ entity, params }) {
           entity={entity}
           row={form[config.key] ? form : null}
           onClose={() => setForm(null)}
-          onSaved={(_, submitted) => {
+          onSaved={(result, submitted) => {
             if (entity === "students" && form[config.key]) {
               resource.reload();
               return;
             }
             const createdStudent = entity === "students" && !form[config.key];
             setForm(null);
+            setInvitation(
+              createdStudent ? invitationNotice(result, submitted) : null,
+            );
             setMessage(
               createdStudent
                 ? submitted.subject_id
@@ -941,6 +949,7 @@ export function ServerCatalog({ entity, params }) {
               `${config.path}/${encodeURIComponent(removing[config.key])}`,
               { method: "DELETE", signal },
             );
+            setInvitation(null);
             setMessage("Đã xóa bản ghi.");
             resource.reload();
           }}
@@ -1155,6 +1164,7 @@ function SubjectStudents({ id, name, onChanged }) {
     [enrolling, setEnrolling] = useState(false),
     [removing, setRemoving] = useState(null),
     [adding, setAdding] = useState(false),
+    [invitation, setInvitation] = useState(null),
     [sort, setSort] = useState(""),
     [importing, setImporting] = useState(false);
   const path = `/subjects/${encodeURIComponent(id)}/students`,
@@ -1192,6 +1202,9 @@ function SubjectStudents({ id, name, onChanged }) {
           Nhập CSV vào môn
         </Button>
       </div>
+      {invitation && (
+        <Notice {...invitation} onDismiss={() => setInvitation(null)} />
+      )}
       <form
         className="server-search"
         onSubmit={(e) => {
@@ -1282,8 +1295,9 @@ function SubjectStudents({ id, name, onChanged }) {
           entity="students"
           subjectId={id}
           onClose={() => setAdding(false)}
-          onSaved={() => {
+          onSaved={(result, submitted) => {
             setAdding(false);
+            setInvitation(invitationNotice(result, submitted));
             reload();
           }}
         />

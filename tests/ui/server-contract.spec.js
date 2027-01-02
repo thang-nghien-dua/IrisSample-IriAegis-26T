@@ -68,7 +68,6 @@ test('hợp đồng: thao tác UI chạm đủ 38 Web operations và payload/res
   await page.getByRole('button', { name: 'Tạo sinh viên mới', exact: true }).click()
   await page.getByLabel('Mã sinh viên', { exact: false }).fill('SV_QA')
   await page.getByLabel('Họ tên', { exact: false }).fill('Sinh viên API')
-  await page.getByLabel('Mật khẩu điểm danh mới', { exact: true }).fill('123456')
   await page.getByRole('button', { name: 'Lưu sinh viên', exact: true }).click()
   await page.goto('/#/app/students/SV_QA')
   await expect(page.getByRole('heading', { name: 'Thông tin sinh viên', exact: true })).toBeVisible()
