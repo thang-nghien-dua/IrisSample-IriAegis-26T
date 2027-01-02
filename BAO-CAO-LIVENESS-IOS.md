@@ -66,7 +66,7 @@ Tham khảo: [source Android nhóm 4](https://github.com/Long965/IrisSample-IriA
 
 Người dùng xác nhận thử bằng Safari trực tiếp: laptop đạt, iPhone có lần đạt và có lần bị từ chối phản xạ ánh sáng. Hai ảnh mới chỉ hiện lời nhắc cho người dùng, không có số đo; chưa thể kết luận nguyên nhân giống hai lần normB thấp ở bảng trên. Chưa có mẫu máy/iOS cho đợt thử này.
 
-Sau lỗi ở bước ánh sáng, màn hình có nút nhỏ **Lưu thông tin lỗi**. Thử lại vài lượt trên cùng trang rồi tải `iriaegis-camera-support.json`; bộ nhớ giữ tối đa 5 lượt đã đo xong, cả đạt và không đạt. Tải lại trang sẽ xóa lịch sử này. File chỉ được tải khi người dùng bấm nút, không tự gửi đi, không ghi localStorage. File chứa:
+Sau lỗi ở bước ánh sáng, màn hình có nút nhỏ **Lưu thông tin lỗi**. Thử lại vài lượt trên cùng trang rồi tải `iriface-camera-support.json`; bộ nhớ giữ tối đa 5 lượt đã đo xong, cả đạt và không đạt. Tải lại trang sẽ xóa lịch sử này. File chỉ được tải khi người dùng bấm nút, không tự gửi đi, không ghi localStorage. File chứa:
 
 - Ngưỡng, điều kiện không đạt, RGB trung bình từng pha và từng frame; không có pixel ảnh/video, tên sinh viên, tài khoản hay token.
 - Thời điểm yêu cầu và xác nhận hiển thị màu sau hai animation frame, kích thước/màu CSS của lớp flash. Đây là xác nhận lịch vẽ của Web, chưa chứng minh ánh sáng đã đến cảm biến.

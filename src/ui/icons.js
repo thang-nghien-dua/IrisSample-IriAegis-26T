@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 
-// Original IriAegis glyphs: register, timetable and identity card on a 24px grid.
+// Original IriFace glyphs: register, timetable and identity card on a 24px grid.
 // Keep this API stable for product screens, camera and the component examples.
 const glyphs = {
   ArrowRight: ['M4 12h15m-5-5 5 5-5 5'],

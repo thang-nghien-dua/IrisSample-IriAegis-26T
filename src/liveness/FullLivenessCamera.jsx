@@ -64,7 +64,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
       note: 'Chỉ số đo RGB trung bình, không có ảnh/video/tài khoản. Không phải bằng chứng server đã xác minh.',
     }
     const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }))
-    const link = document.createElement('a'); link.href = url; link.download = 'iriaegis-flash-measurement.json'
+    const link = document.createElement('a'); link.href = url; link.download = 'iriface-flash-measurement.json'
     document.body.appendChild(link); link.click(); link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -484,7 +484,7 @@ export default function FullLivenessCamera({ embedded = false, onCapture, verifi
     : /liveness|MiniVision|API|proxy|cổng 8000/i.test(error) ? 'Chưa thể hoàn tất kiểm tra ảnh. Kiểm tra kết nối mạng và thử lại.'
     : error
   return <div className={'app-shell full-liveness' + (embedded ? ' embedded-camera' : '')}>
-    {!embedded && <header className="topbar"><div className="brand"><span className="brand-icon"><img src={logo} alt="" /></span><span>IriAegis</span></div><a href="#/app">Mở quản lý</a></header>}
+    {!embedded && <header className="topbar"><div className="brand"><span className="brand-icon"><img src={logo} alt="" /></span><span>IriFace</span></div><a href="#/app">Mở quản lý</a></header>}
     <Container className="main">{!embedded && <div className="heading"><h1>Xác thực khuôn mặt</h1></div>}
       <section className="camera-card" aria-label="Kiểm tra liveness">
         <div ref={viewportRef} className={'viewport' + (photo ? ' has-photo' : '')}>

@@ -1,4 +1,4 @@
-# IriAegis Web — Giao diện và prototype nghiệp vụ
+# IriFace Web — Giao diện và prototype nghiệp vụ
 
 **Thành viên mới chạy trên Windows:** [HUONG-DAN-CHAY-WINDOWS.md](HUONG-DAN-CHAY-WINDOWS.md): cài phần mềm, tải code, bấm đúp file trong `scripts/windows` để chạy web cùng server thật Nhóm 1 + Nhóm 3 + Nhóm 4 (Docker, không cần zip Nhóm 1) và tạo link cho điện thoại.
 

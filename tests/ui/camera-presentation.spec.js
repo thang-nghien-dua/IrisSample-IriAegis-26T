@@ -78,7 +78,7 @@ test('iPhone-sized attendance reports rejected reflection without exposing the d
   const downloadEvent = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Lưu thông tin lỗi', exact: true }).click()
   const download = await downloadEvent
-  expect(download.suggestedFilename()).toBe('iriaegis-camera-support.json')
+  expect(download.suggestedFilename()).toBe('iriface-camera-support.json')
   const report = JSON.parse(await readFile(await download.path(), 'utf8'))
   expect(report.kind).toBe('iris-aegis-flash-support-v1')
   expect(report.checks).toHaveLength(2)

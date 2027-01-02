@@ -1,7 +1,7 @@
 @echo off
 if not "%~1"=="--giu-cua-so" (cmd /k ""%~f0" --giu-cua-so" & exit /b)
 setlocal
-title Web IriAegis - Nhom 5 (cong 5173)
+title Web IriFace - Nhom 5 (cong 5173)
 where npm.cmd >nul 2>&1 || (echo Khong tim thay Node.js. Cai Node.js LTS tu nodejs.org roi chay lai. & goto :err)
 cd /d "%~dp0..\.."
 if not exist "package.json" (echo Khong tim thay package.json. File nay phai nam trong scripts\windows cua repo. & goto :err)
