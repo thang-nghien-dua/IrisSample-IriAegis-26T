@@ -42,7 +42,7 @@ export function ConnectionForm({ onChecked }) {
   </form>
 }
 export default function ServerAuth({ page = 'login' }) {
-  const { login, api, sessionError } = useServer(), task = useTask()
+  const { login, api, sessionError, loginNotice } = useServer(), task = useTask()
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [repeat, setRepeat] = useState(''), [token, setToken] = useState(''), [sent, setSent] = useState(false), [expires, setExpires] = useState(120)
   // Token tạm chỉ nằm trong bộ nhớ của màn này: tải lại trang hoặc quay lại là mất.
   const [pending, setPending] = useState(null)
@@ -68,6 +68,7 @@ export default function ServerAuth({ page = 'login' }) {
     <p className="portal-auth-tagline">{page === 'qr' ? 'Đăng nhập tài khoản sinh viên để điểm danh' : 'Hệ thống quản lý lớp học và điểm danh'}</p>
     <h1>{forgot ? 'Quên mật khẩu' : reset ? 'Đặt lại mật khẩu' : 'Đăng nhập'}</h1>
     <RequestError error={task.error || sessionError} />
+    {loginNotice && !task.error && <Notice tone="success">{loginNotice}</Notice>}
     {sent && <Notice tone="success">{forgot ? `Nếu email tồn tại, mã đặt lại đã được gửi. Mã có hiệu lực ${expires} giây.` : 'Đã cập nhật mật khẩu. Bạn có thể đăng nhập lại.'}</Notice>}
     <form className="portal-form" onSubmit={submit}>
       <Field label={forgot || reset || page === 'qr' ? 'Email' : 'Email hoặc mã tài khoản'} type={forgot || reset ? 'email' : 'text'} autoComplete="username" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} required />

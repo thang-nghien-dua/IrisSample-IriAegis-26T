@@ -39,6 +39,8 @@ export const coverage = {
   'POST /attendance/qr/sessions/{id}/close': ['QrAttendance.jsx', 'Đóng mã QR'],
   'POST /student/me/qr-scan': ['StudentPortal.jsx', 'Sinh viên gửi mã vừa quét, nhận vé 120 giây'],
   'POST /student/me/qr-checkin': ['StudentPortal.jsx', 'Sinh viên gửi vé và ảnh đã qua 3 bước để ghi điểm danh'],
+  'GET /student/me': ['student/Password.jsx', 'Đọc must_change_password để nhắc sinh viên đổi mật khẩu tạm'],
+  'POST /student/me/change-password': ['student/Password.jsx', 'Sinh viên đổi mật khẩu; xong thì về màn đăng nhập'],
   'GET /attendance': ['Reports.jsx', 'Lượt điểm danh theo môn/ngày'],
   'GET /subjects/{subject_id}/attendance-summary': ['Reports.jsx', 'Tổng hợp theo khoảng ngày'],
   'GET /admins': ['Catalog.jsx', 'Danh sách tài khoản; ADMIN chỉ xem chính mình theo API'],

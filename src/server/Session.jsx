@@ -12,7 +12,7 @@ function readTokens() { try { return JSON.parse(sessionStorage.getItem(SESSION_K
 export const useServer = () => useContext(Context)
 export function ServerProvider({ children }) {
   const tokens = useRef(readTokens()), [actor, setActor] = useState(null), [student, setStudent] = useState(null), [baseURL, setBase] = useState(readBaseURL)
-  const [restoring, setRestoring] = useState(!!tokens.current), [sessionError, setSessionError] = useState('')
+  const [restoring, setRestoring] = useState(!!tokens.current), [sessionError, setSessionError] = useState(''), [loginNotice, setLoginNotice] = useState('')
   function setTokens(value) {
     tokens.current = value
     try {
@@ -41,7 +41,7 @@ export function ServerProvider({ children }) {
     try { result = await api.request('/auth/login', { method: 'POST', public: true, signal, body: loginBody(identifier, password) }) }
     catch (error) { throw error.code === 'FACE_NOT_REGISTERED' ? new Error(NO_FACE_ENROLLED_MESSAGE, { cause: error }) : error }
     // Bỏ phiên cũ còn sót: chưa quét đúng mặt thì tải lại trang cũng không vào được.
-    setTokens(null); setSessionError('')
+    setTokens(null); setSessionError(''); setLoginNotice('')
     if (result.requires_face_verification) {
       if (!result.face_verify_token) throw new Error('Phản hồi đăng nhập thiếu token xác thực khuôn mặt.')
       return { faceToken: result.face_verify_token, account: result.admin || {} }
@@ -73,6 +73,8 @@ export function ServerProvider({ children }) {
   }
   async function refreshActor() { setActor(unwrap(await api.request('/auth/me'), 'admin')) }
   function clearSession() { setTokens(null); setActor(null); setStudent(null); setSessionError(''); window.location.hash = '/app/login' }
+  /** Kết thúc phiên kèm câu báo ở màn đăng nhập, ví dụ sau khi đổi mật khẩu (server đã hủy mọi phiên cũ). */
+  function endSession(message) { clearSession(); setLoginNotice(message) }
   async function logout(signal) {
     await api.request('/auth/logout', { method: 'POST', signal, body: { refresh_token: tokens.current?.refresh_token } })
     clearSession()
@@ -81,5 +83,5 @@ export function ServerProvider({ children }) {
     const next = normalizeBaseURL(value)
     localStorage.setItem('aegis.api-base', next); clearSession(); setBase(next)
   }
-  return <Context.Provider value={{ api, baseURL, configure, actor, student, restoring, sessionError, login, verifyFaceLogin, logout, clearSession, refreshActor }}>{children}</Context.Provider>
+  return <Context.Provider value={{ api, baseURL, configure, actor, student, restoring, sessionError, login, verifyFaceLogin, logout, clearSession, endSession, loginNotice, refreshActor }}>{children}</Context.Provider>
 }
